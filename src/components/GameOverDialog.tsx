@@ -1,3 +1,5 @@
+import { useEffect, useRef, type KeyboardEvent } from 'react'
+
 export interface GameOverDialogProps {
   score: number
   highScore: number
@@ -5,6 +7,18 @@ export interface GameOverDialogProps {
 }
 
 export function GameOverDialog({ score, highScore, onRestart }: GameOverDialogProps) {
+  const restartButtonRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    restartButtonRef.current?.focus()
+  }, [])
+
+  const containFocus = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Tab') return
+    event.preventDefault()
+    restartButtonRef.current?.focus()
+  }
+
   return (
     <div className="game-over-overlay">
       <section
@@ -12,6 +26,7 @@ export function GameOverDialog({ score, highScore, onRestart }: GameOverDialogPr
         role="dialog"
         aria-modal="true"
         aria-labelledby="game-over-title"
+        onKeyDown={containFocus}
       >
         <span className="game-over-dialog__fruit" aria-hidden="true">
           🍉
@@ -27,7 +42,7 @@ export function GameOverDialog({ score, highScore, onRestart }: GameOverDialogPr
             <dd>{highScore}</dd>
           </div>
         </dl>
-        <button type="button" onClick={onRestart}>
+        <button ref={restartButtonRef} type="button" onClick={onRestart}>
           再玩一次
         </button>
       </section>

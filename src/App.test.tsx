@@ -85,6 +85,36 @@ describe('App', () => {
     expect(localStorage.getItem(HIGH_SCORE_KEY)).toBe('11')
   })
 
+  it('opens a named modal, focuses restart, and contains keyboard focus', () => {
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: '结束' }))
+
+    const dialog = screen.getByRole('dialog', { name: '游戏结束' })
+    const restart = screen.getByRole('button', { name: '再玩一次' })
+    expect(restart).toHaveFocus()
+    expect(fireEvent.keyDown(restart, { key: 'Tab' })).toBe(false)
+    expect(restart).toHaveFocus()
+    expect(fireEvent.keyDown(restart, { key: 'Tab', shiftKey: true })).toBe(false)
+    expect(restart).toHaveFocus()
+    expect(dialog).toContainElement(restart)
+  })
+
+  it('isolates the HUD and game background while the modal is open', () => {
+    render(<App />)
+    const heading = screen.getByRole('heading', { name: '合成大西瓜' })
+    const muteButton = screen.getByRole('button', { name: '关闭声音' })
+    const endButton = screen.getByRole('button', { name: '结束' })
+
+    fireEvent.click(endButton)
+
+    expect(heading.closest('[inert]')).not.toBeNull()
+    expect(muteButton.closest('[inert]')).not.toBeNull()
+    expect(endButton.closest('[inert]')).not.toBeNull()
+    expect(screen.queryByRole('button', { name: '关闭声音' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '结束' })).not.toBeInTheDocument()
+  })
+
   it('shows the next fruit and exposes an accessible mute control', () => {
     render(<App />)
 

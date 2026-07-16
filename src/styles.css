@@ -96,6 +96,11 @@ button:focus-visible {
   gap: 22px;
 }
 
+.page-shell [inert] {
+  pointer-events: none;
+  user-select: none;
+}
+
 .game-hud {
   display: grid;
   gap: 12px;

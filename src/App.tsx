@@ -37,28 +37,32 @@ export function App() {
 
   return (
     <main className="page-shell">
-      <header className="hero">
+      <header className="hero" inert={gameOver} aria-hidden={gameOver || undefined}>
         <p className="hero__eyebrow">水果碰碰乐</p>
         <h1>合成大西瓜</h1>
         <p>移动位置，点击投放，相同水果碰撞即可合成</p>
       </header>
 
       <div className="app-shell">
-        <GameHUD
-          score={score}
-          highScore={highScore}
-          nextLevel={nextLevel}
-          muted={muted}
-          onToggleMuted={() => setMuted((isMuted) => !isMuted)}
-        />
-        <div className="game-card">
-          <GameCanvas
-            restartKey={restartKey}
+        <div className="hud-region" inert={gameOver} aria-hidden={gameOver || undefined}>
+          <GameHUD
+            score={score}
+            highScore={highScore}
+            nextLevel={nextLevel}
             muted={muted}
-            onScore={handleScore}
-            onNextFruit={setNextLevel}
-            onGameOver={handleGameOver}
+            onToggleMuted={() => setMuted((isMuted) => !isMuted)}
           />
+        </div>
+        <div className="game-card">
+          <div className="game-surface" inert={gameOver} aria-hidden={gameOver || undefined}>
+            <GameCanvas
+              restartKey={restartKey}
+              muted={muted}
+              onScore={handleScore}
+              onNextFruit={setNextLevel}
+              onGameOver={handleGameOver}
+            />
+          </div>
           {gameOver && (
             <GameOverDialog score={score} highScore={highScore} onRestart={handleRestart} />
           )}
