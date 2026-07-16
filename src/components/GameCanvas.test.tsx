@@ -74,7 +74,11 @@ describe('GameCanvas', () => {
       />,
     )
 
-    expect(view.getByLabelText('合成大西瓜游戏区域')).toHaveStyle({ touchAction: 'none' })
+    expect(view.getByLabelText('合成大西瓜游戏区域')).toHaveStyle({
+      width: '100%',
+      aspectRatio: '420 / 640',
+      touchAction: 'none',
+    })
   })
 
   it('forwards through the latest callbacks without rebuilding the controller', () => {

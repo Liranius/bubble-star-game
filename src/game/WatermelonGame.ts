@@ -248,8 +248,9 @@ export class WatermelonGame {
 
   private updatePreview(clientX: number): void {
     const rect = this.canvas.getBoundingClientRect()
-    if (rect.width <= 0) return
-    const designX = ((clientX - rect.left) / rect.width) * DESIGN_WIDTH
+    if (rect.width <= 0 || rect.height <= 0) return
+    const { scale, offsetX } = this.getRenderTransform(rect.width, rect.height)
+    const designX = (clientX - rect.left - offsetX) / scale
     this.previewX = this.clampPreviewX(designX, this.currentLevel)
   }
 
@@ -323,9 +324,7 @@ export class WatermelonGame {
     if (cssWidth <= 0 || cssHeight <= 0) return
 
     const pixelRatio = Math.min(3, Math.max(1, window.devicePixelRatio || 1))
-    const scale = Math.min(cssWidth / DESIGN_WIDTH, cssHeight / DESIGN_HEIGHT)
-    const offsetX = (cssWidth - DESIGN_WIDTH * scale) / 2
-    const offsetY = (cssHeight - DESIGN_HEIGHT * scale) / 2
+    const { scale, offsetX, offsetY } = this.getRenderTransform(cssWidth, cssHeight)
 
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
     context.clearRect(0, 0, cssWidth, cssHeight)
@@ -346,6 +345,15 @@ export class WatermelonGame {
 
     if (!this.gameOver) this.drawFruit(context, this.previewX, PREVIEW_Y, this.currentLevel, 0, 0.78)
     this.drawParticles(context, now)
+  }
+
+  private getRenderTransform(width: number, height: number) {
+    const scale = Math.min(width / DESIGN_WIDTH, height / DESIGN_HEIGHT)
+    return {
+      scale,
+      offsetX: (width - DESIGN_WIDTH * scale) / 2,
+      offsetY: (height - DESIGN_HEIGHT * scale) / 2,
+    }
   }
 
   private drawDangerLine(context: CanvasRenderingContext2D): void {

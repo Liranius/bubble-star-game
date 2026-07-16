@@ -49,7 +49,11 @@ export function GameCanvas({
 
   return (
     <div className="game-canvas">
-      <canvas ref={canvasRef} aria-label="合成大西瓜游戏区域" style={{ touchAction: 'none' }} />
+      <canvas
+        ref={canvasRef}
+        aria-label="合成大西瓜游戏区域"
+        style={{ display: 'block', width: '100%', aspectRatio: '420 / 640', touchAction: 'none' }}
+      />
     </div>
   )
 }

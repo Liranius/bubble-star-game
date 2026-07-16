@@ -77,6 +77,35 @@ describe('WatermelonGame', () => {
     vi.unstubAllGlobals()
   })
 
+  it('maps pointer coordinates through the centered render transform', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    vi.spyOn(performance, 'now').mockReturnValue(1_000)
+    const canvas = document.createElement('canvas')
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 500,
+      bottom: 640,
+      width: 500,
+      height: 640,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    })
+    const game = new WatermelonGame(canvas, {
+      muted: true,
+      onScore: vi.fn(),
+      onNextFruit: vi.fn(),
+      onGameOver: vi.fn(),
+    })
+    game.start()
+
+    game.dropAt(140)
+
+    expect(matter.api.Bodies.circle).toHaveBeenCalledWith(100, 70, 16, expect.any(Object))
+    game.destroy()
+  })
+
   it('timestamps merged fruit in the animation clock domain', () => {
     vi.spyOn(performance, 'now').mockReturnValue(20_000)
     const canvas = document.createElement('canvas')
