@@ -1,4 +1,5 @@
 import { getFruit, getNextFruit, type FruitLevel } from './fruitConfig'
+import { getStarTier, type StarKind, type StarTier } from './starConfig'
 
 export interface MergeResult {
   nextLevel: FruitLevel
@@ -10,6 +11,17 @@ export const getMergeResult = (a: FruitLevel, b: FruitLevel): MergeResult | null
   const source = getFruit(a)
   const next = getNextFruit(a)
   return next ? { nextLevel: next.level, score: source.score } : null
+}
+
+export type StarCollisionResult =
+  | { action: 'merge'; next: StarKind; score: number }
+  | { action: 'clear'; score: number }
+
+export const getStarCollisionResult = (a: StarKind, b: StarKind): StarCollisionResult | null => {
+  if (a.color !== b.color || a.tier !== b.tier) return null
+  const score = getStarTier(a.tier).score
+  if (a.tier === 3) return { action: 'clear', score }
+  return { action: 'merge', next: { color: a.color, tier: (a.tier + 1) as StarTier }, score }
 }
 
 export class CollisionLedger {
