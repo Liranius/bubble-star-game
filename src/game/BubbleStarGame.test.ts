@@ -346,12 +346,51 @@ describe('BubbleStarGame', () => {
     expect(context.arc).toHaveBeenCalledWith(10, 220, 16, 0, Math.PI * 2)
     expect(drawing.drawBubbleStar).toHaveBeenCalledWith(
       context,
-      50,
+      38,
       220,
       { color: 'sky', tier: 2 },
       0,
       1,
       expect.any(Number),
+    )
+    game.destroy()
+  })
+
+  it.each([
+    [0.1, 24],
+    [0.7, 38],
+    [0.95, 54],
+  ] as const)('clamps tier random %s to the left wall', (tierRandom, radius) => {
+    vi.spyOn(Math, 'random')
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(tierRandom)
+      .mockReturnValue(0)
+    vi.spyOn(performance, 'now').mockReturnValue(1_000)
+    const { game } = startGame()
+
+    game.dropAt(-1_000)
+    expect(matter.api.Bodies.circle).toHaveBeenLastCalledWith(radius, 70, radius, expect.any(Object))
+    game.destroy()
+  })
+
+  it.each([
+    [0.1, 24],
+    [0.7, 38],
+    [0.95, 54],
+  ] as const)('clamps tier random %s to the right wall', (tierRandom, radius) => {
+    vi.spyOn(Math, 'random')
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(tierRandom)
+      .mockReturnValue(0)
+    vi.spyOn(performance, 'now').mockReturnValue(1_000)
+    const { game } = startGame()
+
+    game.dropAt(1_000)
+    expect(matter.api.Bodies.circle).toHaveBeenLastCalledWith(
+      420 - radius,
+      70,
+      radius,
+      expect.any(Object),
     )
     game.destroy()
   })

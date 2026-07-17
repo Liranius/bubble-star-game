@@ -266,7 +266,7 @@ export class BubbleStarGame {
   }
 
   private clampForRadius(x: number, radius: number): number {
-    return Math.min(DESIGN_WIDTH - WALL_THICKNESS / 2 - radius, Math.max(WALL_THICKNESS / 2 + radius, x))
+    return Math.min(DESIGN_WIDTH - radius, Math.max(radius, x))
   }
 
   private spawnStar(
