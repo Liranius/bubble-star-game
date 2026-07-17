@@ -12,17 +12,21 @@ export const getStarCollisionResult = (a: StarKind, b: StarKind): StarCollisionR
 }
 
 export class CollisionLedger {
-  private consumed = new Set<number>()
+  private currentBatch = new Set<number>()
+
+  beginBatch(): void {
+    this.currentBatch.clear()
+  }
 
   tryConsume(a: number, b: number): boolean {
-    if (this.consumed.has(a) || this.consumed.has(b)) return false
-    this.consumed.add(a)
-    this.consumed.add(b)
+    if (this.currentBatch.has(a) || this.currentBatch.has(b)) return false
+    this.currentBatch.add(a)
+    this.currentBatch.add(b)
     return true
   }
 
   clear(): void {
-    this.consumed.clear()
+    this.currentBatch.clear()
   }
 }
 

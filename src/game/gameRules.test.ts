@@ -19,20 +19,23 @@ describe('game rules', () => {
     expect(getStarCollisionResult({ color: 'coral', tier: 1 }, { color: 'coral', tier: 2 })).toBeNull()
   })
 
-  it('consumes each body once even across different pairs', () => {
+  it('blocks duplicate bodies within one collision batch', () => {
     const ledger = new CollisionLedger()
+    ledger.beginBatch()
+
     expect(ledger.tryConsume(11, 12)).toBe(true)
     expect(ledger.tryConsume(11, 13)).toBe(false)
     expect(ledger.tryConsume(12, 11)).toBe(false)
   })
 
-  it('can consume the same bodies again after clearing the collision ledger', () => {
+  it('does not retain body ids from the previous collision batch', () => {
     const ledger = new CollisionLedger()
+    ledger.beginBatch()
     expect(ledger.tryConsume(11, 12)).toBe(true)
 
-    ledger.clear()
+    ledger.beginBatch()
 
-    expect(ledger.tryConsume(11, 12)).toBe(true)
+    expect(ledger.tryConsume(11, 13)).toBe(true)
   })
 
   it('requires continuous time above the danger line', () => {

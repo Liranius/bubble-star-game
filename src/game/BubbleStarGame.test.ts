@@ -56,6 +56,10 @@ const audio = vi.hoisted(() => ({
   playMerge: vi.fn(),
 }))
 
+const drawing = vi.hoisted(() => ({
+  drawBubbleStar: vi.fn(),
+}))
+
 vi.mock('matter-js', () => ({ default: matter.api }))
 
 vi.mock('./audio', () => ({
@@ -68,6 +72,8 @@ vi.mock('./audio', () => ({
     destroy() {}
   },
 }))
+
+vi.mock('./starDrawing', () => drawing)
 
 const canvasRect = (width = 420) => ({
   left: 0,
@@ -170,6 +176,183 @@ describe('BubbleStarGame', () => {
     expect(matter.api.Bodies.circle).toHaveBeenCalledTimes(countBefore)
     expect(audio.playMerge).not.toHaveBeenCalled()
     expect(audio.playClear).not.toHaveBeenCalled()
+    game.destroy()
+  })
+
+  it('starts each collision event with an empty batch ledger', () => {
+    const { game, onScore } = startGame()
+    const firstBatch = [
+      starBody(101, 180, { color: 'gold', tier: 1 }),
+      starBody(102, 220, { color: 'gold', tier: 1 }),
+    ]
+    const nextBatch = [
+      starBody(101, 180, { color: 'mint', tier: 1 }),
+      starBody(103, 220, { color: 'mint', tier: 1 }),
+    ]
+
+    matter.state.collisionHandler?.({ pairs: [{ bodyA: firstBatch[0], bodyB: firstBatch[1] }] })
+    matter.state.collisionHandler?.({ pairs: [{ bodyA: nextBatch[0], bodyB: nextBatch[1] }] })
+
+    expect(onScore).toHaveBeenCalledTimes(2)
+    game.destroy()
+  })
+
+  it('keeps consumed bodies ineligible across collision events', () => {
+    const { game, onScore } = startGame()
+    const first = starBody(101, 180, { color: 'gold', tier: 1 })
+    const second = starBody(102, 220, { color: 'gold', tier: 1 })
+
+    matter.state.collisionHandler?.({ pairs: [{ bodyA: first, bodyB: second }] })
+    matter.state.collisionHandler?.({ pairs: [{ bodyA: first, bodyB: second }] })
+
+    expect(onScore).toHaveBeenCalledOnce()
+    game.destroy()
+  })
+
+  it('reads layout once per frame without resizing the canvas in draw', () => {
+    let animationFrame: FrameRequestCallback | undefined
+    vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
+      animationFrame = callback
+      return 41
+    }))
+    const canvas = document.createElement('canvas')
+    const rect = vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(canvasRect())
+    const context = {
+      arc: vi.fn(),
+      beginPath: vi.fn(),
+      clearRect: vi.fn(),
+      closePath: vi.fn(),
+      ellipse: vi.fn(),
+      fill: vi.fn(),
+      fillRect: vi.fn(),
+      lineTo: vi.fn(),
+      moveTo: vi.fn(),
+      restore: vi.fn(),
+      rotate: vi.fn(),
+      save: vi.fn(),
+      scale: vi.fn(),
+      setLineDash: vi.fn(),
+      setTransform: vi.fn(),
+      stroke: vi.fn(),
+      translate: vi.fn(),
+    } as unknown as CanvasRenderingContext2D
+    vi.spyOn(canvas, 'getContext').mockReturnValue(context)
+    const game = new BubbleStarGame(canvas, {
+      muted: true,
+      onScore: vi.fn(),
+      onNextStar: vi.fn(),
+      onGameOver: vi.fn(),
+    })
+    game.start()
+    const readsAfterStart = rect.mock.calls.length
+
+    animationFrame?.(16)
+
+    expect(rect).toHaveBeenCalledTimes(readsAfterStart + 1)
+    game.destroy()
+  })
+
+  it('draws a merged successor from a smaller scale back to one', () => {
+    let animationFrame: FrameRequestCallback | undefined
+    vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
+      animationFrame = callback
+      return 41
+    }))
+    vi.spyOn(performance, 'now').mockReturnValue(1_000)
+    const canvas = document.createElement('canvas')
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(canvasRect())
+    vi.spyOn(canvas, 'getContext').mockReturnValue({
+      arc: vi.fn(),
+      beginPath: vi.fn(),
+      clearRect: vi.fn(),
+      closePath: vi.fn(),
+      fill: vi.fn(),
+      fillRect: vi.fn(),
+      lineTo: vi.fn(),
+      moveTo: vi.fn(),
+      restore: vi.fn(),
+      rotate: vi.fn(),
+      save: vi.fn(),
+      scale: vi.fn(),
+      setLineDash: vi.fn(),
+      setTransform: vi.fn(),
+      stroke: vi.fn(),
+      translate: vi.fn(),
+    } as unknown as CanvasRenderingContext2D)
+    const game = new BubbleStarGame(canvas, {
+      muted: true,
+      onScore: vi.fn(),
+      onNextStar: vi.fn(),
+      onGameOver: vi.fn(),
+    })
+    game.start()
+    const first = starBody(101, 180, { color: 'sky', tier: 1 })
+    const second = starBody(102, 220, { color: 'sky', tier: 1 })
+    matter.state.collisionHandler?.({ pairs: [{ bodyA: first, bodyB: second }] })
+    drawing.drawBubbleStar.mockClear()
+
+    animationFrame?.(1_000)
+    const initial = drawing.drawBubbleStar.mock.calls.find(call => call[1] === 200 && call[2] === 220)
+    drawing.drawBubbleStar.mockClear()
+    animationFrame?.(1_240)
+    const settled = drawing.drawBubbleStar.mock.calls.find(call => call[1] === 200 && call[2] === 220)
+
+    expect(initial?.[6]).toBeLessThan(1)
+    expect(settled?.[6]).toBe(1)
+    game.destroy()
+  })
+
+  it('keeps merge feedback at the contact point when the successor is clamped', () => {
+    let animationFrame: FrameRequestCallback | undefined
+    vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
+      animationFrame = callback
+      return 41
+    }))
+    vi.spyOn(performance, 'now').mockReturnValue(1_000)
+    const canvas = document.createElement('canvas')
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(canvasRect())
+    const context = {
+      arc: vi.fn(),
+      beginPath: vi.fn(),
+      clearRect: vi.fn(),
+      closePath: vi.fn(),
+      fill: vi.fn(),
+      fillRect: vi.fn(),
+      lineTo: vi.fn(),
+      moveTo: vi.fn(),
+      restore: vi.fn(),
+      rotate: vi.fn(),
+      save: vi.fn(),
+      scale: vi.fn(),
+      setLineDash: vi.fn(),
+      setTransform: vi.fn(),
+      stroke: vi.fn(),
+      translate: vi.fn(),
+    } as unknown as CanvasRenderingContext2D
+    vi.spyOn(canvas, 'getContext').mockReturnValue(context)
+    const game = new BubbleStarGame(canvas, {
+      muted: true,
+      onScore: vi.fn(),
+      onNextStar: vi.fn(),
+      onGameOver: vi.fn(),
+    })
+    game.start()
+    const first = starBody(101, 0, { color: 'sky', tier: 1 })
+    const second = starBody(102, 20, { color: 'sky', tier: 1 })
+    matter.state.collisionHandler?.({ pairs: [{ bodyA: first, bodyB: second }] })
+
+    animationFrame?.(1_000)
+
+    expect(context.arc).toHaveBeenCalledWith(10, 220, 16, 0, Math.PI * 2)
+    expect(drawing.drawBubbleStar).toHaveBeenCalledWith(
+      context,
+      50,
+      220,
+      { color: 'sky', tier: 2 },
+      0,
+      1,
+      expect.any(Number),
+    )
     game.destroy()
   })
 

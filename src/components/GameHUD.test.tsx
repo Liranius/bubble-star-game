@@ -15,7 +15,7 @@ describe('GameHUD', () => {
     )
 
     expect(screen.getByText('葡萄紫 · 三阶')).toBeInTheDocument()
-    const preview = screen.getByLabelText('下一个：葡萄紫 · 三阶')
+    const preview = screen.getByRole('img', { name: '下一个：葡萄紫 · 三阶' })
     expect(preview).toHaveClass('star-preview')
     expect(preview).toHaveAttribute('data-tier', '3')
     expect(preview).toHaveStyle({

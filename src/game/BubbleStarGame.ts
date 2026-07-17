@@ -1,9 +1,16 @@
 import Matter from 'matter-js'
 import { GameAudio } from './audio'
+import {
+  EFFECT_LIFETIME_MS,
+  appendEffectParticles,
+  createCollisionEffect,
+  getSuccessorScale,
+  type EffectParticle,
+  type EffectRing,
+} from './effects'
 import { CollisionLedger, DangerTracker, getStarCollisionResult } from './gameRules'
 import { drawBubbleStar } from './starDrawing'
 import {
-  getStarColor,
   getStarTier,
   randomStarKind,
   type StarKind,
@@ -19,8 +26,6 @@ const DANGER_THRESHOLD_MS = 1500
 const DANGER_GRACE_MS = 700
 const DROP_COOLDOWN_MS = 450
 const PREVIEW_Y = 70
-const PARTICLE_LIFETIME_MS = 450
-const MAX_PARTICLES = 80
 
 export interface BubbleStarGameOptions {
   onScore: (delta: number) => void
@@ -34,16 +39,7 @@ interface StarBodyData {
   star: StarKind
   bornAt: number
   consumed: boolean
-}
-
-interface StarParticle {
-  x: number
-  y: number
-  velocityX: number
-  velocityY: number
-  radius: number
-  color: string
-  bornAt: number
+  scaleStartedAt?: number
 }
 
 const starData = (body: Matter.Body): StarBodyData | null => {
@@ -56,7 +52,8 @@ export class BubbleStarGame {
   private readonly audio: GameAudio
   private readonly collisionLedger = new CollisionLedger()
   private readonly dangerTracker = new DangerTracker(DANGER_THRESHOLD_MS)
-  private readonly particles: StarParticle[] = []
+  private readonly particles: EffectParticle[] = []
+  private readonly rings: EffectRing[] = []
   private currentStar = randomStarKind()
   private nextStar = randomStarKind()
   private previewX = DESIGN_WIDTH / 2
@@ -142,6 +139,7 @@ export class BubbleStarGame {
 
     this.collisionLedger.clear()
     this.particles.length = 0
+    this.rings.length = 0
     this.audio.destroy()
   }
 
@@ -184,6 +182,7 @@ export class BubbleStarGame {
     const engine = this.engine
     if (!engine || this.destroyed || this.gameOver) return
     const now = performance.now()
+    this.collisionLedger.beginBatch()
 
     for (const pair of event.pairs) {
       const a = starData(pair.bodyA)
@@ -206,11 +205,11 @@ export class BubbleStarGame {
       if (result.action === 'merge') {
         const radius = getStarTier(result.next.tier).radius
         const safeX = this.clampForRadius(contactX, radius)
-        this.spawnStar(result.next, safeX, contactY, now)
-        this.addStarParticles(safeX, contactY, result.next.color, 'merge', now)
+        this.spawnStar(result.next, safeX, contactY, now, now)
+        this.addCollisionEffect(contactX, contactY, result.next.color, 'merge', now)
         this.audio.playMerge(result.next.tier)
       } else {
-        this.addStarParticles(contactX, contactY, a.star.color, 'clear', now)
+        this.addCollisionEffect(contactX, contactY, a.star.color, 'clear', now)
         this.audio.playClear()
       }
     }
@@ -270,7 +269,13 @@ export class BubbleStarGame {
     return Math.min(DESIGN_WIDTH - WALL_THICKNESS / 2 - radius, Math.max(WALL_THICKNESS / 2 + radius, x))
   }
 
-  private spawnStar(star: StarKind, x: number, y: number, bornAt: number): Matter.Body | null {
+  private spawnStar(
+    star: StarKind,
+    x: number,
+    y: number,
+    bornAt: number,
+    scaleStartedAt?: number,
+  ): Matter.Body | null {
     const engine = this.engine
     if (!engine) return null
 
@@ -285,6 +290,7 @@ export class BubbleStarGame {
       star,
       bornAt,
       consumed: false,
+      scaleStartedAt,
     }
     World.add(engine.world, body)
     return body
@@ -327,7 +333,6 @@ export class BubbleStarGame {
     const context = this.canvas.getContext('2d')
     if (!context) return
 
-    this.resizeCanvas()
     const rect = this.canvas.getBoundingClientRect()
     const cssWidth = rect.width || this.canvas.clientWidth
     const cssHeight = rect.height || this.canvas.clientHeight
@@ -350,13 +355,16 @@ export class BubbleStarGame {
       for (const body of Composite.allBodies(this.engine.world)) {
         const data = starData(body)
         if (data && !data.consumed) {
-          drawBubbleStar(context, body.position.x, body.position.y, data.star, body.angle)
+          const scale = data.scaleStartedAt === undefined
+            ? 1
+            : getSuccessorScale(data.scaleStartedAt, now)
+          drawBubbleStar(context, body.position.x, body.position.y, data.star, body.angle, 1, scale)
         }
       }
     }
 
     if (!this.gameOver) drawBubbleStar(context, this.previewX, PREVIEW_Y, this.currentStar, 0, 0.78)
-    this.drawParticles(context, now)
+    this.drawEffects(context, now)
   }
 
   private getRenderTransform(width: number, height: number) {
@@ -397,55 +405,71 @@ export class BubbleStarGame {
     context.restore()
   }
 
-  private addStarParticles(
+  private addCollisionEffect(
     x: number,
     y: number,
     colorId: StarKind['color'],
     mode: 'merge' | 'clear',
     bornAt: number,
   ): void {
-    const color = getStarColor(colorId)
-    const count = mode === 'clear' ? 24 : 12
-    const baseSpeed = mode === 'clear' ? 78 : 42
-    for (let index = 0; index < count; index += 1) {
-      const angle = (Math.PI * 2 * index) / count
-      const speed = baseSpeed + (index % 3) * (mode === 'clear' ? 24 : 16)
-      this.particles.push({
-        x,
-        y,
-        velocityX: Math.cos(angle) * speed,
-        velocityY: Math.sin(angle) * speed,
-        radius: (mode === 'clear' ? 4 : 3) + (index % 3),
-        color: index % 2 === 0 ? color.fill : color.highlight,
-        bornAt,
-      })
-    }
-    if (this.particles.length > MAX_PARTICLES) {
-      this.particles.splice(0, this.particles.length - MAX_PARTICLES)
-    }
+    const effect = createCollisionEffect(mode, x, y, colorId, bornAt)
+    const particles = appendEffectParticles(this.particles, effect.particles)
+    this.particles.splice(0, this.particles.length, ...particles)
+    this.rings.push(effect.ring)
   }
 
-  private drawParticles(context: CanvasRenderingContext2D, now: number): void {
+  private drawEffects(context: CanvasRenderingContext2D, now: number): void {
+    let ringWriteIndex = 0
+    for (const ring of this.rings) {
+      const age = now - ring.bornAt
+      if (age > EFFECT_LIFETIME_MS) continue
+
+      this.rings[ringWriteIndex] = ring
+      ringWriteIndex += 1
+      const progress = Math.max(0, age / EFFECT_LIFETIME_MS)
+      const radius = ring.startRadius + (ring.endRadius - ring.startRadius) * progress
+      context.save()
+      context.globalAlpha = (1 - progress) * (ring.kind === 'clear-ring' ? 0.9 : 0.65)
+      context.strokeStyle = ring.color
+      context.lineWidth = ring.kind === 'clear-ring' ? 4.5 : 2.5
+      context.beginPath()
+      context.arc(ring.x, ring.y, radius, 0, Math.PI * 2)
+      context.stroke()
+      context.restore()
+    }
+    this.rings.length = ringWriteIndex
+
     let writeIndex = 0
     for (const particle of this.particles) {
       const age = now - particle.bornAt
-      if (age > PARTICLE_LIFETIME_MS) continue
+      if (age > EFFECT_LIFETIME_MS) continue
 
       this.particles[writeIndex] = particle
       writeIndex += 1
-      const progress = age / PARTICLE_LIFETIME_MS
+      const progress = Math.max(0, age / EFFECT_LIFETIME_MS)
       const seconds = age / 1000
+      const x = particle.x + particle.velocityX * seconds
+      const y = particle.y + particle.velocityY * seconds + 80 * seconds * seconds
+      const radius = particle.radius * (1 - progress * 0.45)
       context.save()
       context.globalAlpha = 1 - progress
       context.fillStyle = particle.color
       context.beginPath()
-      context.arc(
-        particle.x + particle.velocityX * seconds,
-        particle.y + particle.velocityY * seconds + 80 * seconds * seconds,
-        particle.radius * (1 - progress * 0.45),
-        0,
-        Math.PI * 2,
-      )
+      if (particle.kind === 'highlight') {
+        context.arc(x, y, radius, 0, Math.PI * 2)
+      } else {
+        context.translate(x, y)
+        context.rotate(progress * Math.PI)
+        context.moveTo(0, -radius)
+        context.lineTo(radius * 0.3, -radius * 0.3)
+        context.lineTo(radius, 0)
+        context.lineTo(radius * 0.3, radius * 0.3)
+        context.lineTo(0, radius)
+        context.lineTo(-radius * 0.3, radius * 0.3)
+        context.lineTo(-radius, 0)
+        context.lineTo(-radius * 0.3, -radius * 0.3)
+        context.closePath()
+      }
       context.fill()
       context.restore()
     }

@@ -39,6 +39,7 @@ export function GameHUD({ score, highScore, nextStar, muted, onToggleMuted }: Ga
           className="star-preview"
           data-tier={nextStar.tier}
           style={previewStyle}
+          role="img"
           aria-label={`下一个：${getStarName(nextStar)}`}
         />
         <strong>{getStarName(nextStar)}</strong>

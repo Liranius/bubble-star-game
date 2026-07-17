@@ -12,6 +12,7 @@ const createContext = () => ({
   restore: vi.fn(),
   rotate: vi.fn(),
   save: vi.fn(),
+  scale: vi.fn(),
   stroke: vi.fn(),
   translate: vi.fn(),
 }) as unknown as CanvasRenderingContext2D
@@ -62,5 +63,14 @@ describe('starDrawing', () => {
     expect(vi.mocked(tierThree.lineTo).mock.calls.length)
       .toBeGreaterThan(vi.mocked(tierOne.lineTo).mock.calls.length)
     expect(tierThree.save).toHaveBeenCalledTimes(vi.mocked(tierThree.restore).mock.calls.length)
+  })
+
+  it('scales a merged successor inside balanced canvas state', () => {
+    const context = createContext()
+
+    drawBubbleStar(context, 12, 34, { color: 'gold', tier: 2 }, 0.25, 1, 0.64)
+
+    expect(context.scale).toHaveBeenCalledWith(0.64, 0.64)
+    expect(context.save).toHaveBeenCalledTimes(vi.mocked(context.restore).mock.calls.length)
   })
 })

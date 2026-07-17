@@ -58,6 +58,7 @@ export const drawBubbleStar = (
   star: StarKind,
   angle: number,
   alpha = 1,
+  scale = 1,
 ): void => {
   const color = getStarColor(star.color)
   const { radius } = getStarTier(star.tier)
@@ -65,6 +66,7 @@ export const drawBubbleStar = (
 
   context.save()
   context.translate(x, y)
+  context.scale(scale, scale)
   context.globalAlpha = alpha * 0.24
   context.fillStyle = color.fill
   context.beginPath()
