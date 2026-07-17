@@ -34,6 +34,10 @@ vi.mock('./components/GameCanvas', () => ({
   },
 }))
 
+const enterGame = () => {
+  fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
+}
+
 describe('App', () => {
   beforeEach(() => {
     localStorage.clear()
@@ -45,9 +49,34 @@ describe('App', () => {
     vi.restoreAllMocks()
   })
 
+  it('does not mount the game until the intro starts it', () => {
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: '气泡星星' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '开始游戏' })).toBeInTheDocument()
+    expect(canvasProps).toHaveLength(0)
+
+    enterGame()
+
+    expect(screen.queryByRole('button', { name: '开始游戏' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '气泡星星' })).not.toBeInTheDocument()
+    expect(canvasProps).toHaveLength(1)
+  })
+
+  it('restarts inside the game without returning to the intro', () => {
+    render(<App />)
+    enterGame()
+    fireEvent.click(screen.getByRole('button', { name: '结束' }))
+    fireEvent.click(screen.getByRole('button', { name: '再玩一次' }))
+
+    expect(screen.queryByRole('button', { name: '开始游戏' })).not.toBeInTheDocument()
+    expect(canvasProps.at(-1)?.restartKey).toBe(1)
+  })
+
   it('updates score, persists a new record, and restarts', () => {
     localStorage.setItem(HIGH_SCORE_KEY, '10')
     render(<App />)
+    enterGame()
 
     fireEvent.click(screen.getByRole('button', { name: '加分' }))
     expect(screen.getByText('11')).toBeInTheDocument()
@@ -67,6 +96,7 @@ describe('App', () => {
     localStorage.setItem(HIGH_SCORE_KEY, '20')
     const setItem = vi.spyOn(Storage.prototype, 'setItem')
     render(<App />)
+    enterGame()
 
     fireEvent.click(screen.getByRole('button', { name: '加分' }))
     fireEvent.click(screen.getByRole('button', { name: '结束' }))
@@ -78,6 +108,7 @@ describe('App', () => {
   it('persists a score reported in the same frame as game over', () => {
     localStorage.setItem(HIGH_SCORE_KEY, '10')
     render(<App />)
+    enterGame()
 
     fireEvent.click(screen.getByRole('button', { name: '加分并结束' }))
 
@@ -87,6 +118,7 @@ describe('App', () => {
 
   it('opens a named modal, focuses restart, and contains keyboard focus', () => {
     render(<App />)
+    enterGame()
 
     fireEvent.click(screen.getByRole('button', { name: '结束' }))
 
@@ -102,13 +134,12 @@ describe('App', () => {
 
   it('isolates the HUD and game background while the modal is open', () => {
     render(<App />)
-    const heading = screen.getByRole('heading', { name: '气泡星星' })
+    enterGame()
     const muteButton = screen.getByRole('button', { name: '关闭声音' })
     const endButton = screen.getByRole('button', { name: '结束' })
 
     fireEvent.click(endButton)
 
-    expect(heading.closest('[inert]')).not.toBeNull()
     expect(muteButton.closest('[inert]')).not.toBeNull()
     expect(endButton.closest('[inert]')).not.toBeNull()
     expect(screen.queryByRole('button', { name: '关闭声音' })).not.toBeInTheDocument()
@@ -122,6 +153,7 @@ describe('App', () => {
     expect(screen.getByText('星光碰碰乐')).toBeInTheDocument()
     expect(screen.getByText('移动位置，点击投放，同色同阶星星即可合成')).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/水果|大西瓜/)
+    enterGame()
     expect(screen.getByText('珊瑚红 · 一阶')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '更新星星' }))

@@ -5,6 +5,7 @@ import type { StarKind } from '../game/starConfig'
 export interface GameCanvasProps {
   restartKey: number
   muted: boolean
+  paused: boolean
   onScore: (delta: number) => void
   onNextStar: (star: StarKind) => void
   onGameOver: () => void

@@ -2,10 +2,14 @@ import { useRef, useState } from 'react'
 import { GameCanvas } from './components/GameCanvas'
 import { GameHUD } from './components/GameHUD'
 import { GameOverDialog } from './components/GameOverDialog'
+import { IntroScreen } from './components/IntroScreen'
 import { readHighScore, writeHighScore } from './game/scoreStorage'
 import type { StarKind } from './game/starConfig'
 
+type AppScreen = 'intro' | 'playing'
+
 export function App() {
+  const [screen, setScreen] = useState<AppScreen>('intro')
   const [score, setScore] = useState(0)
   const scoreRef = useRef(0)
   const [highScore, setHighScore] = useState(readHighScore)
@@ -35,14 +39,16 @@ export function App() {
     setRestartKey((key) => key + 1)
   }
 
-  return (
-    <main className="page-shell">
-      <header className="hero" inert={gameOver} aria-hidden={gameOver || undefined}>
-        <p className="hero__eyebrow">星光碰碰乐</p>
-        <h1>气泡星星</h1>
-        <p>移动位置，点击投放，同色同阶星星即可合成</p>
-      </header>
+  if (screen === 'intro') {
+    return (
+      <main className="page-shell page-shell--intro">
+        <IntroScreen onStart={() => setScreen('playing')} />
+      </main>
+    )
+  }
 
+  return (
+    <main className="page-shell page-shell--playing">
       <div className="app-shell">
         <div className="hud-region" inert={gameOver} aria-hidden={gameOver || undefined}>
           <GameHUD
@@ -53,19 +59,22 @@ export function App() {
             onToggleMuted={() => setMuted((isMuted) => !isMuted)}
           />
         </div>
-        <div className="game-card">
-          <div className="game-surface" inert={gameOver} aria-hidden={gameOver || undefined}>
-            <GameCanvas
-              restartKey={restartKey}
-              muted={muted}
-              onScore={handleScore}
-              onNextStar={setNextStar}
-              onGameOver={handleGameOver}
-            />
+        <div className="game-slot">
+          <div className="game-card">
+            <div className="game-surface" inert={gameOver} aria-hidden={gameOver || undefined}>
+              <GameCanvas
+                restartKey={restartKey}
+                muted={muted}
+                paused={false}
+                onScore={handleScore}
+                onNextStar={setNextStar}
+                onGameOver={handleGameOver}
+              />
+            </div>
+            {gameOver && (
+              <GameOverDialog score={score} highScore={highScore} onRestart={handleRestart} />
+            )}
           </div>
-          {gameOver && (
-            <GameOverDialog score={score} highScore={highScore} onRestart={handleRestart} />
-          )}
         </div>
       </div>
     </main>

@@ -35,6 +35,7 @@ describe('GameCanvas', () => {
       <GameCanvas
         restartKey={0}
         muted={false}
+        paused={false}
         onScore={vi.fn()}
         onNextStar={vi.fn()}
         onGameOver={vi.fn()}
@@ -49,6 +50,7 @@ describe('GameCanvas', () => {
       <GameCanvas
         restartKey={0}
         muted
+        paused={false}
         onScore={vi.fn()}
         onNextStar={vi.fn()}
         onGameOver={vi.fn()}
@@ -68,6 +70,7 @@ describe('GameCanvas', () => {
       <GameCanvas
         restartKey={0}
         muted={false}
+        paused={false}
         onScore={vi.fn()}
         onNextStar={vi.fn()}
         onGameOver={vi.fn()}
@@ -92,6 +95,7 @@ describe('GameCanvas', () => {
       <GameCanvas
         restartKey={0}
         muted={false}
+        paused={false}
         onScore={firstScore}
         onNextStar={firstNextStar}
         onGameOver={firstGameOver}
@@ -103,6 +107,7 @@ describe('GameCanvas', () => {
       <GameCanvas
         restartKey={0}
         muted={false}
+        paused={false}
         onScore={nextScore}
         onNextStar={nextNextStar}
         onGameOver={nextGameOver}
@@ -127,9 +132,9 @@ describe('GameCanvas', () => {
       onNextStar: vi.fn(),
       onGameOver: vi.fn(),
     }
-    const view = render(<GameCanvas restartKey={0} muted={false} {...callbacks} />)
+    const view = render(<GameCanvas restartKey={0} muted={false} paused={false} {...callbacks} />)
 
-    view.rerender(<GameCanvas restartKey={1} muted={false} {...callbacks} />)
+    view.rerender(<GameCanvas restartKey={1} muted={false} paused={false} {...callbacks} />)
 
     expect(constructor).toHaveBeenCalledTimes(2)
     expect(controller.start).toHaveBeenCalledTimes(2)
