@@ -15,6 +15,15 @@ describe('game rules', () => {
     expect(ledger.tryConsume(12, 11)).toBe(false)
   })
 
+  it('can consume the same bodies again after clearing the collision ledger', () => {
+    const ledger = new CollisionLedger()
+    expect(ledger.tryConsume(11, 12)).toBe(true)
+
+    ledger.clear()
+
+    expect(ledger.tryConsume(11, 12)).toBe(true)
+  })
+
   it('requires continuous time above the danger line', () => {
     const danger = new DangerTracker(1500)
     expect(danger.update(1, true, 1000)).toBe(false)
@@ -22,5 +31,15 @@ describe('game rules', () => {
     expect(danger.update(1, false, 2450)).toBe(false)
     expect(danger.update(1, true, 3000)).toBe(false)
     expect(danger.update(1, true, 4500)).toBe(true)
+  })
+
+  it('tracks interleaved bodies independently when one leaves the danger line', () => {
+    const danger = new DangerTracker(1500)
+    expect(danger.update(1, true, 1000)).toBe(false)
+    expect(danger.update(2, true, 1200)).toBe(false)
+
+    expect(danger.update(1, false, 2000)).toBe(false)
+
+    expect(danger.update(2, true, 2700)).toBe(true)
   })
 })

@@ -18,4 +18,30 @@ describe('scoreStorage', () => {
     expect(writeHighScore(9, storage)).toBe(true)
     expect(storage.setItem).toHaveBeenCalledWith(HIGH_SCORE_KEY, '9')
   })
+
+  it.each([-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1])(
+    'rejects invalid score write %s',
+    score => {
+      const storage = { getItem: vi.fn(), setItem: vi.fn() }
+
+      expect(writeHighScore(score, storage)).toBe(false)
+      expect(storage.setItem).not.toHaveBeenCalled()
+    },
+  )
+
+  it('returns false when storage rejects a valid write', () => {
+    const storage = {
+      getItem: vi.fn(),
+      setItem: vi.fn(() => {
+        throw new Error('blocked')
+      }),
+    }
+    let result: boolean | undefined
+
+    expect(() => {
+      result = writeHighScore(9, storage)
+    }).not.toThrow()
+    expect(result).toBe(false)
+    expect(storage.setItem).toHaveBeenCalledWith(HIGH_SCORE_KEY, '9')
+  })
 })

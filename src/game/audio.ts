@@ -10,6 +10,7 @@ export class GameAudio {
 
   setMuted(muted: boolean): void {
     this.muted = muted
+    if (muted) this.stopActiveOscillators()
   }
 
   playDrop(): void {
@@ -25,15 +26,7 @@ export class GameAudio {
   }
 
   destroy(): void {
-    for (const oscillator of this.oscillators) {
-      try {
-        oscillator.stop()
-        oscillator.disconnect()
-      } catch {
-        // Audio teardown must never interrupt game cleanup.
-      }
-    }
-    this.oscillators.clear()
+    this.stopActiveOscillators()
 
     const context = this.context
     this.context = null
@@ -44,6 +37,22 @@ export class GameAudio {
         // Some browsers throw when an already closed context is closed again.
       }
     }
+  }
+
+  private stopActiveOscillators(): void {
+    for (const oscillator of this.oscillators) {
+      try {
+        oscillator.stop()
+      } catch {
+        // An oscillator may already have reached its scheduled stop time.
+      }
+      try {
+        oscillator.disconnect()
+      } catch {
+        // Audio teardown must never interrupt gameplay or cleanup.
+      }
+    }
+    this.oscillators.clear()
   }
 
   private getContext(): AudioContext | null {
