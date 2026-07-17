@@ -28,8 +28,8 @@ export function GameOverDialog({ score, highScore, onRestart }: GameOverDialogPr
         aria-labelledby="game-over-title"
         onKeyDown={containFocus}
       >
-        <span className="game-over-dialog__fruit" aria-hidden="true">
-          🍉
+        <span className="game-over-dialog__star" aria-hidden="true">
+          ⭐
         </span>
         <h2 id="game-over-title">游戏结束</h2>
         <dl>

@@ -131,5 +131,9 @@ describe('App', () => {
     fireEvent.click(muteButton)
     expect(screen.getByRole('button', { name: '开启声音' })).toBeInTheDocument()
     expect(canvasProps.at(-1)?.muted).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: '结束' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('⭐')
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('🍉')
   })
 })
