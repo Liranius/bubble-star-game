@@ -17,7 +17,7 @@ vi.mock('./components/GameCanvas', () => ({
         <button type="button" onClick={props.onGameOver}>
           结束
         </button>
-        <button type="button" onClick={() => props.onNextFruit(3)}>
+        <button type="button" onClick={() => props.onNextStar({ color: 'sky', tier: 2 })}>
           更新水果
         </button>
         <button
@@ -120,10 +120,10 @@ describe('App', () => {
 
     expect(screen.getByRole('heading', { name: '合成大西瓜' })).toBeInTheDocument()
     expect(screen.getByText('移动位置，点击投放，相同水果碰撞即可合成')).toBeInTheDocument()
-    expect(screen.getByText('樱桃')).toBeInTheDocument()
+    expect(screen.getByText('珊瑚红 · 一阶')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '更新水果' }))
-    expect(screen.getByText('橘子')).toBeInTheDocument()
+    expect(screen.getByText('湖蓝 · 二阶')).toBeInTheDocument()
 
     const muteButton = screen.getByRole('button', { name: '关闭声音' })
     fireEvent.click(muteButton)

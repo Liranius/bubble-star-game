@@ -1,4 +1,4 @@
-import type { FruitLevel } from './fruitConfig'
+import type { StarTier } from './starConfig'
 
 type AudioContextConstructor = new () => AudioContext
 
@@ -17,8 +17,12 @@ export class GameAudio {
     this.playTone(185, 0.08, 'sine', 0.07)
   }
 
-  playMerge(level: FruitLevel): void {
-    this.playTone(300 + level * 34, 0.16, 'triangle', 0.09)
+  playMerge(tier: StarTier): void {
+    this.playTone(320 + tier * 70, 0.16, 'triangle', 0.09)
+  }
+
+  playClear(): void {
+    this.playTone(620, 0.22, 'triangle', 0.1, 980)
   }
 
   playGameOver(): void {

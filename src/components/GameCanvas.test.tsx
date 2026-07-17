@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { WatermelonGameOptions } from '../game/WatermelonGame'
+import type { BubbleStarGameOptions } from '../game/BubbleStarGame'
 import { GameCanvas } from './GameCanvas'
 
 const controller = vi.hoisted(() => ({
@@ -12,9 +12,9 @@ const controller = vi.hoisted(() => ({
 
 const constructor = vi.hoisted(() => vi.fn())
 
-vi.mock('../game/WatermelonGame', () => ({
-  WatermelonGame: class {
-    constructor(canvas: HTMLCanvasElement, options: WatermelonGameOptions) {
+vi.mock('../game/BubbleStarGame', () => ({
+  BubbleStarGame: class {
+    constructor(canvas: HTMLCanvasElement, options: BubbleStarGameOptions) {
       constructor(canvas, options)
     }
 
@@ -36,7 +36,7 @@ describe('GameCanvas', () => {
         restartKey={0}
         muted={false}
         onScore={vi.fn()}
-        onNextFruit={vi.fn()}
+        onNextStar={vi.fn()}
         onGameOver={vi.fn()}
       />,
     )
@@ -50,7 +50,7 @@ describe('GameCanvas', () => {
         restartKey={0}
         muted
         onScore={vi.fn()}
-        onNextFruit={vi.fn()}
+        onNextStar={vi.fn()}
         onGameOver={vi.fn()}
       />,
     )
@@ -69,12 +69,12 @@ describe('GameCanvas', () => {
         restartKey={0}
         muted={false}
         onScore={vi.fn()}
-        onNextFruit={vi.fn()}
+        onNextStar={vi.fn()}
         onGameOver={vi.fn()}
       />,
     )
 
-    expect(view.getByLabelText('合成大西瓜游戏区域')).toHaveStyle({
+    expect(view.getByLabelText('气泡星星游戏区域')).toHaveStyle({
       width: '100%',
       aspectRatio: '420 / 640',
       touchAction: 'none',
@@ -86,45 +86,45 @@ describe('GameCanvas', () => {
     const nextScore = vi.fn()
     const firstGameOver = vi.fn()
     const nextGameOver = vi.fn()
-    const firstNextFruit = vi.fn()
-    const nextNextFruit = vi.fn()
+    const firstNextStar = vi.fn()
+    const nextNextStar = vi.fn()
     const view = render(
       <GameCanvas
         restartKey={0}
         muted={false}
         onScore={firstScore}
-        onNextFruit={firstNextFruit}
+        onNextStar={firstNextStar}
         onGameOver={firstGameOver}
       />,
     )
-    const options = constructor.mock.calls[0][1] as WatermelonGameOptions
+    const options = constructor.mock.calls[0][1] as BubbleStarGameOptions
 
     view.rerender(
       <GameCanvas
         restartKey={0}
         muted={false}
         onScore={nextScore}
-        onNextFruit={nextNextFruit}
+        onNextStar={nextNextStar}
         onGameOver={nextGameOver}
       />,
     )
     options.onScore(7)
-    options.onNextFruit(3)
+    options.onNextStar({ color: 'sky', tier: 2 })
     options.onGameOver()
 
     expect(constructor).toHaveBeenCalledOnce()
     expect(firstScore).not.toHaveBeenCalled()
-    expect(firstNextFruit).not.toHaveBeenCalled()
+    expect(firstNextStar).not.toHaveBeenCalled()
     expect(firstGameOver).not.toHaveBeenCalled()
     expect(nextScore).toHaveBeenCalledWith(7)
-    expect(nextNextFruit).toHaveBeenCalledWith(3)
+    expect(nextNextStar).toHaveBeenCalledWith({ color: 'sky', tier: 2 })
     expect(nextGameOver).toHaveBeenCalledOnce()
   })
 
   it('rebuilds the controller only when the restart key changes', () => {
     const callbacks = {
       onScore: vi.fn(),
-      onNextFruit: vi.fn(),
+      onNextStar: vi.fn(),
       onGameOver: vi.fn(),
     }
     const view = render(<GameCanvas restartKey={0} muted={false} {...callbacks} />)

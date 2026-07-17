@@ -1,19 +1,27 @@
 import type { CSSProperties } from 'react'
-import { getFruit, type FruitLevel } from '../game/fruitConfig'
+import {
+  getStarColor,
+  getStarName,
+  getStarTier,
+  type StarKind,
+} from '../game/starConfig'
 
 export interface GameHUDProps {
   score: number
   highScore: number
-  nextLevel: FruitLevel
+  nextStar: StarKind
   muted: boolean
   onToggleMuted: () => void
 }
 
-export function GameHUD({ score, highScore, nextLevel, muted, onToggleMuted }: GameHUDProps) {
-  const nextFruit = getFruit(nextLevel)
+export function GameHUD({ score, highScore, nextStar, muted, onToggleMuted }: GameHUDProps) {
+  const nextColor = getStarColor(nextStar.color)
+  const nextTier = getStarTier(nextStar.tier)
   const previewStyle = {
-    '--fruit-color': nextFruit.color,
-    '--fruit-accent': nextFruit.accent,
+    '--fruit-color': nextColor.fill,
+    '--fruit-accent': nextColor.accent,
+    '--fruit-size': `${Math.min(46, nextTier.radius)}px`,
+    width: 'var(--fruit-size)',
   } as CSSProperties
 
   return (
@@ -29,7 +37,7 @@ export function GameHUD({ score, highScore, nextLevel, muted, onToggleMuted }: G
       <div className="next-card">
         <span>下一个</span>
         <div className="fruit-preview" style={previewStyle} aria-hidden="true" />
-        <strong>{nextFruit.name}</strong>
+        <strong>{getStarName(nextStar)}</strong>
       </div>
       <button
         className="sound-button"

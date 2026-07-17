@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import {
-  CollisionLedger, DangerTracker, getMergeResult, getStarCollisionResult,
-} from './gameRules'
+import { CollisionLedger, DangerTracker, getStarCollisionResult } from './gameRules'
 
 describe('game rules', () => {
-  it('merges equal non-final levels with configured score', () => {
-    expect(getMergeResult(2, 2)).toEqual({ nextLevel: 3, score: 7 })
-    expect(getMergeResult(2, 3)).toBeNull()
-    expect(getMergeResult(10, 10)).toBeNull()
-  })
-
   it('merges matching tier one and two stars, then clears tier three', () => {
     expect(getStarCollisionResult({ color: 'sky', tier: 1 }, { color: 'sky', tier: 1 })).toEqual({
       action: 'merge', next: { color: 'sky', tier: 2 }, score: 10,

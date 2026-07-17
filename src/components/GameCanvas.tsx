@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react'
-import type { FruitLevel } from '../game/fruitConfig'
-import { WatermelonGame } from '../game/WatermelonGame'
+import { BubbleStarGame } from '../game/BubbleStarGame'
+import type { StarKind } from '../game/starConfig'
 
 export interface GameCanvasProps {
   restartKey: number
   muted: boolean
   onScore: (delta: number) => void
-  onNextFruit: (level: FruitLevel) => void
+  onNextStar: (star: StarKind) => void
   onGameOver: () => void
 }
 
@@ -14,22 +14,22 @@ export function GameCanvas({
   restartKey,
   muted,
   onScore,
-  onNextFruit,
+  onNextStar,
   onGameOver,
 }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const gameRef = useRef<WatermelonGame | null>(null)
-  const callbacksRef = useRef({ onScore, onNextFruit, onGameOver })
-  callbacksRef.current = { onScore, onNextFruit, onGameOver }
+  const gameRef = useRef<BubbleStarGame | null>(null)
+  const callbacksRef = useRef({ onScore, onNextStar, onGameOver })
+  callbacksRef.current = { onScore, onNextStar, onGameOver }
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
 
-    const game = new WatermelonGame(canvas, {
+    const game = new BubbleStarGame(canvas, {
       muted,
       onScore: (delta) => callbacksRef.current.onScore(delta),
-      onNextFruit: (level) => callbacksRef.current.onNextFruit(level),
+      onNextStar: (star) => callbacksRef.current.onNextStar(star),
       onGameOver: () => callbacksRef.current.onGameOver(),
     })
     gameRef.current = game
@@ -51,7 +51,7 @@ export function GameCanvas({
     <div className="game-canvas">
       <canvas
         ref={canvasRef}
-        aria-label="合成大西瓜游戏区域"
+        aria-label="气泡星星游戏区域"
         style={{ display: 'block', width: '100%', aspectRatio: '420 / 640', touchAction: 'none' }}
       />
     </div>

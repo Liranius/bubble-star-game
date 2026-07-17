@@ -2,14 +2,14 @@ import { useRef, useState } from 'react'
 import { GameCanvas } from './components/GameCanvas'
 import { GameHUD } from './components/GameHUD'
 import { GameOverDialog } from './components/GameOverDialog'
-import type { FruitLevel } from './game/fruitConfig'
 import { readHighScore, writeHighScore } from './game/scoreStorage'
+import type { StarKind } from './game/starConfig'
 
 export function App() {
   const [score, setScore] = useState(0)
   const scoreRef = useRef(0)
   const [highScore, setHighScore] = useState(readHighScore)
-  const [nextLevel, setNextLevel] = useState<FruitLevel>(0)
+  const [nextStar, setNextStar] = useState<StarKind>({ color: 'coral', tier: 1 })
   const [gameOver, setGameOver] = useState(false)
   const [muted, setMuted] = useState(false)
   const [restartKey, setRestartKey] = useState(0)
@@ -48,7 +48,7 @@ export function App() {
           <GameHUD
             score={score}
             highScore={highScore}
-            nextLevel={nextLevel}
+            nextStar={nextStar}
             muted={muted}
             onToggleMuted={() => setMuted((isMuted) => !isMuted)}
           />
@@ -59,7 +59,7 @@ export function App() {
               restartKey={restartKey}
               muted={muted}
               onScore={handleScore}
-              onNextFruit={setNextLevel}
+              onNextStar={setNextStar}
               onGameOver={handleGameOver}
             />
           </div>

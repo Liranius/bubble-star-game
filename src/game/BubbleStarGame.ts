@@ -1,7 +1,13 @@
 import Matter from 'matter-js'
-import { FRUITS, getFruit, randomSpawnLevel, type FruitLevel } from './fruitConfig'
-import { CollisionLedger, DangerTracker, getMergeResult } from './gameRules'
 import { GameAudio } from './audio'
+import { CollisionLedger, DangerTracker, getStarCollisionResult } from './gameRules'
+import { drawBubbleStar } from './starDrawing'
+import {
+  getStarColor,
+  getStarTier,
+  randomStarKind,
+  type StarKind,
+} from './starConfig'
 
 const { Bodies, Composite, Engine, Events, World } = Matter
 
@@ -16,21 +22,21 @@ const PREVIEW_Y = 70
 const PARTICLE_LIFETIME_MS = 450
 const MAX_PARTICLES = 80
 
-export interface WatermelonGameOptions {
+export interface BubbleStarGameOptions {
   onScore: (delta: number) => void
-  onNextFruit: (level: FruitLevel) => void
+  onNextStar: (star: StarKind) => void
   onGameOver: () => void
   muted: boolean
 }
 
-interface FruitBodyData {
-  kind: 'fruit'
-  level: FruitLevel
+interface StarBodyData {
+  kind: 'star'
+  star: StarKind
   bornAt: number
   consumed: boolean
 }
 
-interface MergeParticle {
+interface StarParticle {
   x: number
   y: number
   velocityX: number
@@ -40,19 +46,19 @@ interface MergeParticle {
   bornAt: number
 }
 
-const fruitData = (body: Matter.Body): FruitBodyData | null => {
-  const data = (body.plugin as { game?: FruitBodyData }).game
-  return data?.kind === 'fruit' ? data : null
+const starData = (body: Matter.Body): StarBodyData | null => {
+  const data = (body.plugin as { game?: StarBodyData }).game
+  return data?.kind === 'star' ? data : null
 }
 
-export class WatermelonGame {
+export class BubbleStarGame {
   private engine: Matter.Engine | null = null
   private readonly audio: GameAudio
   private readonly collisionLedger = new CollisionLedger()
   private readonly dangerTracker = new DangerTracker(DANGER_THRESHOLD_MS)
-  private readonly particles: MergeParticle[] = []
-  private currentLevel = randomSpawnLevel()
-  private nextLevel = randomSpawnLevel()
+  private readonly particles: StarParticle[] = []
+  private currentStar = randomStarKind()
+  private nextStar = randomStarKind()
   private previewX = DESIGN_WIDTH / 2
   private lastDropAt = Number.NEGATIVE_INFINITY
   private lastFrameAt: number | null = null
@@ -64,7 +70,7 @@ export class WatermelonGame {
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly options: WatermelonGameOptions,
+    private readonly options: BubbleStarGameOptions,
   ) {
     this.audio = new GameAudio(options.muted)
   }
@@ -106,7 +112,7 @@ export class WatermelonGame {
     }
 
     this.resizeCanvas()
-    this.options.onNextFruit(this.nextLevel)
+    this.options.onNextStar(this.nextStar)
     this.animationFrameId = requestAnimationFrame(this.animate)
   }
 
@@ -150,13 +156,13 @@ export class WatermelonGame {
     if (now - this.lastDropAt < DROP_COOLDOWN_MS) return
 
     this.updatePreview(clientX)
-    this.spawnFruit(this.currentLevel, this.previewX, PREVIEW_Y, now)
+    this.spawnStar(this.currentStar, this.previewX, PREVIEW_Y, now)
     this.audio.playDrop()
     this.lastDropAt = now
-    this.currentLevel = this.nextLevel
-    this.nextLevel = randomSpawnLevel()
-    this.previewX = this.clampPreviewX(this.previewX, this.currentLevel)
-    this.options.onNextFruit(this.nextLevel)
+    this.currentStar = this.nextStar
+    this.nextStar = randomStarKind()
+    this.previewX = this.clampForRadius(this.previewX, getStarTier(this.currentStar.tier).radius)
+    this.options.onNextStar(this.nextStar)
   }
 
   private readonly animate = (now: number): void => {
@@ -180,11 +186,11 @@ export class WatermelonGame {
     const now = performance.now()
 
     for (const pair of event.pairs) {
-      const a = fruitData(pair.bodyA)
-      const b = fruitData(pair.bodyB)
+      const a = starData(pair.bodyA)
+      const b = starData(pair.bodyB)
       if (!a || !b || a.consumed || b.consumed) continue
 
-      const result = getMergeResult(a.level, b.level)
+      const result = getStarCollisionResult(a.star, b.star)
       if (!result || !this.collisionLedger.tryConsume(pair.bodyA.id, pair.bodyB.id)) continue
 
       a.consumed = true
@@ -192,15 +198,21 @@ export class WatermelonGame {
       this.dangerTracker.update(pair.bodyA.id, false, now)
       this.dangerTracker.update(pair.bodyB.id, false, now)
 
-      const x = (pair.bodyA.position.x + pair.bodyB.position.x) / 2
-      const y = (pair.bodyA.position.y + pair.bodyB.position.y) / 2
+      const contactX = (pair.bodyA.position.x + pair.bodyB.position.x) / 2
+      const contactY = (pair.bodyA.position.y + pair.bodyB.position.y) / 2
       World.remove(engine.world, [pair.bodyA, pair.bodyB])
-      const merged = getFruit(result.nextLevel)
-      const safeX = Math.min(DESIGN_WIDTH - WALL_THICKNESS / 2 - merged.radius, Math.max(WALL_THICKNESS / 2 + merged.radius, x))
-      this.spawnFruit(result.nextLevel, safeX, y, now)
-      this.addMergeParticles(safeX, y, result.nextLevel, now)
       this.options.onScore(result.score)
-      this.audio.playMerge(result.nextLevel)
+
+      if (result.action === 'merge') {
+        const radius = getStarTier(result.next.tier).radius
+        const safeX = this.clampForRadius(contactX, radius)
+        this.spawnStar(result.next, safeX, contactY, now)
+        this.addStarParticles(safeX, contactY, result.next.color, 'merge', now)
+        this.audio.playMerge(result.next.tier)
+      } else {
+        this.addStarParticles(contactX, contactY, a.star.color, 'clear', now)
+        this.audio.playClear()
+      }
     }
   }
 
@@ -251,28 +263,26 @@ export class WatermelonGame {
     if (rect.width <= 0 || rect.height <= 0) return
     const { scale, offsetX } = this.getRenderTransform(rect.width, rect.height)
     const designX = (clientX - rect.left - offsetX) / scale
-    this.previewX = this.clampPreviewX(designX, this.currentLevel)
+    this.previewX = this.clampForRadius(designX, getStarTier(this.currentStar.tier).radius)
   }
 
-  private clampPreviewX(x: number, level: FruitLevel): number {
-    const radius = getFruit(level).radius
-    return Math.min(408 - radius, Math.max(radius + 12, x))
+  private clampForRadius(x: number, radius: number): number {
+    return Math.min(DESIGN_WIDTH - WALL_THICKNESS / 2 - radius, Math.max(WALL_THICKNESS / 2 + radius, x))
   }
 
-  private spawnFruit(level: FruitLevel, x: number, y: number, bornAt: number): Matter.Body | null {
+  private spawnStar(star: StarKind, x: number, y: number, bornAt: number): Matter.Body | null {
     const engine = this.engine
     if (!engine) return null
 
-    const fruit = getFruit(level)
-    const body = Bodies.circle(x, y, fruit.radius, {
+    const body = Bodies.circle(x, y, getStarTier(star.tier).radius, {
       density: 0.0016,
       friction: 0.24,
       frictionAir: 0.008,
       restitution: 0.12,
     })
-    ;(body.plugin as { game?: FruitBodyData }).game = {
-      kind: 'fruit',
-      level,
+    ;(body.plugin as { game?: StarBodyData }).game = {
+      kind: 'star',
+      star,
       bornAt,
       consumed: false,
     }
@@ -286,10 +296,10 @@ export class WatermelonGame {
 
     this.hasDanger = false
     for (const body of Composite.allBodies(engine.world)) {
-      const data = fruitData(body)
+      const data = starData(body)
       if (!data || data.consumed || now - data.bornAt < DANGER_GRACE_MS) continue
 
-      const overLine = body.position.y - getFruit(data.level).radius < DANGER_LINE_Y
+      const overLine = body.position.y - getStarTier(data.star.tier).radius < DANGER_LINE_Y
       if (overLine) this.hasDanger = true
       if (this.dangerTracker.update(body.id, overLine, now)) {
         this.gameOver = true
@@ -338,12 +348,14 @@ export class WatermelonGame {
 
     if (this.engine) {
       for (const body of Composite.allBodies(this.engine.world)) {
-        const data = fruitData(body)
-        if (data && !data.consumed) this.drawFruit(context, body.position.x, body.position.y, data.level, body.angle)
+        const data = starData(body)
+        if (data && !data.consumed) {
+          drawBubbleStar(context, body.position.x, body.position.y, data.star, body.angle)
+        }
       }
     }
 
-    if (!this.gameOver) this.drawFruit(context, this.previewX, PREVIEW_Y, this.currentLevel, 0, 0.78)
+    if (!this.gameOver) drawBubbleStar(context, this.previewX, PREVIEW_Y, this.currentStar, 0, 0.78)
     this.drawParticles(context, now)
   }
 
@@ -379,76 +391,32 @@ export class WatermelonGame {
     context.lineWidth = 1.5
     context.strokeStyle = 'rgba(85, 107, 47, 0.45)'
     context.beginPath()
-    context.moveTo(this.previewX, PREVIEW_Y + getFruit(this.currentLevel).radius + 8)
+    context.moveTo(this.previewX, PREVIEW_Y + getStarTier(this.currentStar.tier).radius + 8)
     context.lineTo(this.previewX, DESIGN_HEIGHT - 12)
     context.stroke()
     context.restore()
   }
 
-  private drawFruit(
-    context: CanvasRenderingContext2D,
+  private addStarParticles(
     x: number,
     y: number,
-    level: FruitLevel,
-    angle: number,
-    alpha = 1,
+    colorId: StarKind['color'],
+    mode: 'merge' | 'clear',
+    bornAt: number,
   ): void {
-    const fruit = getFruit(level)
-    const radius = fruit.radius
-    context.save()
-    context.translate(x, y)
-    context.rotate(angle)
-    context.globalAlpha = alpha
-
-    if (level !== 2) {
-      context.fillStyle = getFruit(10).accent
-      context.beginPath()
-      context.ellipse(radius * 0.2, -radius * 0.9, radius * 0.32, radius * 0.16, -0.55, 0, Math.PI * 2)
-      context.fill()
-    }
-
-    context.fillStyle = fruit.color
-    context.strokeStyle = fruit.accent
-    context.lineWidth = Math.max(2, radius * 0.06)
-    context.beginPath()
-    context.arc(0, 0, radius, 0, Math.PI * 2)
-    context.fill()
-    context.stroke()
-
-    context.fillStyle = 'rgba(255, 255, 255, 0.3)'
-    context.beginPath()
-    context.arc(-radius * 0.3, -radius * 0.35, radius * 0.23, Math.PI, Math.PI * 1.72)
-    context.lineTo(-radius * 0.3, -radius * 0.35)
-    context.fill()
-
-    context.fillStyle = fruit.accent
-    const eyeRadius = Math.max(1.5, radius * 0.055)
-    context.beginPath()
-    context.arc(-radius * 0.27, -radius * 0.05, eyeRadius, 0, Math.PI * 2)
-    context.arc(radius * 0.27, -radius * 0.05, eyeRadius, 0, Math.PI * 2)
-    context.fill()
-
-    context.strokeStyle = fruit.accent
-    context.lineWidth = Math.max(1.5, radius * 0.045)
-    context.lineCap = 'round'
-    context.beginPath()
-    context.arc(0, radius * 0.02, radius * 0.28, 0.18 * Math.PI, 0.82 * Math.PI)
-    context.stroke()
-    context.restore()
-  }
-
-  private addMergeParticles(x: number, y: number, level: FruitLevel, bornAt: number): void {
-    const fruit = FRUITS[level]
-    for (let index = 0; index < 12; index += 1) {
-      const angle = (Math.PI * 2 * index) / 12
-      const speed = 42 + (index % 3) * 16
+    const color = getStarColor(colorId)
+    const count = mode === 'clear' ? 24 : 12
+    const baseSpeed = mode === 'clear' ? 78 : 42
+    for (let index = 0; index < count; index += 1) {
+      const angle = (Math.PI * 2 * index) / count
+      const speed = baseSpeed + (index % 3) * (mode === 'clear' ? 24 : 16)
       this.particles.push({
         x,
         y,
         velocityX: Math.cos(angle) * speed,
         velocityY: Math.sin(angle) * speed,
-        radius: 3 + (index % 3),
-        color: index % 2 === 0 ? fruit.color : fruit.accent,
+        radius: (mode === 'clear' ? 4 : 3) + (index % 3),
+        color: index % 2 === 0 ? color.fill : color.highlight,
         bornAt,
       })
     }
