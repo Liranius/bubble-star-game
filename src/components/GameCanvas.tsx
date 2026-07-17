@@ -14,6 +14,7 @@ export interface GameCanvasProps {
 export function GameCanvas({
   restartKey,
   muted,
+  paused,
   onScore,
   onNextStar,
   onGameOver,
@@ -47,6 +48,10 @@ export function GameCanvas({
   useEffect(() => {
     gameRef.current?.setMuted(muted)
   }, [muted])
+
+  useEffect(() => {
+    gameRef.current?.setPaused(paused)
+  }, [paused])
 
   return (
     <div className="game-canvas">

@@ -97,6 +97,25 @@ const starBody = (
   plugin: { game: { kind: 'star', star, bornAt: 10, consumed: false } },
 })
 
+const drawingContext = () => ({
+  arc: vi.fn(),
+  beginPath: vi.fn(),
+  clearRect: vi.fn(),
+  closePath: vi.fn(),
+  fill: vi.fn(),
+  fillRect: vi.fn(),
+  lineTo: vi.fn(),
+  moveTo: vi.fn(),
+  restore: vi.fn(),
+  rotate: vi.fn(),
+  save: vi.fn(),
+  scale: vi.fn(),
+  setLineDash: vi.fn(),
+  setTransform: vi.fn(),
+  stroke: vi.fn(),
+  translate: vi.fn(),
+}) as unknown as CanvasRenderingContext2D
+
 describe('BubbleStarGame', () => {
   beforeEach(() => {
     matter.state.collisionHandler = null
@@ -111,17 +130,26 @@ describe('BubbleStarGame', () => {
     vi.unstubAllGlobals()
   })
 
-  const startGame = (onScore = vi.fn()) => {
+  const startGame = ({
+    onScore = vi.fn(),
+    onGameOver = vi.fn(),
+    draw = false,
+  }: {
+    onScore?: (delta: number) => void
+    onGameOver?: () => void
+    draw?: boolean
+  } = {}) => {
     const canvas = document.createElement('canvas')
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(canvasRect())
+    vi.spyOn(canvas, 'getContext').mockReturnValue(draw ? drawingContext() : null)
     const game = new BubbleStarGame(canvas, {
       muted: true,
       onScore,
       onNextStar: vi.fn(),
-      onGameOver: vi.fn(),
+      onGameOver,
     })
     game.start()
-    return { game, onScore }
+    return { game, onScore, onGameOver }
   }
 
   it('spawns one successor for matching tier two stars', () => {
@@ -353,6 +381,108 @@ describe('BubbleStarGame', () => {
       1,
       expect.any(Number),
     )
+    game.destroy()
+  })
+
+  it('freezes physics and game time while paused, then resumes without a time jump', () => {
+    let animationFrame: FrameRequestCallback | undefined
+    let realNow = 1_000
+    vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
+      animationFrame = callback
+      return 41
+    }))
+    vi.spyOn(performance, 'now').mockImplementation(() => realNow)
+    const { game } = startGame()
+
+    animationFrame?.(1_000)
+    const updatesBeforePause = matter.api.Engine.update.mock.calls.length
+    realNow = 2_000
+    game.setPaused(true)
+    realNow = 12_000
+    animationFrame?.(12_000)
+    expect(matter.api.Engine.update).toHaveBeenCalledTimes(updatesBeforePause)
+
+    const circlesBeforePausedDrop = matter.api.Bodies.circle.mock.calls.length
+    game.dropAt(210)
+    expect(matter.api.Bodies.circle).toHaveBeenCalledTimes(circlesBeforePausedDrop)
+
+    game.setPaused(false)
+    realNow = 12_016
+    animationFrame?.(12_016)
+    expect(matter.api.Engine.update).toHaveBeenLastCalledWith(expect.anything(), 1000 / 60)
+    game.destroy()
+  })
+
+  it('freezes successor animation progress throughout a long pause', () => {
+    let animationFrame: FrameRequestCallback | undefined
+    let realNow = 1_000
+    vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
+      animationFrame = callback
+      return 41
+    }))
+    vi.spyOn(performance, 'now').mockImplementation(() => realNow)
+    const { game } = startGame({ draw: true })
+    const first = starBody(101, 180, { color: 'sky', tier: 1 })
+    const second = starBody(102, 220, { color: 'sky', tier: 1 })
+    matter.state.collisionHandler?.({ pairs: [{ bodyA: first, bodyB: second }] })
+
+    realNow = 1_050
+    animationFrame?.(1_050)
+    const beforePause = drawing.drawBubbleStar.mock.calls.find(
+      call => call[1] === 200 && call[2] === 220,
+    )?.[6]
+    drawing.drawBubbleStar.mockClear()
+    game.setPaused(true)
+
+    realNow = 5_000
+    animationFrame?.(5_000)
+    const duringPause = drawing.drawBubbleStar.mock.calls.find(
+      call => call[1] === 200 && call[2] === 220,
+    )?.[6]
+    expect(duringPause).toBe(beforePause)
+
+    game.setPaused(false)
+    drawing.drawBubbleStar.mockClear()
+    realNow = 5_190
+    animationFrame?.(5_190)
+    const afterResume = drawing.drawBubbleStar.mock.calls.find(
+      call => call[1] === 200 && call[2] === 220,
+    )?.[6]
+    expect(afterResume).toBe(1)
+    game.destroy()
+  })
+
+  it('excludes paused real time from the danger threshold', () => {
+    let animationFrame: FrameRequestCallback | undefined
+    let realNow = 1_000
+    vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
+      animationFrame = callback
+      return 41
+    }))
+    vi.spyOn(performance, 'now').mockImplementation(() => realNow)
+    const { game, onGameOver } = startGame()
+    const engine = matter.api.Engine.create.mock.results.at(-1)?.value as {
+      world: { bodies: unknown[] }
+    }
+    const dangerBody = starBody(301, 210, { color: 'coral', tier: 1 })
+    dangerBody.position.y = 100
+    dangerBody.plugin.game.bornAt = 0
+    engine.world.bodies.push(dangerBody)
+
+    animationFrame?.(1_000)
+    realNow = 1_100
+    game.setPaused(true)
+    realNow = 5_000
+    animationFrame?.(5_000)
+    expect(onGameOver).not.toHaveBeenCalled()
+
+    game.setPaused(false)
+    realNow = 6_399
+    animationFrame?.(6_399)
+    expect(onGameOver).not.toHaveBeenCalled()
+    realNow = 6_401
+    animationFrame?.(6_401)
+    expect(onGameOver).toHaveBeenCalledOnce()
     game.destroy()
   })
 

@@ -5,6 +5,11 @@ import { HIGH_SCORE_KEY } from './game/scoreStorage'
 import { App } from './App'
 
 const canvasProps = vi.hoisted(() => [] as GameCanvasProps[])
+const phoneLandscape = vi.hoisted(() => ({ value: false }))
+
+vi.mock('./hooks/usePhoneLandscape', () => ({
+  usePhoneLandscape: () => phoneLandscape.value,
+}))
 
 vi.mock('./components/GameCanvas', () => ({
   GameCanvas: (props: GameCanvasProps) => {
@@ -42,6 +47,7 @@ describe('App', () => {
   beforeEach(() => {
     localStorage.clear()
     canvasProps.length = 0
+    phoneLandscape.value = false
   })
 
   afterEach(() => {
@@ -61,6 +67,18 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: '开始游戏' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '气泡星星' })).not.toBeInTheDocument()
     expect(canvasProps).toHaveLength(1)
+  })
+
+  it('pauses the mounted game behind the phone landscape gate', () => {
+    phoneLandscape.value = false
+    const view = render(<App />)
+    enterGame()
+    expect(canvasProps.at(-1)?.paused).toBe(false)
+
+    phoneLandscape.value = true
+    view.rerender(<App />)
+    expect(screen.getByRole('status')).toHaveTextContent('请旋转手机至竖屏')
+    expect(canvasProps.at(-1)?.paused).toBe(true)
   })
 
   it('restarts inside the game without returning to the intro', () => {

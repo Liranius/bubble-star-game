@@ -7,6 +7,7 @@ const controller = vi.hoisted(() => ({
   destroy: vi.fn(),
   dropAt: vi.fn(),
   setMuted: vi.fn(),
+  setPaused: vi.fn(),
   start: vi.fn(),
 }))
 
@@ -21,6 +22,7 @@ vi.mock('../game/BubbleStarGame', () => ({
     destroy = controller.destroy
     dropAt = controller.dropAt
     setMuted = controller.setMuted
+    setPaused = controller.setPaused
     start = controller.start
   },
 }))
@@ -139,5 +141,18 @@ describe('GameCanvas', () => {
     expect(constructor).toHaveBeenCalledTimes(2)
     expect(controller.start).toHaveBeenCalledTimes(2)
     expect(controller.destroy).toHaveBeenCalledOnce()
+  })
+
+  it('forwards pause changes without rebuilding the controller', () => {
+    const callbacks = { onScore: vi.fn(), onNextStar: vi.fn(), onGameOver: vi.fn() }
+    const view = render(
+      <GameCanvas restartKey={0} muted={false} paused={false} {...callbacks} />,
+    )
+    view.rerender(
+      <GameCanvas restartKey={0} muted={false} paused {...callbacks} />,
+    )
+
+    expect(constructor).toHaveBeenCalledOnce()
+    expect(controller.setPaused).toHaveBeenLastCalledWith(true)
   })
 })

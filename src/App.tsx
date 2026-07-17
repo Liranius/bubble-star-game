@@ -3,12 +3,15 @@ import { GameCanvas } from './components/GameCanvas'
 import { GameHUD } from './components/GameHUD'
 import { GameOverDialog } from './components/GameOverDialog'
 import { IntroScreen } from './components/IntroScreen'
+import { OrientationGate } from './components/OrientationGate'
 import { readHighScore, writeHighScore } from './game/scoreStorage'
 import type { StarKind } from './game/starConfig'
+import { usePhoneLandscape } from './hooks/usePhoneLandscape'
 
 type AppScreen = 'intro' | 'playing'
 
 export function App() {
+  const phoneLandscape = usePhoneLandscape()
   const [screen, setScreen] = useState<AppScreen>('intro')
   const [score, setScore] = useState(0)
   const scoreRef = useRef(0)
@@ -42,14 +45,21 @@ export function App() {
   if (screen === 'intro') {
     return (
       <main className="page-shell page-shell--intro">
-        <IntroScreen onStart={() => setScreen('playing')} />
+        <div inert={phoneLandscape || undefined} aria-hidden={phoneLandscape || undefined}>
+          <IntroScreen onStart={() => setScreen('playing')} />
+        </div>
+        {phoneLandscape && <OrientationGate />}
       </main>
     )
   }
 
   return (
     <main className="page-shell page-shell--playing">
-      <div className="app-shell">
+      <div
+        className="app-shell"
+        inert={phoneLandscape || undefined}
+        aria-hidden={phoneLandscape || undefined}
+      >
         <div className="hud-region" inert={gameOver} aria-hidden={gameOver || undefined}>
           <GameHUD
             score={score}
@@ -65,7 +75,7 @@ export function App() {
               <GameCanvas
                 restartKey={restartKey}
                 muted={muted}
-                paused={false}
+                paused={phoneLandscape}
                 onScore={handleScore}
                 onNextStar={setNextStar}
                 onGameOver={handleGameOver}
@@ -77,6 +87,7 @@ export function App() {
           </div>
         </div>
       </div>
+      {phoneLandscape && <OrientationGate />}
     </main>
   )
 }

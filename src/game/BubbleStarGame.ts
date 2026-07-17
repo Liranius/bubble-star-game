@@ -64,6 +64,9 @@ export class BubbleStarGame {
   private gameOver = false
   private destroyed = false
   private hasDanger = false
+  private paused = false
+  private pauseStartedAt: number | null = null
+  private totalPausedMs = 0
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -116,6 +119,10 @@ export class BubbleStarGame {
   destroy(): void {
     if (this.destroyed) return
     this.destroyed = true
+    this.paused = false
+    this.pauseStartedAt = null
+    this.totalPausedMs = 0
+    this.lastFrameAt = null
 
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId)
@@ -147,10 +154,32 @@ export class BubbleStarGame {
     this.audio.setMuted(muted)
   }
 
-  dropAt(clientX: number): void {
-    if (!this.engine || this.destroyed || this.gameOver) return
-
+  setPaused(paused: boolean): void {
+    if (this.destroyed || this.paused === paused) return
     const now = performance.now()
+    if (paused) {
+      this.paused = true
+      this.pauseStartedAt = now
+      return
+    }
+
+    if (this.pauseStartedAt !== null) {
+      this.totalPausedMs += Math.max(0, now - this.pauseStartedAt)
+    }
+    this.pauseStartedAt = null
+    this.paused = false
+    this.lastFrameAt = null
+  }
+
+  private gameNow(realNow = performance.now()): number {
+    const activePause = this.pauseStartedAt === null ? 0 : Math.max(0, realNow - this.pauseStartedAt)
+    return realNow - this.totalPausedMs - activePause
+  }
+
+  dropAt(clientX: number): void {
+    if (!this.engine || this.destroyed || this.gameOver || this.paused) return
+
+    const now = this.gameNow()
     if (now - this.lastDropAt < DROP_COOLDOWN_MS) return
 
     this.updatePreview(clientX)
@@ -163,25 +192,26 @@ export class BubbleStarGame {
     this.options.onNextStar(this.nextStar)
   }
 
-  private readonly animate = (now: number): void => {
+  private readonly animate = (realNow: number): void => {
     if (this.destroyed) return
-
+    const now = this.gameNow(realNow)
     const engine = this.engine
-    if (engine) {
-      const elapsed = this.lastFrameAt === null ? 1000 / 60 : Math.min(34, Math.max(1, now - this.lastFrameAt))
+    if (engine && !this.paused) {
+      const elapsed = this.lastFrameAt === null
+        ? 1000 / 60
+        : Math.min(34, Math.max(1, now - this.lastFrameAt))
       this.lastFrameAt = now
       Engine.update(engine, elapsed)
       this.checkDanger(now)
-      this.draw(now)
     }
-
+    if (engine) this.draw(now)
     if (!this.destroyed) this.animationFrameId = requestAnimationFrame(this.animate)
   }
 
   private readonly handleCollisions = (event: Matter.IEventCollision<Matter.Engine>): void => {
     const engine = this.engine
-    if (!engine || this.destroyed || this.gameOver) return
-    const now = performance.now()
+    if (!engine || this.destroyed || this.gameOver || this.paused) return
+    const now = this.gameNow()
     this.collisionLedger.beginBatch()
 
     for (const pair of event.pairs) {
