@@ -18,7 +18,7 @@ vi.mock('./components/GameCanvas', () => ({
           结束
         </button>
         <button type="button" onClick={() => props.onNextStar({ color: 'sky', tier: 2 })}>
-          更新水果
+          更新星星
         </button>
         <button
           type="button"
@@ -102,7 +102,7 @@ describe('App', () => {
 
   it('isolates the HUD and game background while the modal is open', () => {
     render(<App />)
-    const heading = screen.getByRole('heading', { name: '合成大西瓜' })
+    const heading = screen.getByRole('heading', { name: '气泡星星' })
     const muteButton = screen.getByRole('button', { name: '关闭声音' })
     const endButton = screen.getByRole('button', { name: '结束' })
 
@@ -115,14 +115,16 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: '结束' })).not.toBeInTheDocument()
   })
 
-  it('shows the next fruit and exposes an accessible mute control', () => {
+  it('shows the bubble star theme and exposes an accessible mute control', () => {
     render(<App />)
 
-    expect(screen.getByRole('heading', { name: '合成大西瓜' })).toBeInTheDocument()
-    expect(screen.getByText('移动位置，点击投放，相同水果碰撞即可合成')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '气泡星星' })).toBeInTheDocument()
+    expect(screen.getByText('星光碰碰乐')).toBeInTheDocument()
+    expect(screen.getByText('移动位置，点击投放，同色同阶星星即可合成')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/水果|大西瓜/)
     expect(screen.getByText('珊瑚红 · 一阶')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: '更新水果' }))
+    fireEvent.click(screen.getByRole('button', { name: '更新星星' }))
     expect(screen.getByText('湖蓝 · 二阶')).toBeInTheDocument()
 
     const muteButton = screen.getByRole('button', { name: '关闭声音' })

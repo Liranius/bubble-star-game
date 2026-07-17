@@ -2,6 +2,15 @@ import { describe, expect, it, vi } from 'vitest'
 import { HIGH_SCORE_KEY, readHighScore, writeHighScore } from './scoreStorage'
 
 describe('scoreStorage', () => {
+  it('uses a new key and ignores the old watermelon record', () => {
+    localStorage.setItem('merge-watermelon:high-score:v1', '9999')
+
+    expect(HIGH_SCORE_KEY).toBe('bubble-star:high-score:v1')
+    expect(readHighScore()).toBe(0)
+    expect(localStorage.getItem('merge-watermelon:high-score:v1')).toBe('9999')
+    expect(localStorage.getItem(HIGH_SCORE_KEY)).toBeNull()
+  })
+
   it('reads a finite non-negative integer', () => {
     const storage = { getItem: vi.fn(() => '42'), setItem: vi.fn() }
     expect(readHighScore(storage)).toBe(42)

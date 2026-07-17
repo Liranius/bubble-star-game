@@ -38,9 +38,9 @@ export function App() {
   return (
     <main className="page-shell">
       <header className="hero" inert={gameOver} aria-hidden={gameOver || undefined}>
-        <p className="hero__eyebrow">水果碰碰乐</p>
-        <h1>合成大西瓜</h1>
-        <p>移动位置，点击投放，相同水果碰撞即可合成</p>
+        <p className="hero__eyebrow">星光碰碰乐</p>
+        <h1>气泡星星</h1>
+        <p>移动位置，点击投放，同色同阶星星即可合成</p>
       </header>
 
       <div className="app-shell">

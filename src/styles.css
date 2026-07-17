@@ -4,12 +4,12 @@
   background: var(--cream);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --cream: #fff4d6;
-  --warm-yellow: #f6bd60;
-  --deep-green: #31572c;
-  --coral-red: #f26b5b;
-  --paper: #fffaf0;
-  --soft-green: #90be6d;
+  --cream: #eef3ff;
+  --warm-yellow: #ffd166;
+  --deep-green: #28335f;
+  --coral-red: #7161d9;
+  --paper: #fbfcff;
+  --soft-green: #7dd3fc;
 }
 
 * {
@@ -21,8 +21,8 @@ body {
   min-height: 100vh;
   margin: 0;
   background:
-    radial-gradient(circle at 12% 16%, rgb(246 189 96 / 42%) 0 11%, transparent 32%),
-    radial-gradient(circle at 88% 82%, rgb(144 190 109 / 35%) 0 12%, transparent 34%),
+    radial-gradient(circle at 12% 16%, rgb(125 211 252 / 34%) 0 11%, transparent 32%),
+    radial-gradient(circle at 88% 82%, rgb(167 121 233 / 30%) 0 12%, transparent 34%),
     var(--cream);
 }
 
@@ -139,7 +139,7 @@ button:focus-visible {
   grid-template-columns: 58px 1fr;
   grid-template-areas:
     "label label"
-    "fruit name";
+    "star name";
   row-gap: 8px;
 }
 
@@ -151,14 +151,33 @@ button:focus-visible {
   grid-area: name;
 }
 
-.fruit-preview {
-  grid-area: fruit;
-  width: 46px;
+.star-preview {
+  grid-area: star;
+  position: relative;
+  width: var(--bubble-size);
   aspect-ratio: 1;
-  border: 4px solid var(--fruit-accent);
+  border: 3px solid rgb(255 255 255 / 88%);
   border-radius: 50%;
-  background: var(--fruit-color);
-  box-shadow: inset 8px 8px 0 rgb(255 255 255 / 25%);
+  background: color-mix(in srgb, var(--star-fill) 28%, transparent);
+  box-shadow:
+    inset 5px 5px 8px rgb(255 255 255 / 58%),
+    inset -4px -5px 8px color-mix(in srgb, var(--star-accent) 28%, transparent);
+}
+
+.star-preview::before {
+  position: absolute;
+  inset: 19%;
+  background: var(--star-fill);
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 94%, 50% 72%, 21% 94%, 32% 57%, 2% 35%, 39% 35%);
+  content: "";
+  filter: drop-shadow(0 2px 1px var(--star-accent));
+}
+
+.star-preview[data-tier="3"] {
+  box-shadow:
+    0 0 16px color-mix(in srgb, var(--star-fill) 78%, transparent),
+    inset 5px 5px 8px rgb(255 255 255 / 58%),
+    inset -4px -5px 8px color-mix(in srgb, var(--star-accent) 28%, transparent);
 }
 
 .sound-button {
@@ -287,7 +306,7 @@ button:focus-visible {
     grid-template-columns: 1fr;
     grid-template-areas:
       "label"
-      "fruit";
+      "star";
   }
 
   .next-card strong {
@@ -298,8 +317,8 @@ button:focus-visible {
     clip-path: inset(50%);
   }
 
-  .fruit-preview {
-    width: 36px;
+  .star-preview {
+    width: min(var(--bubble-size), 36px);
   }
 
   .sound-button {

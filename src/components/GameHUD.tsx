@@ -18,10 +18,9 @@ export function GameHUD({ score, highScore, nextStar, muted, onToggleMuted }: Ga
   const nextColor = getStarColor(nextStar.color)
   const nextTier = getStarTier(nextStar.tier)
   const previewStyle = {
-    '--fruit-color': nextColor.fill,
-    '--fruit-accent': nextColor.accent,
-    '--fruit-size': `${Math.min(46, nextTier.radius)}px`,
-    width: 'var(--fruit-size)',
+    '--star-fill': nextColor.fill,
+    '--star-accent': nextColor.accent,
+    '--bubble-size': `${Math.min(46, nextTier.radius)}px`,
   } as CSSProperties
 
   return (
@@ -36,7 +35,12 @@ export function GameHUD({ score, highScore, nextStar, muted, onToggleMuted }: Ga
       </div>
       <div className="next-card">
         <span>下一个</span>
-        <div className="fruit-preview" style={previewStyle} aria-hidden="true" />
+        <div
+          className="star-preview"
+          data-tier={nextStar.tier}
+          style={previewStyle}
+          aria-label={`下一个：${getStarName(nextStar)}`}
+        />
         <strong>{getStarName(nextStar)}</strong>
       </div>
       <button

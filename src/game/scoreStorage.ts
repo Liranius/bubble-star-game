@@ -1,4 +1,4 @@
-export const HIGH_SCORE_KEY = 'merge-watermelon:high-score:v1'
+export const HIGH_SCORE_KEY = 'bubble-star:high-score:v1'
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
 
