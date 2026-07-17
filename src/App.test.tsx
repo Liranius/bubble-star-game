@@ -161,6 +161,23 @@ describe('App', () => {
     expect(dialog).toContainElement(restart)
   })
 
+  it('restores game-over focus after the phone landscape gate closes', () => {
+    const view = render(<App />)
+    enterGame()
+    fireEvent.click(screen.getByRole('button', { name: '结束' }))
+
+    const restart = screen.getByRole('button', { name: '再玩一次' })
+    expect(restart).toHaveFocus()
+
+    phoneLandscape.value = true
+    view.rerender(<App />)
+    expect(restart).not.toHaveFocus()
+
+    phoneLandscape.value = false
+    view.rerender(<App />)
+    expect(restart).toHaveFocus()
+  })
+
   it('isolates the HUD and game background while the modal is open', () => {
     render(<App />)
     enterGame()

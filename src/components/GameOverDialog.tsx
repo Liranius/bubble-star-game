@@ -3,18 +3,23 @@ import { useEffect, useRef, type KeyboardEvent } from 'react'
 export interface GameOverDialogProps {
   score: number
   highScore: number
+  focusEnabled: boolean
   onRestart: () => void
 }
 
-export function GameOverDialog({ score, highScore, onRestart }: GameOverDialogProps) {
+export function GameOverDialog({ score, highScore, focusEnabled, onRestart }: GameOverDialogProps) {
   const restartButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    restartButtonRef.current?.focus()
-  }, [])
+    if (focusEnabled) {
+      restartButtonRef.current?.focus()
+    } else {
+      restartButtonRef.current?.blur()
+    }
+  }, [focusEnabled])
 
   const containFocus = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== 'Tab') return
+    if (!focusEnabled || event.key !== 'Tab') return
     event.preventDefault()
     restartButtonRef.current?.focus()
   }

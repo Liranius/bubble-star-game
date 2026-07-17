@@ -30,4 +30,45 @@ describe('usePhoneLandscape', () => {
     view.unmount()
     expect(media.removeEventListener).toHaveBeenCalledOnce()
   })
+
+  it('falls back to legacy listeners and removes the subscription', () => {
+    let matches = false
+    const listeners = new Set<(event: MediaQueryListEvent) => void>()
+    const media = {
+      get matches() { return matches },
+      media: PHONE_LANDSCAPE_QUERY,
+      addListener: vi.fn((listener: (event: MediaQueryListEvent) => void) => listeners.add(listener)),
+      removeListener: vi.fn((listener: (event: MediaQueryListEvent) => void) => listeners.delete(listener)),
+    } as unknown as MediaQueryList
+    vi.stubGlobal('matchMedia', vi.fn(() => media))
+
+    const view = renderHook(() => usePhoneLandscape())
+    expect(view.result.current).toBe(false)
+    expect(media.addListener).toHaveBeenCalledOnce()
+
+    act(() => {
+      matches = true
+      listeners.forEach(listener => listener({ matches: true } as MediaQueryListEvent))
+    })
+    expect(view.result.current).toBe(true)
+
+    view.unmount()
+    expect(media.removeListener).toHaveBeenCalledOnce()
+    expect(listeners).toHaveLength(0)
+  })
+
+  it('keeps the initial match without throwing when no listener API exists', () => {
+    const media = {
+      matches: true,
+      media: PHONE_LANDSCAPE_QUERY,
+    } as MediaQueryList
+    vi.stubGlobal('matchMedia', vi.fn(() => media))
+
+    let view: ReturnType<typeof renderHook<boolean, unknown>> | undefined
+    expect(() => {
+      view = renderHook(() => usePhoneLandscape())
+    }).not.toThrow()
+    expect(view?.result.current).toBe(true)
+    expect(() => view?.unmount()).not.toThrow()
+  })
 })

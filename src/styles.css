@@ -274,8 +274,7 @@ button:focus-visible {
 
 @supports not (width: 1cqw) {
   .game-card {
-    width: min(100%, 440px);
-    max-height: 100%;
+    width: min(100%, calc(65.625vh - 15.5px), 440px);
   }
 }
 
@@ -457,6 +456,16 @@ button:focus-visible {
     border-width: 5px;
     border-radius: 20px;
     box-shadow: 0 7px 0 rgb(40 51 95 / 14%);
+  }
+
+  @supports not (width: 1cqw) {
+    .game-card {
+      width: min(
+        100%,
+        calc(65.625vh - 49.0625px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),
+        440px
+      );
+    }
   }
 }
 

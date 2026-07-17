@@ -82,7 +82,12 @@ export function App() {
               />
             </div>
             {gameOver && (
-              <GameOverDialog score={score} highScore={highScore} onRestart={handleRestart} />
+              <GameOverDialog
+                score={score}
+                highScore={highScore}
+                focusEnabled={!phoneLandscape}
+                onRestart={handleRestart}
+              />
             )}
           </div>
         </div>
