@@ -164,6 +164,24 @@ button:focus-visible {
     inset -4px -5px 8px color-mix(in srgb, var(--star-accent) 28%, transparent);
 }
 
+.star-preview__tier {
+  position: absolute;
+  z-index: 1;
+  top: -8px;
+  right: -10px;
+  min-width: 24px;
+  padding: 2px 5px;
+  border: 2px solid var(--paper);
+  border-radius: 999px;
+  color: var(--paper);
+  background: var(--coral-red);
+  font-size: 0.68rem;
+  font-weight: 900;
+  line-height: 1.2;
+  text-align: center;
+  box-shadow: 0 2px 0 rgb(40 51 95 / 18%);
+}
+
 .star-preview::before {
   position: absolute;
   inset: 19%;

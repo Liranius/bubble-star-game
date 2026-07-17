@@ -14,13 +14,23 @@ export interface GameHUDProps {
   onToggleMuted: () => void
 }
 
-export function GameHUD({ score, highScore, nextStar, muted, onToggleMuted }: GameHUDProps) {
+const TIER_PRESENTATION = {
+  1: { label: '小', mobileSize: 28 },
+  2: { label: '中', mobileSize: 36 },
+  3: { label: '大', mobileSize: 44 },
+} as const
+
+export function GameHUD(props: GameHUDProps) {
+  const { score, highScore, nextStar, muted, onToggleMuted } = props
   const nextColor = getStarColor(nextStar.color)
   const nextTier = getStarTier(nextStar.tier)
+  const presentation = TIER_PRESENTATION[nextStar.tier]
+  const name = getStarName(nextStar)
   const previewStyle = {
     '--star-fill': nextColor.fill,
     '--star-accent': nextColor.accent,
-    '--bubble-size': `${Math.min(46, nextTier.radius)}px`,
+    '--bubble-size': `${nextTier.radius}px`,
+    '--mobile-bubble-size': `${presentation.mobileSize}px`,
   } as CSSProperties
 
   return (
@@ -40,9 +50,13 @@ export function GameHUD({ score, highScore, nextStar, muted, onToggleMuted }: Ga
           data-tier={nextStar.tier}
           style={previewStyle}
           role="img"
-          aria-label={`下一个：${getStarName(nextStar)}`}
-        />
-        <strong>{getStarName(nextStar)}</strong>
+          aria-label={`下一个：${name}（${presentation.label}）`}
+        >
+          <span className="star-preview__tier" aria-hidden="true">
+            {presentation.label}
+          </span>
+        </div>
+        <strong>{name}</strong>
       </div>
       <button
         className="sound-button"
@@ -52,7 +66,9 @@ export function GameHUD({ score, highScore, nextStar, muted, onToggleMuted }: Ga
         onClick={onToggleMuted}
       >
         <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span>
-        {muted ? '声音已关' : '声音已开'}
+        <span className="sound-button__label">
+          {muted ? '声音已关' : '声音已开'}
+        </span>
       </button>
     </aside>
   )
