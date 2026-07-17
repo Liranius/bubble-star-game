@@ -116,6 +116,22 @@ const drawingContext = () => ({
   translate: vi.fn(),
 }) as unknown as CanvasRenderingContext2D
 
+const pointerEvent = (
+  type: string,
+  { clientX, pointerId, pointerType }: {
+    clientX: number
+    pointerId: number
+    pointerType: string
+  },
+) => {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX })
+  Object.defineProperties(event, {
+    pointerId: { value: pointerId },
+    pointerType: { value: pointerType },
+  })
+  return event
+}
+
 describe('BubbleStarGame', () => {
   beforeEach(() => {
     matter.state.collisionHandler = null
@@ -149,7 +165,7 @@ describe('BubbleStarGame', () => {
       onGameOver,
     })
     game.start()
-    return { game, onScore, onGameOver }
+    return { canvas, game, onScore, onGameOver }
   }
 
   it('spawns one successor for matching tier two stars', () => {
@@ -483,6 +499,84 @@ describe('BubbleStarGame', () => {
     realNow = 6_401
     animationFrame?.(6_401)
     expect(onGameOver).toHaveBeenCalledOnce()
+    game.destroy()
+  })
+
+  it('ignores touch down, move, and up while paused', () => {
+    let animationFrame: FrameRequestCallback | undefined
+    let realNow = 1_000
+    vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
+      animationFrame = callback
+      return 41
+    }))
+    vi.spyOn(performance, 'now').mockImplementation(() => realNow)
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const { canvas, game } = startGame({ draw: true })
+    const circlesBeforeGesture = matter.api.Bodies.circle.mock.calls.length
+    game.setPaused(true)
+
+    canvas.dispatchEvent(pointerEvent('pointerdown', {
+      clientX: 100,
+      pointerId: 7,
+      pointerType: 'touch',
+    }))
+    canvas.dispatchEvent(pointerEvent('pointermove', {
+      clientX: 300,
+      pointerId: 7,
+      pointerType: 'touch',
+    }))
+    canvas.dispatchEvent(pointerEvent('pointerup', {
+      clientX: 300,
+      pointerId: 7,
+      pointerType: 'touch',
+    }))
+    drawing.drawBubbleStar.mockClear()
+    realNow = 2_000
+    animationFrame?.(2_000)
+    const preview = drawing.drawBubbleStar.mock.calls.find(call => call[5] === 0.78)
+
+    expect(preview?.[1]).toBe(210)
+    expect(matter.api.Bodies.circle).toHaveBeenCalledTimes(circlesBeforeGesture)
+    game.destroy()
+  })
+
+  it('cancels a touch gesture paused before its pointerup', () => {
+    let animationFrame: FrameRequestCallback | undefined
+    let realNow = 1_000
+    vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
+      animationFrame = callback
+      return 41
+    }))
+    vi.spyOn(performance, 'now').mockImplementation(() => realNow)
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const { canvas, game } = startGame({ draw: true })
+    const circlesBeforeGesture = matter.api.Bodies.circle.mock.calls.length
+
+    canvas.dispatchEvent(pointerEvent('pointerdown', {
+      clientX: 100,
+      pointerId: 11,
+      pointerType: 'touch',
+    }))
+    game.setPaused(true)
+    canvas.dispatchEvent(pointerEvent('pointermove', {
+      clientX: 300,
+      pointerId: 11,
+      pointerType: 'touch',
+    }))
+    drawing.drawBubbleStar.mockClear()
+    realNow = 2_000
+    animationFrame?.(2_000)
+    const pausedPreview = drawing.drawBubbleStar.mock.calls.find(call => call[5] === 0.78)
+    expect(pausedPreview?.[1]).toBe(100)
+
+    game.setPaused(false)
+    canvas.dispatchEvent(pointerEvent('pointerup', {
+      clientX: 300,
+      pointerId: 11,
+      pointerType: 'touch',
+    }))
+
+    expect(matter.api.Bodies.circle).toHaveBeenCalledTimes(circlesBeforeGesture)
     game.destroy()
   })
 

@@ -36,6 +36,7 @@ export function GameCanvas({
     })
     gameRef.current = game
     game.start()
+    game.setPaused(paused)
 
     return () => {
       gameRef.current = null

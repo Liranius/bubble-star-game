@@ -67,6 +67,7 @@ export class BubbleStarGame {
   private paused = false
   private pauseStartedAt: number | null = null
   private totalPausedMs = 0
+  private activeTouchPointerId: number | null = null
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -123,6 +124,7 @@ export class BubbleStarGame {
     this.pauseStartedAt = null
     this.totalPausedMs = 0
     this.lastFrameAt = null
+    this.cancelActiveTouch()
 
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId)
@@ -160,6 +162,7 @@ export class BubbleStarGame {
     if (paused) {
       this.paused = true
       this.pauseStartedAt = now
+      this.cancelActiveTouch()
       return
     }
 
@@ -246,29 +249,47 @@ export class BubbleStarGame {
   }
 
   private readonly handlePointerDown = (event: PointerEvent): void => {
-    if (this.destroyed || this.gameOver) return
+    if (this.destroyed || this.gameOver || this.paused) return
+    if (event.pointerType === 'touch' && this.activeTouchPointerId !== null) return
     event.preventDefault()
     this.updatePreview(event.clientX)
     this.capturePointer(event.pointerId)
-    if (event.pointerType !== 'touch') this.dropAt(event.clientX)
+    if (event.pointerType === 'touch') {
+      this.activeTouchPointerId = event.pointerId
+    } else {
+      this.dropAt(event.clientX)
+    }
   }
 
   private readonly handlePointerMove = (event: PointerEvent): void => {
-    if (this.destroyed || this.gameOver) return
-    if (event.pointerType === 'touch') event.preventDefault()
+    if (this.destroyed || this.gameOver || this.paused) return
+    if (event.pointerType === 'touch') {
+      if (this.activeTouchPointerId !== event.pointerId) return
+      event.preventDefault()
+    }
     this.updatePreview(event.clientX)
   }
 
   private readonly handlePointerUp = (event: PointerEvent): void => {
-    if (!this.destroyed && !this.gameOver && event.pointerType === 'touch') {
+    const activeTouch = event.pointerType === 'touch'
+      && this.activeTouchPointerId === event.pointerId
+    if (!this.destroyed && !this.gameOver && !this.paused && activeTouch) {
       event.preventDefault()
       this.dropAt(event.clientX)
     }
+    if (activeTouch) this.activeTouchPointerId = null
     this.releasePointer(event.pointerId)
   }
 
   private readonly handlePointerCancel = (event: PointerEvent): void => {
+    if (this.activeTouchPointerId === event.pointerId) this.activeTouchPointerId = null
     this.releasePointer(event.pointerId)
+  }
+
+  private cancelActiveTouch(): void {
+    const pointerId = this.activeTouchPointerId
+    this.activeTouchPointerId = null
+    if (pointerId !== null) this.releasePointer(pointerId)
   }
 
   private capturePointer(pointerId: number): void {

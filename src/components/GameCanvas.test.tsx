@@ -155,4 +155,25 @@ describe('GameCanvas', () => {
     expect(constructor).toHaveBeenCalledOnce()
     expect(controller.setPaused).toHaveBeenLastCalledWith(true)
   })
+
+  it('applies an initially paused state to the new controller', () => {
+    const callbacks = { onScore: vi.fn(), onNextStar: vi.fn(), onGameOver: vi.fn() }
+
+    render(<GameCanvas restartKey={0} muted={false} paused {...callbacks} />)
+
+    expect(constructor).toHaveBeenCalledOnce()
+    expect(controller.setPaused).toHaveBeenCalledWith(true)
+  })
+
+  it('reapplies a stable paused state when restart replaces the controller', () => {
+    const callbacks = { onScore: vi.fn(), onNextStar: vi.fn(), onGameOver: vi.fn() }
+    const view = render(<GameCanvas restartKey={0} muted={false} paused {...callbacks} />)
+    controller.setPaused.mockClear()
+
+    view.rerender(<GameCanvas restartKey={1} muted={false} paused {...callbacks} />)
+
+    expect(constructor).toHaveBeenCalledTimes(2)
+    expect(controller.setPaused).toHaveBeenCalledOnce()
+    expect(controller.setPaused).toHaveBeenCalledWith(true)
+  })
 })
