@@ -16,6 +16,7 @@ vi.mock('./components/GameCanvas', () => ({
     canvasProps.push(props)
     return (
       <div>
+        <canvas aria-label="气泡星星游戏区域" />
         <button type="button" onClick={() => props.onScore(11)}>
           加分
         </button>
@@ -67,6 +68,16 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: '开始游戏' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '气泡星星' })).not.toBeInTheDocument()
     expect(canvasProps).toHaveLength(1)
+  })
+
+  it('uses the compact playing structure without the intro hero', () => {
+    render(<App />)
+    enterGame()
+
+    const playingPage = document.querySelector('.page-shell--playing')
+    expect(playingPage).not.toBeNull()
+    expect(playingPage?.querySelector('.game-slot .game-card canvas')).not.toBeNull()
+    expect(playingPage?.querySelector('.hero')).toBeNull()
   })
 
   it('pauses the mounted game behind the phone landscape gate', () => {
