@@ -206,7 +206,7 @@ button:focus-visible {
 .star-preview {
   grid-area: star;
   position: relative;
-  width: var(--bubble-size);
+  width: 46px;
   aspect-ratio: 1;
   border: 3px solid rgb(255 255 255 / 88%);
   border-radius: 50%;
@@ -241,13 +241,6 @@ button:focus-visible {
   clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 94%, 50% 72%, 21% 94%, 32% 57%, 2% 35%, 39% 35%);
   content: "";
   filter: drop-shadow(0 2px 1px var(--star-accent));
-}
-
-.star-preview[data-tier="3"] {
-  box-shadow:
-    0 0 16px color-mix(in srgb, var(--star-fill) 78%, transparent),
-    inset 5px 5px 8px rgb(255 255 255 / 58%),
-    inset -4px -5px 8px color-mix(in srgb, var(--star-accent) 28%, transparent);
 }
 
 .sound-button {
@@ -426,6 +419,7 @@ button:focus-visible {
 
   .next-card {
     grid-template-columns: 1fr;
+    grid-template-rows: min-content minmax(0, 1fr);
     grid-template-areas:
       "label"
       "star";
@@ -442,7 +436,12 @@ button:focus-visible {
   }
 
   .star-preview {
-    width: var(--mobile-bubble-size);
+    width: auto;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    max-width: 100%;
+    max-height: 100%;
   }
 
   .sound-button {

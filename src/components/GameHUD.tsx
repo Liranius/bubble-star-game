@@ -2,7 +2,6 @@ import type { CSSProperties } from 'react'
 import {
   getStarColor,
   getStarName,
-  getStarTier,
   type StarKind,
 } from '../game/starConfig'
 
@@ -15,22 +14,19 @@ export interface GameHUDProps {
 }
 
 const TIER_PRESENTATION = {
-  1: { label: '小', mobileSize: 28 },
-  2: { label: '中', mobileSize: 36 },
-  3: { label: '大', mobileSize: 44 },
+  1: { label: '小' },
+  2: { label: '中' },
+  3: { label: '大' },
 } as const
 
 export function GameHUD(props: GameHUDProps) {
   const { score, highScore, nextStar, muted, onToggleMuted } = props
   const nextColor = getStarColor(nextStar.color)
-  const nextTier = getStarTier(nextStar.tier)
   const presentation = TIER_PRESENTATION[nextStar.tier]
   const name = getStarName(nextStar)
   const previewStyle = {
     '--star-fill': nextColor.fill,
     '--star-accent': nextColor.accent,
-    '--bubble-size': `${nextTier.radius}px`,
-    '--mobile-bubble-size': `${presentation.mobileSize}px`,
   } as CSSProperties
 
   return (

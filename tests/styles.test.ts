@@ -22,3 +22,25 @@ describe('container-query unit fallback', () => {
     expect(fallbackDeclarations.join('\n')).not.toContain('max-height')
   })
 })
+
+describe('next-star preview sizing', () => {
+  it('uses one maximum size and shrinks within the phone card drawing row', () => {
+    const previewDeclarations = [
+      ...styles.matchAll(/\.star-preview\s*\{([^}]*)\}/g),
+    ].map((match) => match[1].replace(/\s+/g, ' ').trim())
+    const nextCardDeclarations = [
+      ...styles.matchAll(/\.next-card\s*\{([^}]*)\}/g),
+    ].map((match) => match[1].replace(/\s+/g, ' ').trim())
+
+    expect(previewDeclarations).toHaveLength(2)
+    expect(previewDeclarations[0]).toContain('width: 46px')
+    expect(previewDeclarations[1]).toContain('width: auto')
+    expect(previewDeclarations[1]).toContain('height: 100%')
+    expect(previewDeclarations[1]).toContain('max-width: 100%')
+    expect(previewDeclarations[1]).toContain('max-height: 100%')
+    expect(nextCardDeclarations.at(-1)).toContain(
+      'grid-template-rows: min-content minmax(0, 1fr)',
+    )
+    expect(styles).not.toContain('.star-preview[data-tier="3"]')
+  })
+})
