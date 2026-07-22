@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GameCanvasProps } from './components/GameCanvas'
-import { HIGH_SCORE_KEY } from './game/scoreStorage'
+import { HIGH_SCORES_KEY } from './game/scoreStorage'
+import { SOUND_SETTINGS_KEY } from './game/soundSettings'
 import { App } from './App'
 
 const canvasProps = vi.hoisted(() => [] as GameCanvasProps[])
@@ -56,18 +57,32 @@ describe('App', () => {
     vi.restoreAllMocks()
   })
 
-  it('does not mount the game until the intro starts it', () => {
+  it('cycles difficulty and navigates between home and the leaderboard', () => {
     render(<App />)
 
-    expect(screen.getByRole('heading', { name: '气泡星星' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '难度：标准' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
+    expect(screen.getByRole('button', { name: '难度：极限' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
+    expect(screen.getByRole('button', { name: '难度：休闲' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '排行榜' }))
+    expect(screen.getByRole('heading', { name: '本机排行榜' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '返回首页' }))
     expect(screen.getByRole('button', { name: '开始游戏' })).toBeInTheDocument()
     expect(canvasProps).toHaveLength(0)
+  })
+
+  it('persists the shared sound setting and keeps it muted in game', () => {
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: '音效：开' }))
+
+    expect(localStorage.getItem(SOUND_SETTINGS_KEY)).toBe(JSON.stringify({ muted: true }))
+    expect(screen.getByRole('button', { name: '音效：关' })).toBeInTheDocument()
 
     enterGame()
-
-    expect(screen.queryByRole('button', { name: '开始游戏' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: '气泡星星' })).not.toBeInTheDocument()
-    expect(canvasProps).toHaveLength(1)
+    expect(screen.getByRole('button', { name: '开启声音' })).toBeInTheDocument()
+    expect(canvasProps.at(-1)?.muted).toBe(true)
   })
 
   it('uses the compact playing structure without the intro hero', () => {
@@ -103,7 +118,7 @@ describe('App', () => {
   })
 
   it('updates score, persists a new record, and restarts', () => {
-    localStorage.setItem(HIGH_SCORE_KEY, '10')
+    localStorage.setItem(HIGH_SCORES_KEY, JSON.stringify({ casual: 4, standard: 10, extreme: 3 }))
     render(<App />)
     enterGame()
 
@@ -113,7 +128,11 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '结束' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('游戏结束')
-    expect(localStorage.getItem(HIGH_SCORE_KEY)).toBe('11')
+    expect(JSON.parse(localStorage.getItem(HIGH_SCORES_KEY) ?? '')).toEqual({
+      casual: 4,
+      standard: 11,
+      extreme: 3,
+    })
 
     fireEvent.click(screen.getByRole('button', { name: '再玩一次' }))
     expect(screen.queryByText('游戏结束')).not.toBeInTheDocument()
@@ -122,7 +141,7 @@ describe('App', () => {
   })
 
   it('keeps an existing higher record without writing it again', () => {
-    localStorage.setItem(HIGH_SCORE_KEY, '20')
+    localStorage.setItem(HIGH_SCORES_KEY, JSON.stringify({ casual: 4, standard: 20, extreme: 3 }))
     const setItem = vi.spyOn(Storage.prototype, 'setItem')
     render(<App />)
     enterGame()
@@ -130,19 +149,43 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '加分' }))
     fireEvent.click(screen.getByRole('button', { name: '结束' }))
 
-    expect(localStorage.getItem(HIGH_SCORE_KEY)).toBe('20')
+    expect(JSON.parse(localStorage.getItem(HIGH_SCORES_KEY) ?? '')).toEqual({
+      casual: 4,
+      standard: 20,
+      extreme: 3,
+    })
     expect(setItem).not.toHaveBeenCalled()
   })
 
   it('persists a score reported in the same frame as game over', () => {
-    localStorage.setItem(HIGH_SCORE_KEY, '10')
+    localStorage.setItem(HIGH_SCORES_KEY, JSON.stringify({ casual: 4, standard: 10, extreme: 3 }))
     render(<App />)
     enterGame()
 
     fireEvent.click(screen.getByRole('button', { name: '加分并结束' }))
 
     expect(screen.getByRole('dialog')).toHaveTextContent('本局分数11')
-    expect(localStorage.getItem(HIGH_SCORE_KEY)).toBe('11')
+    expect(JSON.parse(localStorage.getItem(HIGH_SCORES_KEY) ?? '')).toEqual({
+      casual: 4,
+      standard: 11,
+      extreme: 3,
+    })
+  })
+
+  it('records the game against the difficulty selected when it starts', () => {
+    localStorage.setItem(HIGH_SCORES_KEY, JSON.stringify({ casual: 4, standard: 10, extreme: 3 }))
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
+    enterGame()
+
+    fireEvent.click(screen.getByRole('button', { name: '加分并结束' }))
+
+    expect(JSON.parse(localStorage.getItem(HIGH_SCORES_KEY) ?? '')).toEqual({
+      casual: 4,
+      standard: 10,
+      extreme: 11,
+    })
+    expect(screen.getByRole('dialog')).toHaveTextContent('最高纪录11')
   })
 
   it('opens a named modal, focuses restart, and contains keyboard focus', () => {

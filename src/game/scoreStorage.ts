@@ -96,26 +96,3 @@ export const recordHighScore = (
   if (!validScore(score) || score <= scores[difficulty]) return scores
   return { ...scores, [difficulty]: score }
 }
-
-// Temporary compatibility exports for App until its v2 migration in Task 2.
-export const HIGH_SCORE_KEY = LEGACY_HIGH_SCORE_KEY
-
-export const readHighScore = (storage = fallbackStorage()): number => {
-  if (!storage) return 0
-  try {
-    const value = Number(storage.getItem(HIGH_SCORE_KEY))
-    return validScore(value) ? value : 0
-  } catch {
-    return 0
-  }
-}
-
-export const writeHighScore = (score: number, storage = fallbackStorage()): boolean => {
-  if (!storage || !validScore(score)) return false
-  try {
-    storage.setItem(HIGH_SCORE_KEY, String(score))
-    return true
-  } catch {
-    return false
-  }
-}

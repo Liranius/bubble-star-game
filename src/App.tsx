@@ -3,22 +3,32 @@ import { GameCanvas } from './components/GameCanvas'
 import { GameHUD } from './components/GameHUD'
 import { GameOverDialog } from './components/GameOverDialog'
 import { IntroScreen } from './components/IntroScreen'
+import { LeaderboardScreen } from './components/LeaderboardScreen'
 import { OrientationGate } from './components/OrientationGate'
-import { readHighScore, writeHighScore } from './game/scoreStorage'
+import { nextDifficulty, type DifficultyId } from './game/difficultyConfig'
+import {
+  readHighScores,
+  recordHighScore,
+  writeHighScores,
+} from './game/scoreStorage'
+import { readMuted, writeMuted } from './game/soundSettings'
 import type { StarKind } from './game/starConfig'
 import { usePhoneLandscape } from './hooks/usePhoneLandscape'
 
-type AppScreen = 'intro' | 'playing'
+type AppScreen = 'home' | 'leaderboard' | 'playing'
 
 export function App() {
   const phoneLandscape = usePhoneLandscape()
-  const [screen, setScreen] = useState<AppScreen>('intro')
+  const [screen, setScreen] = useState<AppScreen>('home')
+  const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyId>('standard')
+  const [activeDifficulty, setActiveDifficulty] = useState<DifficultyId>('standard')
   const [score, setScore] = useState(0)
   const scoreRef = useRef(0)
-  const [highScore, setHighScore] = useState(readHighScore)
+  const [highScores, setHighScores] = useState(readHighScores)
+  const highScoresRef = useRef(highScores)
   const [nextStar, setNextStar] = useState<StarKind>({ color: 'coral', tier: 1 })
   const [gameOver, setGameOver] = useState(false)
-  const [muted, setMuted] = useState(false)
+  const [muted, setMuted] = useState(readMuted)
   const [restartKey, setRestartKey] = useState(0)
 
   const handleScore = (delta: number) => {
@@ -27,12 +37,28 @@ export function App() {
   }
 
   const handleGameOver = () => {
-    const nextHighScore = Math.max(scoreRef.current, highScore)
-    if (nextHighScore > highScore) {
-      writeHighScore(nextHighScore)
-      setHighScore(nextHighScore)
+    const nextHighScores = recordHighScore(
+      highScoresRef.current,
+      activeDifficulty,
+      scoreRef.current,
+    )
+    if (nextHighScores !== highScoresRef.current) {
+      highScoresRef.current = nextHighScores
+      setHighScores(nextHighScores)
+      writeHighScores(nextHighScores)
     }
     setGameOver(true)
+  }
+
+  const handleToggleMuted = () => {
+    const nextMuted = !muted
+    setMuted(nextMuted)
+    writeMuted(nextMuted)
+  }
+
+  const handleStart = () => {
+    setActiveDifficulty(selectedDifficulty)
+    setScreen('playing')
   }
 
   const handleRestart = () => {
@@ -42,11 +68,30 @@ export function App() {
     setRestartKey((key) => key + 1)
   }
 
-  if (screen === 'intro') {
+  if (screen === 'home') {
     return (
       <main className="page-shell page-shell--intro">
         <div inert={phoneLandscape || undefined} aria-hidden={phoneLandscape || undefined}>
-          <IntroScreen onStart={() => setScreen('playing')} />
+          <IntroScreen
+            difficulty={selectedDifficulty}
+            muted={muted}
+            starting={false}
+            onCycleDifficulty={() => setSelectedDifficulty(nextDifficulty)}
+            onToggleMuted={handleToggleMuted}
+            onOpenLeaderboard={() => setScreen('leaderboard')}
+            onStart={handleStart}
+          />
+        </div>
+        {phoneLandscape && <OrientationGate />}
+      </main>
+    )
+  }
+
+  if (screen === 'leaderboard') {
+    return (
+      <main className="page-shell page-shell--intro">
+        <div inert={phoneLandscape || undefined} aria-hidden={phoneLandscape || undefined}>
+          <LeaderboardScreen highScores={highScores} onBack={() => setScreen('home')} />
         </div>
         {phoneLandscape && <OrientationGate />}
       </main>
@@ -63,10 +108,10 @@ export function App() {
         <div className="hud-region" inert={gameOver} aria-hidden={gameOver || undefined}>
           <GameHUD
             score={score}
-            highScore={highScore}
+            highScore={highScores[activeDifficulty]}
             nextStar={nextStar}
             muted={muted}
-            onToggleMuted={() => setMuted((isMuted) => !isMuted)}
+            onToggleMuted={handleToggleMuted}
           />
         </div>
         <div className="game-slot">
@@ -84,7 +129,7 @@ export function App() {
             {gameOver && (
               <GameOverDialog
                 score={score}
-                highScore={highScore}
+                highScore={highScores[activeDifficulty]}
                 focusEnabled={!phoneLandscape}
                 onRestart={handleRestart}
               />
