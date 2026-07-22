@@ -39,15 +39,15 @@ describe('next-star preview sizing', () => {
     expect(previewDeclarations[1]).toContain('max-width: 100%')
     expect(previewDeclarations[1]).toContain('max-height: 100%')
     expect(nextCardDeclarations.at(-1)).toContain(
-      'grid-template-rows: min-content minmax(0, 1fr)',
+      'grid-template-rows: minmax(0, 1fr)',
     )
     expect(styles).not.toContain('.star-preview[data-tier="3"]')
   })
 
-  it('keeps the extreme placeholder visible in the phone HUD', () => {
+  it('keeps the hidden-preview placeholder visible in the phone HUD', () => {
     const phoneMedia = styles.match(/@media\s*\(max-width:\s*760px\)\s*\{([\s\S]*)\n\}/)?.[1]
     const modeLabelDeclarations = phoneMedia
-      ?.match(/\.next-card--extreme\s+\.next-card__mode-label\s*\{([^}]*)\}/)?.[1]
+      ?.match(/\.next-card--hidden\s+strong\s*\{([^}]*)\}/)?.[1]
       .replace(/\s+/g, ' ')
       .trim()
 
@@ -63,11 +63,11 @@ describe('next-star preview sizing', () => {
 describe('responsive interface polish', () => {
   it('styles every interface introduced by the roadmap work', () => {
     expect(styles).toContain('.intro-screen__options')
-    expect(styles).toContain('.leaderboard-screen')
-    expect(styles).toContain('.hud-actions')
-    expect(styles).toContain('.sound-icon')
+    expect(styles).toContain('.intro-screen__record')
+    expect(styles).toContain('.score-card--single')
+    expect(styles).toContain('.settings-button')
     expect(styles).toContain('.next-card--swap')
-    expect(styles).toContain('.next-card--extreme')
+    expect(styles).toContain('.next-card--hidden')
   })
 
   it('keeps the preview badge compact and inside its card', () => {
@@ -80,15 +80,13 @@ describe('responsive interface polish', () => {
     expect(badge).toContain('right: 0')
   })
 
-  it('preserves the four-column phone HUD and gives actions two usable controls', () => {
+  it('uses a three-column phone HUD and keeps its settings action usable', () => {
     const phoneMedia = styles.match(/@media\s*\(max-width:\s*760px\)\s*\{([\s\S]*)\n\}/)?.[1] ?? ''
     const gameHud = phoneMedia.match(/\.game-hud\s*\{([^}]*)\}/)?.[1] ?? ''
-    const hudActions = phoneMedia.match(/\.hud-actions\s*\{([^}]*)\}/)?.[1] ?? ''
     const hudActionButton = phoneMedia.match(/\.hud-action-button\s*\{([^}]*)\}/)?.[1] ?? ''
     const hudActionIcon = phoneMedia.match(/\.hud-action-button\s+svg\s*\{([^}]*)\}/)?.[1] ?? ''
 
-    expect(gameHud).toContain('grid-template-columns: repeat(4, minmax(0, 1fr))')
-    expect(hudActions).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))')
+    expect(gameHud).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))')
     expect(hudActionButton).toContain('min-width: 26px')
     expect(hudActionButton).toContain('min-height: 26px')
     expect(hudActionIcon).toContain('width: 20px')

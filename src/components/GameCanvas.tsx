@@ -1,6 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { BubbleStarGame } from '../game/BubbleStarGame'
-import type { DifficultyId } from '../game/difficultyConfig'
 import type { StarKind } from '../game/starConfig'
 import type { ShakeDirection } from '../hooks/useDeviceShake'
 
@@ -10,28 +9,30 @@ export interface GameCanvasHandle {
 }
 
 export interface GameCanvasProps {
-  difficulty: DifficultyId
   restartKey: number
   muted: boolean
+  previewEnabled: boolean
   paused: boolean
+  beforeFirstDrop?: () => Promise<void>
   onScore: (delta: number) => void
   onNextStar: (star: StarKind) => void
   onGameOver: () => void
 }
 
 export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCanvas({
-  difficulty,
   restartKey,
   muted,
+  previewEnabled,
   paused,
+  beforeFirstDrop,
   onScore,
   onNextStar,
   onGameOver,
 }, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const gameRef = useRef<BubbleStarGame | null>(null)
-  const callbacksRef = useRef({ onScore, onNextStar, onGameOver })
-  callbacksRef.current = { onScore, onNextStar, onGameOver }
+  const callbacksRef = useRef({ onScore, onNextStar, onGameOver, beforeFirstDrop })
+  callbacksRef.current = { onScore, onNextStar, onGameOver, beforeFirstDrop }
 
   useImperativeHandle(ref, () => ({
     swapCurrentAndNext: () => gameRef.current?.swapCurrentAndNext() ?? false,
@@ -43,11 +44,14 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function
     if (!canvas) return
 
     const game = new BubbleStarGame(canvas, {
-      difficulty,
       muted,
+      previewEnabled,
       onScore: (delta) => callbacksRef.current.onScore(delta),
       onNextStar: (star) => callbacksRef.current.onNextStar(star),
       onGameOver: () => callbacksRef.current.onGameOver(),
+      beforeFirstDrop: async () => {
+        await callbacksRef.current.beforeFirstDrop?.()
+      },
     })
     gameRef.current = game
     game.start()
@@ -57,9 +61,9 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function
       gameRef.current = null
       game.destroy()
     }
-    // A restart or difficulty change intentionally replaces the entire imperative game world.
+    // A restart intentionally replaces the entire imperative game world.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restartKey, difficulty])
+  }, [restartKey])
 
   useEffect(() => {
     gameRef.current?.setMuted(muted)
@@ -68,6 +72,10 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function
   useEffect(() => {
     gameRef.current?.setPaused(paused)
   }, [paused])
+
+  useEffect(() => {
+    gameRef.current?.setPreviewEnabled(previewEnabled)
+  }, [previewEnabled])
 
   return (
     <div className="game-canvas">

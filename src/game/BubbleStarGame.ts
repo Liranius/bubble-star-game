@@ -13,7 +13,6 @@ import {
 } from './effects'
 import { scoreCombo } from './comboScoring'
 import { CollisionLedger, DangerTracker, getStarCollisionResult } from './gameRules'
-import { DIFFICULTIES, type DifficultyId, type DifficultyConfig } from './difficultyConfig'
 import type { ShakeDirection } from '../hooks/useDeviceShake'
 import { drawBubbleStar } from './starDrawing'
 import {
@@ -40,11 +39,12 @@ const COMBO_WINDOW_MS = 3_000
 const PREVIEW_Y = 70
 
 export interface BubbleStarGameOptions {
-  difficulty: DifficultyId
   onScore: (delta: number) => void
   onNextStar: (star: StarKind) => void
   onGameOver: () => void
   muted: boolean
+  previewEnabled: boolean
+  beforeFirstDrop?: () => Promise<void>
 }
 
 interface StarBodyData {
@@ -63,7 +63,7 @@ const starData = (body: Matter.Body): StarBodyData | null => {
 export class BubbleStarGame {
   private engine: Matter.Engine | null = null
   private readonly audio: GameAudio
-  private readonly difficulty: DifficultyConfig
+  private previewEnabled: boolean
   private readonly collisionLedger = new CollisionLedger()
   private readonly dangerTracker = new DangerTracker(DANGER_THRESHOLD_MS)
   private readonly particles: EffectParticle[] = []
@@ -91,7 +91,7 @@ export class BubbleStarGame {
     private readonly canvas: HTMLCanvasElement,
     private readonly options: BubbleStarGameOptions,
   ) {
-    this.difficulty = DIFFICULTIES[options.difficulty]
+    this.previewEnabled = options.previewEnabled
     this.audio = new GameAudio(options.muted)
   }
 
@@ -178,8 +178,12 @@ export class BubbleStarGame {
     this.audio.setMuted(muted)
   }
 
+  setPreviewEnabled(enabled: boolean): void {
+    this.previewEnabled = enabled
+  }
+
   swapCurrentAndNext(): boolean {
-    if (!this.difficulty.canSwap || this.destroyed || this.gameOver || this.paused) return false
+    if (!this.previewEnabled || this.destroyed || this.gameOver || this.paused) return false
     ;[this.currentStar, this.nextStar] = [this.nextStar, this.currentStar]
     this.previewX = this.clampForRadius(
       this.previewX,
@@ -190,12 +194,11 @@ export class BubbleStarGame {
   }
 
   shake(direction: ShakeDirection, strength: number): boolean {
-    if (!this.difficulty.canShake || !this.engine || this.destroyed || this.gameOver || this.paused) {
+    if (!this.engine || this.destroyed || this.gameOver || this.paused) {
       return false
     }
 
     const safeStrength = Math.min(1.5, Math.max(0.75, strength))
-    let affected = 0
     for (const body of Composite.allBodies(this.engine.world)) {
       const data = starData(body)
       if (!data || data.consumed) continue
@@ -203,9 +206,8 @@ export class BubbleStarGame {
         x: direction * body.mass * 0.0008 * safeStrength,
         y: -body.mass * 0.00018 * safeStrength,
       })
-      affected += 1
     }
-    return affected > 0
+    return true
   }
 
   private activeBoardStars(): StarKind[] {
@@ -534,7 +536,7 @@ export class BubbleStarGame {
   }
 
   private drawGuide(context: CanvasRenderingContext2D): void {
-    if (this.gameOver || !this.difficulty.showGuide) return
+    if (this.gameOver) return
     context.save()
     context.setLineDash([5, 9])
     context.lineWidth = 1.5

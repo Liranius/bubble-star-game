@@ -1,27 +1,18 @@
-import { DIFFICULTIES, type DifficultyId } from '../game/difficultyConfig'
-import { SoundIcon } from './SoundIcon'
+import { SettingsIcon } from './SettingsIcon'
 
 export interface IntroScreenProps {
-  difficulty: DifficultyId
-  muted: boolean
+  highScore: number
   starting: boolean
-  onCycleDifficulty: () => void
-  onToggleMuted: () => void
-  onOpenLeaderboard: () => void
+  onOpenSettings: () => void
   onStart: () => void
 }
 
-export function IntroScreen(props: IntroScreenProps) {
-  const {
-    difficulty,
-    muted,
-    starting,
-    onCycleDifficulty,
-    onToggleMuted,
-    onOpenLeaderboard,
-    onStart,
-  } = props
-
+export function IntroScreen({
+  highScore,
+  starting,
+  onOpenSettings,
+  onStart,
+}: IntroScreenProps) {
   return (
     <section className="intro-screen" aria-labelledby="intro-title">
       <p className="intro-screen__eyebrow">星光碰碰乐</p>
@@ -29,21 +20,15 @@ export function IntroScreen(props: IntroScreenProps) {
       <p className="intro-screen__instructions">
         移动位置，点击投放，同色同阶星星即可合成
       </p>
+      <p className="intro-screen__record">
+        历史最高分 <strong>{highScore}</strong>
+      </p>
       <div className="intro-screen__options">
-        <button className="intro-screen__option" type="button" onClick={onCycleDifficulty}>
-          难度：{DIFFICULTIES[difficulty].label}
-        </button>
-        <button className="intro-screen__option" type="button" onClick={onToggleMuted}>
-          <SoundIcon muted={muted} />
-          <span>音效：{muted ? '关' : '开'}</span>
-        </button>
-        <button className="intro-screen__option" type="button" onClick={onOpenLeaderboard}>
-          排行榜
+        <button className="intro-screen__option" type="button" onClick={onOpenSettings}>
+          <SettingsIcon />
+          <span>设置</span>
         </button>
       </div>
-      <p className="intro-screen__difficulty-description">
-        {DIFFICULTIES[difficulty].description}
-      </p>
       <button
         className="intro-screen__start"
         type="button"

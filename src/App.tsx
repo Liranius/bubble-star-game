@@ -3,17 +3,12 @@ import { GameCanvas, type GameCanvasHandle } from './components/GameCanvas'
 import { GameHUD } from './components/GameHUD'
 import { GameOverDialog } from './components/GameOverDialog'
 import { IntroScreen } from './components/IntroScreen'
-import { LeaderboardScreen } from './components/LeaderboardScreen'
 import { OrientationGate } from './components/OrientationGate'
-import { ReturnHomeDialog } from './components/ReturnHomeDialog'
-import { nextDifficulty, type DifficultyId } from './game/difficultyConfig'
-import {
-  readHighScores,
-  recordHighScore,
-  writeHighScores,
-} from './game/scoreStorage'
-import { readMuted, writeMuted } from './game/soundSettings'
+import { SettingsDialog } from './components/SettingsDialog'
+import { readGameSettings, writeGameSettings, type GameSettings } from './game/gameSettings'
+import { readHighScore, recordHighScore, writeHighScore } from './game/scoreStorage'
 import type { StarKind } from './game/starConfig'
+import { readHasStarted, writeHasStarted } from './game/visitStorage'
 import { usePhoneLandscape } from './hooks/usePhoneLandscape'
 import {
   requestDeviceMotionPermission,
@@ -21,31 +16,29 @@ import {
   type MotionPermissionStatus,
 } from './hooks/useDeviceShake'
 
-type AppScreen = 'home' | 'leaderboard' | 'playing'
+type AppScreen = 'home' | 'playing'
 
 export function App() {
-  const phoneLandscape = usePhoneLandscape()
-  const [screen, setScreen] = useState<AppScreen>('home')
-  const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyId>('standard')
-  const [activeDifficulty, setActiveDifficulty] = useState<DifficultyId>('standard')
+  const [startedAtMount] = useState(readHasStarted)
+  const [screen, setScreen] = useState<AppScreen>(() => startedAtMount ? 'playing' : 'home')
+  const [settings, setSettings] = useState(readGameSettings)
+  const [highScore, setHighScore] = useState(readHighScore)
+  const highScoreRef = useRef(highScore)
   const [score, setScore] = useState(0)
   const scoreRef = useRef(0)
-  const [highScores, setHighScores] = useState(readHighScores)
-  const highScoresRef = useRef(highScores)
   const [nextStar, setNextStar] = useState<StarKind>({ color: 'coral', tier: 1 })
   const [gameOver, setGameOver] = useState(false)
-  const [muted, setMuted] = useState(readMuted)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [restartKey, setRestartKey] = useState(0)
-  const [returnHomeOpen, setReturnHomeOpen] = useState(false)
   const [starting, setStarting] = useState(false)
   const [motionStatus, setMotionStatus] = useState<MotionPermissionStatus>('idle')
+  const phoneLandscape = usePhoneLandscape()
   const gameCanvasRef = useRef<GameCanvasHandle>(null)
   const motionActive = screen === 'playing'
-    && activeDifficulty === 'casual'
     && motionStatus === 'granted'
     && !phoneLandscape
     && !gameOver
-    && !returnHomeOpen
+    && !settingsOpen
 
   useDeviceShake({
     enabled: motionActive,
@@ -54,43 +47,31 @@ export function App() {
   })
 
   const handleScore = (delta: number) => {
-    scoreRef.current += delta
-    setScore((currentScore) => currentScore + delta)
-  }
-
-  const settleScore = () => {
-    const next = recordHighScore(highScoresRef.current, activeDifficulty, scoreRef.current)
-    if (next !== highScoresRef.current) {
-      highScoresRef.current = next
-      setHighScores(next)
-      writeHighScores(next)
+    const nextScore = scoreRef.current + delta
+    scoreRef.current = nextScore
+    setScore(nextScore)
+    const nextHighScore = recordHighScore(highScoreRef.current, nextScore)
+    if (nextHighScore !== highScoreRef.current) {
+      highScoreRef.current = nextHighScore
+      setHighScore(nextHighScore)
+      writeHighScore(nextHighScore)
     }
   }
 
   const handleGameOver = () => {
-    settleScore()
-    setReturnHomeOpen(false)
+    setSettingsOpen(false)
     setGameOver(true)
-  }
-
-  const handleToggleMuted = () => {
-    const nextMuted = !muted
-    setMuted(nextMuted)
-    writeMuted(nextMuted)
   }
 
   const handleStart = async () => {
     if (starting) return
     setStarting(true)
-    const difficulty = selectedDifficulty
-    const nextMotionStatus = difficulty === 'casual'
-      ? await requestDeviceMotionPermission()
-      : 'idle'
+    const nextMotionStatus = await requestDeviceMotionPermission()
+    writeHasStarted()
     scoreRef.current = 0
     setScore(0)
     setGameOver(false)
-    setReturnHomeOpen(false)
-    setActiveDifficulty(difficulty)
+    setSettingsOpen(false)
     setMotionStatus(nextMotionStatus)
     setScreen('playing')
     setStarting(false)
@@ -100,48 +81,39 @@ export function App() {
     scoreRef.current = 0
     setScore(0)
     setGameOver(false)
+    setSettingsOpen(false)
     setRestartKey((key) => key + 1)
   }
 
-  const handleConfirmHome = () => {
-    settleScore()
-    setReturnHomeOpen(false)
-    setMotionStatus('idle')
-    setScreen('home')
+  const handleSettingsChange = (nextSettings: GameSettings) => {
+    setSettings(nextSettings)
+    writeGameSettings(nextSettings)
   }
 
-  const handleGameOverHome = () => {
-    setMotionStatus('idle')
-    setScreen('home')
-  }
-
-  const modalOpen = gameOver || returnHomeOpen
+  const modalOpen = gameOver || settingsOpen
 
   if (screen === 'home') {
     return (
       <main className="page-shell page-shell--intro">
-        <div inert={phoneLandscape || undefined} aria-hidden={phoneLandscape || undefined}>
+        <div
+          inert={phoneLandscape || settingsOpen || undefined}
+          aria-hidden={phoneLandscape || settingsOpen || undefined}
+        >
           <IntroScreen
-            difficulty={selectedDifficulty}
-            muted={muted}
+            highScore={highScore}
             starting={starting}
-            onCycleDifficulty={() => setSelectedDifficulty(nextDifficulty)}
-            onToggleMuted={handleToggleMuted}
-            onOpenLeaderboard={() => setScreen('leaderboard')}
+            onOpenSettings={() => setSettingsOpen(true)}
             onStart={handleStart}
           />
         </div>
-        {phoneLandscape && <OrientationGate />}
-      </main>
-    )
-  }
-
-  if (screen === 'leaderboard') {
-    return (
-      <main className="page-shell page-shell--intro">
-        <div inert={phoneLandscape || undefined} aria-hidden={phoneLandscape || undefined}>
-          <LeaderboardScreen highScores={highScores} onBack={() => setScreen('home')} />
-        </div>
+        {settingsOpen && (
+          <SettingsDialog
+            settings={settings}
+            focusEnabled={!phoneLandscape}
+            onChange={handleSettingsChange}
+            onClose={() => setSettingsOpen(false)}
+          />
+        )}
         {phoneLandscape && <OrientationGate />}
       </main>
     )
@@ -156,15 +128,11 @@ export function App() {
       >
         <div className="hud-region" inert={modalOpen} aria-hidden={modalOpen || undefined}>
           <GameHUD
-            score={score}
-            highScore={highScores[activeDifficulty]}
+            displayedScore={Math.max(score, highScore)}
             nextStar={nextStar}
-            difficulty={activeDifficulty}
-            motionStatus={motionStatus}
-            muted={muted}
-            onToggleMuted={handleToggleMuted}
+            showNext={settings.showNext}
             onSwap={() => gameCanvasRef.current?.swapCurrentAndNext()}
-            onRequestHome={() => setReturnHomeOpen(true)}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
         </div>
         <div className="game-slot">
@@ -172,10 +140,10 @@ export function App() {
             <div className="game-surface" inert={modalOpen} aria-hidden={modalOpen || undefined}>
               <GameCanvas
                 ref={gameCanvasRef}
-                difficulty={activeDifficulty}
                 restartKey={restartKey}
-                muted={muted}
-                paused={phoneLandscape || returnHomeOpen}
+                muted={!settings.soundEnabled}
+                previewEnabled={settings.showNext}
+                paused={phoneLandscape || settingsOpen}
                 onScore={handleScore}
                 onNextStar={setNextStar}
                 onGameOver={handleGameOver}
@@ -184,22 +152,22 @@ export function App() {
             {gameOver && (
               <GameOverDialog
                 score={score}
-                highScore={highScores[activeDifficulty]}
+                highScore={highScore}
                 focusEnabled={!phoneLandscape}
                 onRestart={handleRestart}
-                onHome={handleGameOverHome}
-              />
-            )}
-            {returnHomeOpen && !gameOver && (
-              <ReturnHomeDialog
-                focusEnabled={!phoneLandscape}
-                onCancel={() => setReturnHomeOpen(false)}
-                onConfirm={handleConfirmHome}
               />
             )}
           </div>
         </div>
       </div>
+      {settingsOpen && !gameOver && (
+        <SettingsDialog
+          settings={settings}
+          focusEnabled={!phoneLandscape}
+          onChange={handleSettingsChange}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
       {phoneLandscape && <OrientationGate />}
     </main>
   )

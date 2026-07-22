@@ -1,11 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GameCanvasHandle, GameCanvasProps } from './components/GameCanvas'
-import { HIGH_SCORES_KEY } from './game/scoreStorage'
-import { SOUND_SETTINGS_KEY } from './game/soundSettings'
+import { GAME_SETTINGS_KEY } from './game/gameSettings'
+import { HIGH_SCORE_KEY } from './game/scoreStorage'
+import { HAS_STARTED_KEY } from './game/visitStorage'
 import { App } from './App'
 
 const canvasProps = vi.hoisted(() => [] as GameCanvasProps[])
+const gameMounts = vi.hoisted(() => ({ value: 0 }))
 const phoneLandscape = vi.hoisted(() => ({ value: false }))
 const swapCurrentAndNext = vi.hoisted(() => vi.fn(() => true))
 const shake = vi.hoisted(() => vi.fn(() => true))
@@ -26,55 +28,43 @@ vi.mock('./hooks/useDeviceShake', async (importOriginal) => ({
 }))
 
 vi.mock('./components/GameCanvas', async () => {
-  const { forwardRef, useImperativeHandle } = await import('react')
+  const { forwardRef, useEffect, useImperativeHandle } = await import('react')
+  const { createPortal } = await import('react-dom')
   return {
     GameCanvas: forwardRef<GameCanvasHandle, GameCanvasProps>(function MockGameCanvas(props, ref) {
       canvasProps.push(props)
+      useEffect(() => {
+        gameMounts.value += 1
+      }, [])
       useImperativeHandle(ref, () => ({ shake, swapCurrentAndNext }))
       return (
-        <div>
+        <>
           <canvas aria-label="气泡星星游戏区域" />
-          <button type="button" onClick={() => props.onScore(11)}>
-            加分
-          </button>
-          <button type="button" onClick={props.onGameOver}>
-            结束
-          </button>
-          <button type="button" onClick={() => props.onNextStar({ color: 'sky', tier: 2 })}>
-            更新星星
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              props.onScore(11)
-              props.onGameOver()
-            }}
-          >
-            加分并结束
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              props.onScore(11)
-              document.querySelector<HTMLButtonElement>('button[aria-label="返回首页"]')?.click()
-            }}
-          >
-            加分并请求返回
-          </button>
-        </div>
+          {createPortal(
+            <div data-testid="game-test-controls">
+              <button type="button" onClick={() => props.onScore(30)}>test score 30</button>
+              <button type="button" onClick={() => props.onScore(20)}>test score 20</button>
+              <button type="button" onClick={props.onGameOver}>test game over</button>
+              <button
+                type="button"
+                onClick={() => props.onNextStar({ color: 'sky', tier: 2 })}
+              >
+                test next star
+              </button>
+            </div>,
+            document.body,
+          )}
+        </>
       )
     }),
   }
 })
 
-const enterGame = () => {
-  fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
-}
-
 describe('App', () => {
   beforeEach(() => {
     localStorage.clear()
     canvasProps.length = 0
+    gameMounts.value = 0
     phoneLandscape.value = false
     swapCurrentAndNext.mockClear()
     shake.mockClear()
@@ -92,238 +82,133 @@ describe('App', () => {
     vi.unstubAllGlobals()
   })
 
-  it('cycles difficulty and navigates between home and the leaderboard', () => {
+  it('shows home once for a clean player and persists start', async () => {
     render(<App />)
+    expect(screen.getByRole('heading', { name: '气泡星星' })).toBeInTheDocument()
+    expect(screen.getByText('历史最高分')).toHaveTextContent('0')
 
-    expect(screen.getByRole('button', { name: '难度：标准' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
-    expect(screen.getByRole('button', { name: '难度：极限' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
-    expect(screen.getByRole('button', { name: '难度：休闲' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '排行榜' }))
-    expect(screen.getByRole('heading', { name: '本机排行榜' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '返回首页' }))
-    expect(screen.getByRole('button', { name: '开始游戏' })).toBeInTheDocument()
-    expect(canvasProps).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
+
+    await screen.findByLabelText('气泡星星游戏区域')
+    expect(localStorage.getItem(HAS_STARTED_KEY)).toBe('1')
   })
 
-  it('persists the shared sound setting and keeps it muted in game', () => {
+  it('skips home for a legacy player but resets score to zero', () => {
+    localStorage.setItem('bubble-star:high-scores:v2', JSON.stringify({
+      casual: 900,
+      standard: 800,
+      extreme: 700,
+    }))
     render(<App />)
 
-    fireEvent.click(screen.getByRole('button', { name: '音效：开' }))
-
-    expect(localStorage.getItem(SOUND_SETTINGS_KEY)).toBe(JSON.stringify({ muted: true }))
-    expect(screen.getByRole('button', { name: '音效：关' })).toBeInTheDocument()
-
-    enterGame()
-    expect(screen.getByRole('button', { name: '开启声音' })).toBeInTheDocument()
-    expect(canvasProps.at(-1)?.muted).toBe(true)
+    expect(screen.queryByRole('heading', { name: '气泡星星' })).not.toBeInTheDocument()
+    expect(screen.getByText('最高分').nextSibling).toHaveTextContent('0')
+    expect(localStorage.getItem(HIGH_SCORE_KEY)).toBeNull()
   })
 
-  it('connects the casual HUD swap action to the game handle', async () => {
+  it('persists a record immediately and displays only the larger score', () => {
+    localStorage.setItem(HAS_STARTED_KEY, '1')
+    localStorage.setItem(HIGH_SCORE_KEY, '40')
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
-    fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
-    enterGame()
 
-    fireEvent.click(await screen.findByRole('button', { name: /交换当前星星与下一个/ }))
-
-    expect(swapCurrentAndNext).toHaveBeenCalledOnce()
+    expect(screen.getByText('最高分').nextSibling).toHaveTextContent('40')
+    fireEvent.click(screen.getByRole('button', { name: 'test score 30' }))
+    expect(screen.getByText('最高分').nextSibling).toHaveTextContent('40')
+    fireEvent.click(screen.getByRole('button', { name: 'test score 20' }))
+    expect(screen.getByText('最高分').nextSibling).toHaveTextContent('50')
+    expect(localStorage.getItem(HIGH_SCORE_KEY)).toBe('50')
   })
 
-  it('requests motion permission only when casual play starts', async () => {
+  it('uses the same two settings on home and in game', async () => {
     render(<App />)
-    enterGame()
-    expect(motionPermissionRequest).not.toHaveBeenCalled()
-    cleanup()
+    fireEvent.click(screen.getByRole('button', { name: '设置' }))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: '关闭设置' }))
+    fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
+    await screen.findByLabelText('气泡星星游戏区域')
+    fireEvent.click(screen.getByRole('button', { name: '设置' }))
 
-    render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
-    enterGame()
-    expect(motionPermissionRequest).not.toHaveBeenCalled()
-    cleanup()
-
-    render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
-    fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
-    enterGame()
-
-    await waitFor(() => expect(motionPermissionRequest).toHaveBeenCalledOnce())
-    expect(screen.getByLabelText('气泡星星游戏区域')).toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: '返回首页' })).not.toBeInTheDocument()
   })
 
-  it.each(['denied', 'unsupported'] as const)(
-    'enters casual play and explains unavailable motion when permission is %s',
-    async (status) => {
-      if (status === 'unsupported') {
-        vi.stubGlobal('DeviceMotionEvent', undefined)
-      } else {
-        motionPermissionRequest.mockResolvedValue(status)
-      }
-      render(<App />)
-      fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
-      fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
-
-      enterGame()
-
-      expect(await screen.findByLabelText('气泡星星游戏区域')).toBeInTheDocument()
-      expect(screen.getByText('摇晃功能不可用')).toBeInTheDocument()
-    },
-  )
-
-  it('stays playable and disables motion when listener registration becomes unavailable', async () => {
+  it('updates settings without rebuilding the game world', () => {
+    localStorage.setItem(HAS_STARTED_KEY, '1')
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
-    fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
-    enterGame()
+    expect(gameMounts.value).toBe(1)
+
+    fireEvent.click(screen.getByRole('button', { name: '设置' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '开启音效' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '展示下一个' }))
+
+    expect(localStorage.getItem(GAME_SETTINGS_KEY)).toBe(JSON.stringify({
+      soundEnabled: false,
+      showNext: false,
+    }))
+    expect(canvasProps.at(-1)).toEqual(expect.objectContaining({
+      muted: true,
+      previewEnabled: false,
+    }))
+    expect(gameMounts.value).toBe(1)
+    expect(screen.getByText('已隐藏')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /交换/ })).not.toBeInTheDocument()
+  })
+
+  it('closes settings before showing the restart-only game-over dialog', () => {
+    localStorage.setItem(HAS_STARTED_KEY, '1')
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: '设置' }))
+    fireEvent.click(screen.getByRole('button', { name: 'test game over' }))
+
+    expect(screen.queryByRole('dialog', { name: '设置' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.getByRole('dialog', { name: '游戏结束' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '再玩一次' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '返回首页' })).not.toBeInTheDocument()
+  })
+
+  it('restarts in place and keeps the stored record', () => {
+    localStorage.setItem(HAS_STARTED_KEY, '1')
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'test score 30' }))
+    fireEvent.click(screen.getByRole('button', { name: 'test game over' }))
+    expect(screen.getByRole('dialog', { name: '游戏结束' })).toHaveTextContent('本局分数30')
+    expect(screen.getByRole('dialog', { name: '游戏结束' })).toHaveTextContent('最高纪录30')
+
+    fireEvent.click(screen.getByRole('button', { name: '再玩一次' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('最高分').nextSibling).toHaveTextContent('30')
+    expect(canvasProps.at(-1)?.restartKey).toBe(1)
+  })
+
+  it('keeps granted shake active only while gameplay actions are safe', async () => {
+    const view = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
+    await screen.findByLabelText('气泡星星游戏区域')
     await waitFor(() => expect(shakeOptions.at(-1)?.enabled).toBe(true))
 
-    act(() => shakeOptions.at(-1)?.onUnavailable?.())
-
-    expect(screen.getByLabelText('气泡星星游戏区域')).toBeInTheDocument()
-    expect(screen.getByText('摇晃功能不可用')).toBeInTheDocument()
-    expect(shakeOptions.at(-1)?.enabled).toBe(false)
-  })
-
-  it.each(['rejects', 'throws'] as const)(
-    'continues casual play and clears starting when motion permission %s',
-    async (failureMode) => {
-      const error = new Error('permission failed')
-      if (failureMode === 'rejects') {
-        motionPermissionRequest.mockRejectedValue(error)
-      } else {
-        motionPermissionRequest.mockImplementation(() => {
-          throw error
-        })
-      }
-      render(<App />)
-      fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
-      fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
-
-      enterGame()
-
-      expect(await screen.findByLabelText('气泡星星游戏区域')).toBeInTheDocument()
-      expect(screen.getByText('摇晃功能不可用')).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: '结束' }))
-      fireEvent.click(screen.getByRole('button', { name: '返回首页' }))
-      expect(screen.getByRole('button', { name: '开始游戏' })).toBeEnabled()
-    },
-  )
-
-  it('forwards a granted shake command to the game handle', async () => {
-    render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
-    fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
-    enterGame()
-
-    await waitFor(() => {
-      expect(shakeOptions.at(-1)?.enabled).toBe(true)
-    })
     act(() => shakeOptions.at(-1)?.onShake({ direction: -1, strength: 1.25 }))
-
     expect(shake).toHaveBeenCalledWith(-1, 1.25)
-  })
 
-  it('disables motion outside active portrait casual play', async () => {
-    let view = render(<App />)
-    enterGame()
+    fireEvent.click(screen.getByRole('button', { name: '设置' }))
     expect(shakeOptions.at(-1)?.enabled).toBe(false)
-    cleanup()
-
-    view = render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
-    fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
-    enterGame()
-    await waitFor(() => expect(shakeOptions.at(-1)?.enabled).toBe(true))
+    fireEvent.click(screen.getByRole('button', { name: '关闭设置' }))
+    expect(shakeOptions.at(-1)?.enabled).toBe(true)
 
     phoneLandscape.value = true
     view.rerender(<App />)
     expect(shakeOptions.at(-1)?.enabled).toBe(false)
-
-    phoneLandscape.value = false
-    view.rerender(<App />)
-    fireEvent.click(screen.getByRole('button', { name: '结束' }))
-    expect(shakeOptions.at(-1)?.enabled).toBe(false)
   })
 
-  it('disables casual motion during return confirmation and cleanly re-enables it after cancellation', async () => {
-    render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
-    fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
-    enterGame()
-    await waitFor(() => expect(shakeOptions.at(-1)?.enabled).toBe(true))
-
-    fireEvent.click(screen.getByRole('button', { name: '返回首页' }))
-    expect(shakeOptions.at(-1)?.enabled).toBe(false)
-
-    fireEvent.click(screen.getByRole('button', { name: '继续游戏' }))
-    expect(shakeOptions.at(-1)?.enabled).toBe(true)
-  })
-
-  it('cancels or confirms returning home and settles the latest score', () => {
-    localStorage.setItem(HIGH_SCORES_KEY, JSON.stringify({ casual: 4, standard: 10, extreme: 3 }))
-    render(<App />)
-    enterGame()
-
-    fireEvent.click(screen.getByRole('button', { name: '加分并请求返回' }))
-    expect(screen.getByRole('dialog', { name: '返回首页？' })).toBeInTheDocument()
-    expect(canvasProps.at(-1)?.paused).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: '继续游戏' }))
-    expect(screen.getByLabelText('气泡星星游戏区域')).toBeInTheDocument()
-    expect(screen.queryByRole('dialog', { name: '返回首页？' })).not.toBeInTheDocument()
+  it('pauses the mounted game behind settings and phone landscape', () => {
+    localStorage.setItem(HAS_STARTED_KEY, '1')
+    const view = render(<App />)
     expect(canvasProps.at(-1)?.paused).toBe(false)
 
-    fireEvent.click(screen.getByRole('button', { name: '返回首页' }))
-    fireEvent.click(screen.getByRole('button', { name: '确认返回' }))
-
-    expect(screen.getByRole('button', { name: '开始游戏' })).toBeInTheDocument()
-    expect(JSON.parse(localStorage.getItem(HIGH_SCORES_KEY) ?? '')).toEqual({
-      casual: 4,
-      standard: 11,
-      extreme: 3,
-    })
-  })
-
-  it('returns directly home from game over without opening another confirmation', () => {
-    render(<App />)
-    enterGame()
-    fireEvent.click(screen.getByRole('button', { name: '结束' }))
-
-    fireEvent.click(screen.getByRole('button', { name: '返回首页' }))
-
-    expect(screen.getByRole('button', { name: '开始游戏' })).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
-
-  it('replaces an open return confirmation with the game-over dialog', () => {
-    render(<App />)
-    enterGame()
-    const endButton = screen.getByRole('button', { name: '结束' })
-
-    fireEvent.click(screen.getByRole('button', { name: '返回首页' }))
-    expect(screen.getByRole('dialog', { name: '返回首页？' })).toBeInTheDocument()
-    fireEvent.click(endButton)
-
-    expect(screen.getAllByRole('dialog')).toHaveLength(1)
-    expect(screen.getByRole('dialog', { name: '游戏结束' })).toBeInTheDocument()
-    expect(screen.queryByRole('dialog', { name: '返回首页？' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '再玩一次' })).toHaveFocus()
-  })
-
-  it('uses the compact playing structure without the intro hero', () => {
-    render(<App />)
-    enterGame()
-
-    const playingPage = document.querySelector('.page-shell--playing')
-    expect(playingPage).not.toBeNull()
-    expect(playingPage?.querySelector('.game-slot .game-card canvas')).not.toBeNull()
-    expect(playingPage?.querySelector('.hero')).toBeNull()
-  })
-
-  it('pauses the mounted game behind the phone landscape gate', () => {
-    phoneLandscape.value = false
-    const view = render(<App />)
-    enterGame()
+    fireEvent.click(screen.getByRole('button', { name: '设置' }))
+    expect(canvasProps.at(-1)?.paused).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: '关闭设置' }))
     expect(canvasProps.at(-1)?.paused).toBe(false)
 
     phoneLandscape.value = true
@@ -332,158 +217,13 @@ describe('App', () => {
     expect(canvasProps.at(-1)?.paused).toBe(true)
   })
 
-  it('restarts inside the game without returning to the intro', () => {
+  it('updates the visible next star and swaps through the game handle', () => {
+    localStorage.setItem(HAS_STARTED_KEY, '1')
     render(<App />)
-    enterGame()
-    fireEvent.click(screen.getByRole('button', { name: '结束' }))
-    fireEvent.click(screen.getByRole('button', { name: '再玩一次' }))
-
-    expect(screen.queryByRole('button', { name: '开始游戏' })).not.toBeInTheDocument()
-    expect(canvasProps.at(-1)?.restartKey).toBe(1)
-  })
-
-  it('updates score, persists a new record, and restarts', () => {
-    localStorage.setItem(HIGH_SCORES_KEY, JSON.stringify({ casual: 4, standard: 10, extreme: 3 }))
-    render(<App />)
-    enterGame()
-
-    fireEvent.click(screen.getByRole('button', { name: '加分' }))
-    expect(screen.getByText('11')).toBeInTheDocument()
-    expect(canvasProps.at(-1)?.restartKey).toBe(0)
-
-    fireEvent.click(screen.getByRole('button', { name: '结束' }))
-    expect(screen.getByRole('dialog')).toHaveTextContent('游戏结束')
-    expect(JSON.parse(localStorage.getItem(HIGH_SCORES_KEY) ?? '')).toEqual({
-      casual: 4,
-      standard: 11,
-      extreme: 3,
-    })
-
-    fireEvent.click(screen.getByRole('button', { name: '再玩一次' }))
-    expect(screen.queryByText('游戏结束')).not.toBeInTheDocument()
-    expect(screen.getByText('0')).toBeInTheDocument()
-    expect(canvasProps.at(-1)?.restartKey).toBe(1)
-  })
-
-  it('keeps an existing higher record without writing it again', () => {
-    localStorage.setItem(HIGH_SCORES_KEY, JSON.stringify({ casual: 4, standard: 20, extreme: 3 }))
-    const setItem = vi.spyOn(Storage.prototype, 'setItem')
-    render(<App />)
-    enterGame()
-
-    fireEvent.click(screen.getByRole('button', { name: '加分' }))
-    fireEvent.click(screen.getByRole('button', { name: '结束' }))
-
-    expect(JSON.parse(localStorage.getItem(HIGH_SCORES_KEY) ?? '')).toEqual({
-      casual: 4,
-      standard: 20,
-      extreme: 3,
-    })
-    expect(setItem).not.toHaveBeenCalled()
-  })
-
-  it('persists a score reported in the same frame as game over', () => {
-    localStorage.setItem(HIGH_SCORES_KEY, JSON.stringify({ casual: 4, standard: 10, extreme: 3 }))
-    render(<App />)
-    enterGame()
-
-    fireEvent.click(screen.getByRole('button', { name: '加分并结束' }))
-
-    expect(screen.getByRole('dialog')).toHaveTextContent('本局分数11')
-    expect(JSON.parse(localStorage.getItem(HIGH_SCORES_KEY) ?? '')).toEqual({
-      casual: 4,
-      standard: 11,
-      extreme: 3,
-    })
-  })
-
-  it('records the game against the difficulty selected when it starts', () => {
-    localStorage.setItem(HIGH_SCORES_KEY, JSON.stringify({ casual: 4, standard: 10, extreme: 3 }))
-    render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
-    enterGame()
-
-    expect(canvasProps.at(-1)?.difficulty).toBe('extreme')
-
-    fireEvent.click(screen.getByRole('button', { name: '加分并结束' }))
-
-    expect(JSON.parse(localStorage.getItem(HIGH_SCORES_KEY) ?? '')).toEqual({
-      casual: 4,
-      standard: 10,
-      extreme: 11,
-    })
-    expect(screen.getByRole('dialog')).toHaveTextContent('最高纪录11')
-  })
-
-  it('opens a named modal, focuses restart, and contains keyboard focus', () => {
-    render(<App />)
-    enterGame()
-
-    fireEvent.click(screen.getByRole('button', { name: '结束' }))
-
-    const dialog = screen.getByRole('dialog', { name: '游戏结束' })
-    const restart = screen.getByRole('button', { name: '再玩一次' })
-    expect(restart).toHaveFocus()
-    const home = screen.getByRole('button', { name: '返回首页' })
-    expect(fireEvent.keyDown(restart, { key: 'Tab', shiftKey: true })).toBe(false)
-    expect(home).toHaveFocus()
-    expect(fireEvent.keyDown(home, { key: 'Tab' })).toBe(false)
-    expect(restart).toHaveFocus()
-    expect(dialog).toContainElement(restart)
-    expect(dialog).toContainElement(home)
-  })
-
-  it('restores game-over focus after the phone landscape gate closes', () => {
-    const view = render(<App />)
-    enterGame()
-    fireEvent.click(screen.getByRole('button', { name: '结束' }))
-
-    const restart = screen.getByRole('button', { name: '再玩一次' })
-    expect(restart).toHaveFocus()
-
-    phoneLandscape.value = true
-    view.rerender(<App />)
-    expect(restart).not.toHaveFocus()
-
-    phoneLandscape.value = false
-    view.rerender(<App />)
-    expect(restart).toHaveFocus()
-  })
-
-  it('isolates the HUD and game background while the modal is open', () => {
-    render(<App />)
-    enterGame()
-    const muteButton = screen.getByRole('button', { name: '关闭声音' })
-    const endButton = screen.getByRole('button', { name: '结束' })
-
-    fireEvent.click(endButton)
-
-    expect(muteButton.closest('[inert]')).not.toBeNull()
-    expect(endButton.closest('[inert]')).not.toBeNull()
-    expect(screen.queryByRole('button', { name: '关闭声音' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '结束' })).not.toBeInTheDocument()
-  })
-
-  it('shows the bubble star theme and exposes an accessible mute control', () => {
-    render(<App />)
-
-    expect(screen.getByRole('heading', { name: '气泡星星' })).toBeInTheDocument()
-    expect(screen.getByText('星光碰碰乐')).toBeInTheDocument()
-    expect(screen.getByText('移动位置，点击投放，同色同阶星星即可合成')).toBeInTheDocument()
-    expect(document.body).not.toHaveTextContent(/水果|大西瓜/)
-    enterGame()
-    expect(screen.getByText('珊瑚红 · 一阶')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: '更新星星' }))
+    fireEvent.click(screen.getByRole('button', { name: 'test next star' }))
     expect(screen.getByText('湖蓝 · 二阶')).toBeInTheDocument()
 
-    const muteButton = screen.getByRole('button', { name: '关闭声音' })
-    fireEvent.click(muteButton)
-    expect(screen.getByRole('button', { name: '开启声音' })).toBeInTheDocument()
-    expect(canvasProps.at(-1)?.muted).toBe(true)
-
-    fireEvent.click(screen.getByRole('button', { name: '结束' }))
-    expect(screen.getByRole('dialog')).toHaveTextContent('⭐')
-    expect(screen.getByRole('dialog')).not.toHaveTextContent('🍉')
+    fireEvent.click(screen.getByRole('button', { name: /交换当前星星与待命星星/ }))
+    expect(swapCurrentAndNext).toHaveBeenCalledOnce()
   })
 })
