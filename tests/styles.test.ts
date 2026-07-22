@@ -85,11 +85,14 @@ describe('responsive interface polish', () => {
     const gameHud = phoneMedia.match(/\.game-hud\s*\{([^}]*)\}/)?.[1] ?? ''
     const hudActions = phoneMedia.match(/\.hud-actions\s*\{([^}]*)\}/)?.[1] ?? ''
     const hudActionButton = phoneMedia.match(/\.hud-action-button\s*\{([^}]*)\}/)?.[1] ?? ''
+    const hudActionIcon = phoneMedia.match(/\.hud-action-button\s+svg\s*\{([^}]*)\}/)?.[1] ?? ''
 
     expect(gameHud).toContain('grid-template-columns: repeat(4, minmax(0, 1fr))')
     expect(hudActions).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))')
     expect(hudActionButton).toContain('min-width: 26px')
     expect(hudActionButton).toContain('min-height: 26px')
+    expect(hudActionIcon).toContain('width: 20px')
+    expect(hudActionIcon).toContain('height: 20px')
   })
 
   it('keeps the playing shell clipped and the canvas at the 420 / 640 ratio', () => {
