@@ -254,7 +254,16 @@ button:focus-visible {
 }
 
 .next-card--swap {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(6px, 1.8vw, 12px);
   border-radius: 24px;
+}
+
+.next-card__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .next-card--swap:focus-visible {
@@ -263,8 +272,10 @@ button:focus-visible {
 }
 
 .next-card--hidden {
+  display: grid;
   grid-template-columns: 1fr;
   grid-template-areas: "mode";
+  place-items: center;
 }
 
 .next-card--hidden strong {
@@ -509,6 +520,11 @@ button:focus-visible {
   transform: translateY(-1px) rotate(45deg);
 }
 
+.settings-option input:focus-visible + .settings-option__check {
+  outline: 4px solid rgb(113 97 217 / 42%);
+  outline-offset: 3px;
+}
+
 .settings-option:has(input:focus-visible) {
   outline: 4px solid rgb(113 97 217 / 42%);
   outline-offset: 3px;
@@ -592,10 +608,12 @@ button:focus-visible {
   }
 
   .next-card--swap {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "star name";
+    gap: clamp(6px, 1.8vw, 12px);
     border-radius: 14px;
   }
 
-  .next-card strong,
   .settings-button span {
     position: absolute;
     width: 1px;
@@ -656,6 +674,13 @@ button:focus-visible {
         440px
       );
     }
+  }
+}
+
+@media (max-width: 420px) {
+  .settings-button svg {
+    width: 20px;
+    height: 20px;
   }
 }
 

@@ -61,6 +61,22 @@ describe('next-star preview sizing', () => {
 })
 
 describe('responsive interface polish', () => {
+  it('keeps the next preview visual and label side by side', () => {
+    expect(styles).toMatch(/\.next-card--swap\s*\{[^}]*display:\s*grid/s)
+    expect(styles).toMatch(/grid-template-columns:\s*auto\s+minmax\(0,\s*1fr\)/)
+  })
+
+  it('keeps one compact settings action and 20px SVG on phones', () => {
+    const mobile = styles.match(/@media\s*\(max-width:\s*420px\)\s*\{([\s\S]*)\n\}/)?.[1] ?? ''
+
+    expect(mobile).toMatch(/\.settings-button svg\s*\{[^}]*width:\s*20px[^}]*height:\s*20px/s)
+  })
+
+  it('styles native setting checkboxes without removing focus visibility', () => {
+    expect(styles).toMatch(/\.settings-option input:focus-visible/)
+    expect(styles).toMatch(/\.settings-option__check/)
+  })
+
   it('styles every interface introduced by the roadmap work', () => {
     expect(styles).toContain('.intro-screen__options')
     expect(styles).toContain('.intro-screen__record')
