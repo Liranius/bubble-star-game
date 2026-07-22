@@ -2,6 +2,7 @@ import { getStarColor, type StarColor } from './starConfig'
 
 export const EFFECT_LIFETIME_MS = 450
 export const SUCCESSOR_SCALE_LIFETIME_MS = 240
+export const COMBO_FEEDBACK_LIFETIME_MS = 700
 export const MAX_EFFECT_PARTICLES = 80
 
 export interface EffectParticle {
@@ -28,6 +29,40 @@ export interface EffectRing {
 export interface CollisionEffect {
   ring: EffectRing
   particles: readonly EffectParticle[]
+}
+
+export interface ComboFeedback {
+  x: number
+  y: number
+  count: number
+  bonus: number
+  color: string
+  bornAt: number
+}
+
+export const createComboFeedback = (
+  x: number,
+  y: number,
+  count: number,
+  bonus: number,
+  colorId: StarColor,
+  bornAt: number,
+): ComboFeedback => ({
+  x,
+  y,
+  count,
+  bonus,
+  color: getStarColor(colorId).fill,
+  bornAt,
+})
+
+export const getComboFeedbackProgress = (
+  feedback: ComboFeedback,
+  now: number,
+): number | null => {
+  const age = now - feedback.bornAt
+  if (age > COMBO_FEEDBACK_LIFETIME_MS) return null
+  return Math.min(1, Math.max(0, age / COMBO_FEEDBACK_LIFETIME_MS))
 }
 
 export const createCollisionEffect = (

@@ -3,11 +3,15 @@ import { GameAudio } from './audio'
 import {
   EFFECT_LIFETIME_MS,
   appendEffectParticles,
+  createComboFeedback,
   createCollisionEffect,
+  getComboFeedbackProgress,
   getSuccessorScale,
+  type ComboFeedback,
   type EffectParticle,
   type EffectRing,
 } from './effects'
+import { scoreCombo } from './comboScoring'
 import { CollisionLedger, DangerTracker, getStarCollisionResult } from './gameRules'
 import { DIFFICULTIES, type DifficultyId, type DifficultyConfig } from './difficultyConfig'
 import type { ShakeDirection } from '../hooks/useDeviceShake'
@@ -58,6 +62,8 @@ export class BubbleStarGame {
   private readonly dangerTracker = new DangerTracker(DANGER_THRESHOLD_MS)
   private readonly particles: EffectParticle[] = []
   private readonly rings: EffectRing[] = []
+  private readonly comboFeedback: ComboFeedback[] = []
+  private comboCount = 0
   private currentStar = randomStarKind()
   private nextStar = randomStarKind()
   private previewX = DESIGN_WIDTH / 2
@@ -154,6 +160,7 @@ export class BubbleStarGame {
     this.collisionLedger.clear()
     this.particles.length = 0
     this.rings.length = 0
+    this.comboFeedback.length = 0
     this.audio.destroy()
   }
 
@@ -221,7 +228,9 @@ export class BubbleStarGame {
     if (now - this.lastDropAt < DROP_COOLDOWN_MS) return
 
     this.updatePreview(clientX)
-    this.spawnStar(this.currentStar, this.previewX, PREVIEW_Y, now)
+    const dropped = this.spawnStar(this.currentStar, this.previewX, PREVIEW_Y, now)
+    if (!dropped) return
+    this.comboCount = 0
     this.audio.playDrop()
     this.lastDropAt = now
     this.currentStar = this.nextStar
@@ -268,7 +277,9 @@ export class BubbleStarGame {
       const contactX = (pair.bodyA.position.x + pair.bodyB.position.x) / 2
       const contactY = (pair.bodyA.position.y + pair.bodyB.position.y) / 2
       World.remove(engine.world, [pair.bodyA, pair.bodyB])
-      this.options.onScore(result.score)
+      this.comboCount += 1
+      const combo = scoreCombo(result.score, this.comboCount)
+      this.options.onScore(combo.total)
 
       if (result.action === 'merge') {
         const radius = getStarTier(result.next.tier).radius
@@ -279,6 +290,18 @@ export class BubbleStarGame {
       } else {
         this.addCollisionEffect(contactX, contactY, a.star.color, 'clear', now)
         this.audio.playClear()
+      }
+
+      if (combo.bonus > 0) {
+        this.comboFeedback.push(createComboFeedback(
+          contactX,
+          contactY,
+          combo.count,
+          combo.bonus,
+          a.star.color,
+          now,
+        ))
+        this.audio.playCombo(combo.count)
       }
     }
   }
@@ -451,6 +474,7 @@ export class BubbleStarGame {
 
     if (!this.gameOver) drawBubbleStar(context, this.previewX, PREVIEW_Y, this.currentStar, 0, 0.78)
     this.drawEffects(context, now)
+    this.drawComboFeedback(context, now)
   }
 
   private getRenderTransform(width: number, height: number) {
@@ -560,5 +584,30 @@ export class BubbleStarGame {
       context.restore()
     }
     this.particles.length = writeIndex
+  }
+
+  private drawComboFeedback(context: CanvasRenderingContext2D, now: number): void {
+    let writeIndex = 0
+    for (const feedback of this.comboFeedback) {
+      const progress = getComboFeedbackProgress(feedback, now)
+      if (progress === null) continue
+
+      this.comboFeedback[writeIndex] = feedback
+      writeIndex += 1
+      const y = feedback.y - 22 - progress * 42
+      context.save()
+      context.globalAlpha = 1 - progress
+      context.textAlign = 'center'
+      context.textBaseline = 'middle'
+      context.shadowColor = 'rgba(255, 255, 255, 0.9)'
+      context.shadowBlur = 5
+      context.fillStyle = feedback.color
+      context.font = '700 22px system-ui, sans-serif'
+      context.fillText(`连击 ×${feedback.count}`, feedback.x, y)
+      context.font = '700 17px system-ui, sans-serif'
+      context.fillText(`+${feedback.bonus}`, feedback.x, y + 22)
+      context.restore()
+    }
+    this.comboFeedback.length = writeIndex
   }
 }

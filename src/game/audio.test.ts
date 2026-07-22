@@ -78,6 +78,23 @@ describe('GameAudio', () => {
     expect(tone.stop).toHaveBeenCalledWith(0.22)
   })
 
+  it.each([
+    [2, 520],
+    [3, 600],
+    [4, 680],
+    [7, 920],
+    [20, 920],
+  ])('maps combo count %s to capped pitch %s', (count, frequency) => {
+    const tone = installAudioContext()
+    const audio = new GameAudio(false)
+
+    audio.playCombo(count)
+
+    expect(tone.setFrequency).toHaveBeenCalledWith(frequency, 0)
+    expect(tone.rampFrequency).toHaveBeenCalledWith(frequency + 120, 0.12)
+    expect(tone.stop).toHaveBeenCalledWith(0.12)
+  })
+
   it('stops an active tone immediately when muted', () => {
     const stop = vi.fn()
 

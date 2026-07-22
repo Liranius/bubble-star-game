@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  COMBO_FEEDBACK_LIFETIME_MS,
   MAX_EFFECT_PARTICLES,
   appendEffectParticles,
+  createComboFeedback,
   createCollisionEffect,
+  getComboFeedbackProgress,
   getSuccessorScale,
   type EffectParticle,
 } from './effects'
@@ -51,6 +54,27 @@ describe('bubble star effects', () => {
     expect(result).toHaveLength(80)
     expect(result[0].bornAt).toBe(14)
     expect(result.at(-1)?.bornAt).toBe(93)
+  })
+
+  it('creates combo feedback at the exact contact point', () => {
+    expect(createComboFeedback(10.5, 220.25, 3, 20, 'grape', 1_000)).toEqual({
+      x: 10.5,
+      y: 220.25,
+      count: 3,
+      bonus: 20,
+      color: '#a779e9',
+      bornAt: 1_000,
+    })
+  })
+
+  it('expires combo feedback after 700 game-time milliseconds', () => {
+    const feedback = createComboFeedback(120, 220, 2, 10, 'sky', 1_000)
+
+    expect(COMBO_FEEDBACK_LIFETIME_MS).toBe(700)
+    expect(getComboFeedbackProgress(feedback, 900)).toBe(0)
+    expect(getComboFeedbackProgress(feedback, 1_350)).toBe(0.5)
+    expect(getComboFeedbackProgress(feedback, 1_700)).toBe(1)
+    expect(getComboFeedbackProgress(feedback, 1_701)).toBeNull()
   })
 })
 

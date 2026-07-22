@@ -59,6 +59,7 @@ const matter = vi.hoisted(() => {
 
 const audio = vi.hoisted(() => ({
   playClear: vi.fn(),
+  playCombo: vi.fn(),
   playMerge: vi.fn(),
 }))
 
@@ -74,6 +75,7 @@ vi.mock('./audio', () => ({
     playDrop() {}
     playMerge = audio.playMerge
     playClear = audio.playClear
+    playCombo = audio.playCombo
     playGameOver() {}
     destroy() {}
   },
@@ -111,6 +113,7 @@ const drawingContext = () => ({
   closePath: vi.fn(),
   fill: vi.fn(),
   fillRect: vi.fn(),
+  fillText: vi.fn(),
   lineTo: vi.fn(),
   moveTo: vi.fn(),
   restore: vi.fn(),
@@ -425,6 +428,115 @@ describe('BubbleStarGame', () => {
     matter.state.collisionHandler?.({ pairs: [{ bodyA: first, bodyB: second }] })
 
     expect(onScore).toHaveBeenCalledOnce()
+    game.destroy()
+  })
+
+  it('scores consecutive events per drop and resets on the next allowed drop', () => {
+    let realNow = 1_000
+    vi.spyOn(performance, 'now').mockImplementation(() => realNow)
+    const { game, onScore } = startGame()
+    game.dropAt(210)
+
+    for (let index = 0; index < 3; index += 1) {
+      const first = starBody(201 + index * 2, 180, { color: 'gold', tier: 2 })
+      const second = starBody(202 + index * 2, 220, { color: 'gold', tier: 2 })
+      matter.state.collisionHandler?.({ pairs: [{ bodyA: first, bodyB: second }] })
+    }
+
+    expect(vi.mocked(onScore).mock.calls.map(([score]) => score)).toEqual([30, 40, 50])
+
+    realNow = 1_450
+    game.dropAt(210)
+    const first = starBody(301, 180, { color: 'gold', tier: 2 })
+    const second = starBody(302, 220, { color: 'gold', tier: 2 })
+    matter.state.collisionHandler?.({ pairs: [{ bodyA: first, bodyB: second }] })
+
+    expect(onScore).toHaveBeenLastCalledWith(30)
+    game.destroy()
+  })
+
+  it('does not reset a combo for cooldown or paused drop attempts', () => {
+    let realNow = 1_000
+    vi.spyOn(performance, 'now').mockImplementation(() => realNow)
+    const { game, onScore } = startGame()
+    game.dropAt(210)
+
+    const collide = (firstId: number) => {
+      const first = starBody(firstId, 180, { color: 'mint', tier: 2 })
+      const second = starBody(firstId + 1, 220, { color: 'mint', tier: 2 })
+      matter.state.collisionHandler?.({ pairs: [{ bodyA: first, bodyB: second }] })
+    }
+
+    collide(401)
+    realNow = 1_449
+    game.dropAt(210)
+    collide(403)
+
+    game.setPaused(true)
+    realNow = 2_449
+    game.dropAt(210)
+    game.setPaused(false)
+    collide(405)
+
+    expect(vi.mocked(onScore).mock.calls.map(([score]) => score)).toEqual([30, 40, 50])
+    game.destroy()
+  })
+
+  it('caps each combo event bonus at 50 points', () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1_000)
+    const { game, onScore } = startGame()
+    game.dropAt(210)
+
+    for (let index = 0; index < 7; index += 1) {
+      const first = starBody(501 + index * 2, 180, { color: 'coral', tier: 2 })
+      const second = starBody(502 + index * 2, 220, { color: 'coral', tier: 2 })
+      matter.state.collisionHandler?.({ pairs: [{ bodyA: first, bodyB: second }] })
+    }
+
+    expect(vi.mocked(onScore).mock.calls.slice(-2).map(([score]) => score)).toEqual([80, 80])
+    game.destroy()
+  })
+
+  it('starts combo sound and contact-point text at event two and freezes it while paused', () => {
+    let animationFrame: FrameRequestCallback | undefined
+    let realNow = 1_000
+    vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
+      animationFrame = callback
+      return 41
+    }))
+    vi.spyOn(performance, 'now').mockImplementation(() => realNow)
+    const { context, game } = startGame({ draw: true })
+    const fillText = vi.mocked(context!.fillText)
+    game.dropAt(210)
+
+    const firstPair = [
+      starBody(601, 180, { color: 'sky', tier: 1 }),
+      starBody(602, 220, { color: 'sky', tier: 1 }),
+    ]
+    matter.state.collisionHandler?.({ pairs: [{ bodyA: firstPair[0], bodyB: firstPair[1] }] })
+    animationFrame?.(1_000)
+    expect(audio.playCombo).not.toHaveBeenCalled()
+    expect(fillText).not.toHaveBeenCalled()
+
+    const secondPair = [
+      starBody(603, 0, { color: 'grape', tier: 1 }),
+      starBody(604, 20, { color: 'grape', tier: 1 }),
+    ]
+    matter.state.collisionHandler?.({ pairs: [{ bodyA: secondPair[0], bodyB: secondPair[1] }] })
+    expect(audio.playCombo).toHaveBeenCalledOnce()
+    expect(audio.playCombo).toHaveBeenCalledWith(2)
+
+    realNow = 1_050
+    animationFrame?.(1_050)
+    expect(fillText).toHaveBeenCalledWith('连击 ×2', 10, expect.any(Number))
+    expect(fillText).toHaveBeenCalledWith('+10', 10, expect.any(Number))
+    const beforePause = fillText.mock.calls.map(call => call.slice())
+
+    fillText.mockClear()
+    game.setPaused(true)
+    realNow = 11_050
+    animationFrame?.(11_050)
+    expect(fillText.mock.calls).toEqual(beforePause)
     game.destroy()
   })
 

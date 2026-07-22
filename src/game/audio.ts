@@ -25,6 +25,12 @@ export class GameAudio {
     this.playTone(620, 0.22, 'triangle', 0.1, 980)
   }
 
+  playCombo(count: number): void {
+    const level = Math.min(5, Math.max(0, count - 2))
+    const frequency = 520 + level * 80
+    this.playTone(frequency, 0.12, 'sine', 0.055, frequency + 120)
+  }
+
   playGameOver(): void {
     this.playTone(130, 0.42, 'sawtooth', 0.06, 72)
   }
