@@ -107,7 +107,13 @@ export function GameHUD(props: GameHUDProps) {
           aria-label="返回首页"
           onClick={onRequestHome}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            aria-hidden="true"
+            focusable="false"
+          >
             <rect width="24" height="24" rx="6" fill="#ffd166" />
             <path
               d="m4 11 8-7 8 7v9h-5v-6H9v6H4v-9Z"

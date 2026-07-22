@@ -76,7 +76,9 @@ describe('GameHUD', () => {
     expect(soundIcon).toHaveAttribute('aria-hidden', 'true')
     expect(soundIcon?.querySelector('rect')).toHaveAttribute('rx', '6')
     expect(soundIcon?.querySelectorAll('path')).toHaveLength(3)
-    expect(homeButton.querySelector('svg')).not.toBeNull()
+    const homeIcon = homeButton.querySelector('svg')
+    expect(homeIcon).toHaveAttribute('width', '20')
+    expect(homeIcon).toHaveAttribute('height', '20')
     expect(view.container.querySelector('.game-hud')?.textContent).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u)
 
     fireEvent.click(homeButton)
