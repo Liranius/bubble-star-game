@@ -1,0 +1,131 @@
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  requestDeviceMotionPermission,
+  useDeviceShake,
+  type ShakeCommand,
+} from './useDeviceShake'
+
+const motionEvent = (
+  accelerationX: number | null,
+  gravityX: number | null = null,
+) => {
+  const event = new Event('devicemotion')
+  Object.defineProperties(event, {
+    acceleration: { value: { x: accelerationX, y: null, z: null } },
+    accelerationIncludingGravity: { value: { x: gravityX, y: null, z: null } },
+  })
+  return event
+}
+
+describe('requestDeviceMotionPermission', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('returns unsupported when DeviceMotionEvent is absent', async () => {
+    vi.stubGlobal('DeviceMotionEvent', undefined)
+
+    await expect(requestDeviceMotionPermission()).resolves.toBe('unsupported')
+  })
+
+  it.each(['granted', 'denied'] as const)(
+    'maps an explicit %s permission result',
+    async (permission) => {
+      vi.stubGlobal('DeviceMotionEvent', class {
+        static requestPermission = vi.fn().mockResolvedValue(permission)
+      })
+
+      await expect(requestDeviceMotionPermission()).resolves.toBe(permission)
+    },
+  )
+
+  it('returns granted when the constructor has no permission API', async () => {
+    vi.stubGlobal('DeviceMotionEvent', class {})
+
+    await expect(requestDeviceMotionPermission()).resolves.toBe('granted')
+  })
+})
+
+describe('useDeviceShake', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(0)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('emits one right command for direct acceleration at the strength floor', () => {
+    const onShake = vi.fn<(command: ShakeCommand) => void>()
+    renderHook(() => useDeviceShake({ enabled: true, onShake }))
+
+    act(() => window.dispatchEvent(motionEvent(9)))
+
+    expect(onShake).toHaveBeenCalledOnce()
+    expect(onShake).toHaveBeenCalledWith({ direction: 1, strength: 0.75 })
+  })
+
+  it('ignores another event inside 1999 ms and accepts one at 2000 ms', () => {
+    const onShake = vi.fn<(command: ShakeCommand) => void>()
+    renderHook(() => useDeviceShake({ enabled: true, onShake }))
+
+    act(() => window.dispatchEvent(motionEvent(12)))
+    act(() => {
+      vi.advanceTimersByTime(1_999)
+      window.dispatchEvent(motionEvent(-12))
+    })
+    expect(onShake).toHaveBeenCalledOnce()
+
+    act(() => {
+      vi.advanceTimersByTime(1)
+      window.dispatchEvent(motionEvent(-12))
+    })
+    expect(onShake).toHaveBeenCalledTimes(2)
+    expect(onShake).toHaveBeenLastCalledWith({ direction: -1, strength: 1 })
+  })
+
+  it('uses the delta between finite gravity samples', () => {
+    const onShake = vi.fn<(command: ShakeCommand) => void>()
+    renderHook(() => useDeviceShake({ enabled: true, onShake }))
+
+    act(() => window.dispatchEvent(motionEvent(null, 1)))
+    act(() => window.dispatchEvent(motionEvent(null, -8)))
+
+    expect(onShake).toHaveBeenCalledOnce()
+    expect(onShake).toHaveBeenCalledWith({ direction: -1, strength: 0.75 })
+  })
+
+  it('removes the listener while disabled and on unmount', () => {
+    const onShake = vi.fn<(command: ShakeCommand) => void>()
+    const removeEventListener = vi.spyOn(window, 'removeEventListener')
+    const view = renderHook(
+      ({ enabled }) => useDeviceShake({ enabled, onShake }),
+      { initialProps: { enabled: true } },
+    )
+
+    view.rerender({ enabled: false })
+    act(() => window.dispatchEvent(motionEvent(12)))
+    expect(onShake).not.toHaveBeenCalled()
+    expect(removeEventListener).toHaveBeenCalledWith('devicemotion', expect.any(Function))
+
+    view.rerender({ enabled: true })
+    view.unmount()
+    act(() => window.dispatchEvent(motionEvent(12)))
+    expect(onShake).not.toHaveBeenCalled()
+    expect(removeEventListener).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['null', null],
+    ['NaN', Number.NaN],
+    ['below threshold', 7.99],
+  ] as const)('ignores %s direct acceleration', (_label, value) => {
+    const onShake = vi.fn<(command: ShakeCommand) => void>()
+    renderHook(() => useDeviceShake({ enabled: true, onShake }))
+
+    act(() => window.dispatchEvent(motionEvent(value)))
+
+    expect(onShake).not.toHaveBeenCalled()
+  })
+})

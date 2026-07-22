@@ -15,6 +15,11 @@ import {
 import { readMuted, writeMuted } from './game/soundSettings'
 import type { StarKind } from './game/starConfig'
 import { usePhoneLandscape } from './hooks/usePhoneLandscape'
+import {
+  requestDeviceMotionPermission,
+  useDeviceShake,
+  type MotionPermissionStatus,
+} from './hooks/useDeviceShake'
 
 type AppScreen = 'home' | 'leaderboard' | 'playing'
 
@@ -32,7 +37,18 @@ export function App() {
   const [muted, setMuted] = useState(readMuted)
   const [restartKey, setRestartKey] = useState(0)
   const [returnHomeOpen, setReturnHomeOpen] = useState(false)
+  const [starting, setStarting] = useState(false)
+  const [motionStatus, setMotionStatus] = useState<MotionPermissionStatus>('idle')
   const gameCanvasRef = useRef<GameCanvasHandle>(null)
+
+  useDeviceShake({
+    enabled: screen === 'playing'
+      && activeDifficulty === 'casual'
+      && motionStatus === 'granted'
+      && !phoneLandscape
+      && !gameOver,
+    onShake: command => gameCanvasRef.current?.shake(command.direction, command.strength),
+  })
 
   const handleScore = (delta: number) => {
     scoreRef.current += delta
@@ -59,13 +75,21 @@ export function App() {
     writeMuted(nextMuted)
   }
 
-  const handleStart = () => {
+  const handleStart = async () => {
+    if (starting) return
+    setStarting(true)
+    const difficulty = selectedDifficulty
+    const nextMotionStatus = difficulty === 'casual'
+      ? await requestDeviceMotionPermission()
+      : 'idle'
     scoreRef.current = 0
     setScore(0)
     setGameOver(false)
     setReturnHomeOpen(false)
-    setActiveDifficulty(selectedDifficulty)
+    setActiveDifficulty(difficulty)
+    setMotionStatus(nextMotionStatus)
     setScreen('playing')
+    setStarting(false)
   }
 
   const handleRestart = () => {
@@ -78,6 +102,12 @@ export function App() {
   const handleConfirmHome = () => {
     settleScore()
     setReturnHomeOpen(false)
+    setMotionStatus('idle')
+    setScreen('home')
+  }
+
+  const handleGameOverHome = () => {
+    setMotionStatus('idle')
     setScreen('home')
   }
 
@@ -90,7 +120,7 @@ export function App() {
           <IntroScreen
             difficulty={selectedDifficulty}
             muted={muted}
-            starting={false}
+            starting={starting}
             onCycleDifficulty={() => setSelectedDifficulty(nextDifficulty)}
             onToggleMuted={handleToggleMuted}
             onOpenLeaderboard={() => setScreen('leaderboard')}
@@ -126,6 +156,7 @@ export function App() {
             highScore={highScores[activeDifficulty]}
             nextStar={nextStar}
             difficulty={activeDifficulty}
+            motionStatus={motionStatus}
             muted={muted}
             onToggleMuted={handleToggleMuted}
             onSwap={() => gameCanvasRef.current?.swapCurrentAndNext()}
@@ -152,7 +183,7 @@ export function App() {
                 highScore={highScores[activeDifficulty]}
                 focusEnabled={!phoneLandscape}
                 onRestart={handleRestart}
-                onHome={() => setScreen('home')}
+                onHome={handleGameOverHome}
               />
             )}
             {returnHomeOpen && (

@@ -7,6 +7,7 @@ import { GameCanvas, type GameCanvasHandle } from './GameCanvas'
 const controller = vi.hoisted(() => ({
   destroy: vi.fn(),
   dropAt: vi.fn(),
+  shake: vi.fn(() => true),
   setMuted: vi.fn(),
   setPaused: vi.fn(),
   start: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('../game/BubbleStarGame', () => ({
 
     destroy = controller.destroy
     dropAt = controller.dropAt
+    shake = controller.shake
     setMuted = controller.setMuted
     setPaused = controller.setPaused
     start = controller.start
@@ -194,6 +196,24 @@ describe('GameCanvas', () => {
     )
     expect(ref.current?.swapCurrentAndNext()).toBe(true)
     expect(controller.swapCurrentAndNext).toHaveBeenCalledOnce()
+  })
+
+  it('exposes the shake command through the imperative handle', () => {
+    const callbacks = { onScore: vi.fn(), onNextStar: vi.fn(), onGameOver: vi.fn() }
+    const ref = createRef<GameCanvasHandle>()
+    render(
+      <GameCanvas
+        ref={ref}
+        difficulty="casual"
+        restartKey={0}
+        muted={false}
+        paused={false}
+        {...callbacks}
+      />,
+    )
+
+    expect(ref.current?.shake(-1, 1.4)).toBe(true)
+    expect(controller.shake).toHaveBeenCalledWith(-1, 1.4)
   })
 
   it('forwards pause changes without rebuilding the controller', () => {

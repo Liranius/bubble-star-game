@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GameCanvasHandle, GameCanvasProps } from './components/GameCanvas'
 import { HIGH_SCORES_KEY } from './game/scoreStorage'
@@ -8,9 +8,20 @@ import { App } from './App'
 const canvasProps = vi.hoisted(() => [] as GameCanvasProps[])
 const phoneLandscape = vi.hoisted(() => ({ value: false }))
 const swapCurrentAndNext = vi.hoisted(() => vi.fn(() => true))
+const shake = vi.hoisted(() => vi.fn(() => true))
+const requestDeviceMotionPermission = vi.hoisted(() => vi.fn())
+const shakeOptions = vi.hoisted(() => [] as Array<{
+  enabled: boolean
+  onShake: (command: { direction: -1 | 1; strength: number }) => void
+}>)
 
 vi.mock('./hooks/usePhoneLandscape', () => ({
   usePhoneLandscape: () => phoneLandscape.value,
+}))
+
+vi.mock('./hooks/useDeviceShake', () => ({
+  requestDeviceMotionPermission,
+  useDeviceShake: (options: (typeof shakeOptions)[number]) => shakeOptions.push(options),
 }))
 
 vi.mock('./components/GameCanvas', async () => {
@@ -18,7 +29,7 @@ vi.mock('./components/GameCanvas', async () => {
   return {
     GameCanvas: forwardRef<GameCanvasHandle, GameCanvasProps>(function MockGameCanvas(props, ref) {
       canvasProps.push(props)
-      useImperativeHandle(ref, () => ({ swapCurrentAndNext }))
+      useImperativeHandle(ref, () => ({ shake, swapCurrentAndNext }))
       return (
         <div>
           <canvas aria-label="气泡星星游戏区域" />
@@ -65,6 +76,10 @@ describe('App', () => {
     canvasProps.length = 0
     phoneLandscape.value = false
     swapCurrentAndNext.mockClear()
+    shake.mockClear()
+    shakeOptions.length = 0
+    requestDeviceMotionPermission.mockReset()
+    requestDeviceMotionPermission.mockResolvedValue('granted')
   })
 
   afterEach(() => {
@@ -100,15 +115,87 @@ describe('App', () => {
     expect(canvasProps.at(-1)?.muted).toBe(true)
   })
 
-  it('connects the casual HUD swap action to the game handle', () => {
+  it('connects the casual HUD swap action to the game handle', async () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
     fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
     enterGame()
 
-    fireEvent.click(screen.getByRole('button', { name: /交换当前星星与下一个/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /交换当前星星与下一个/ }))
 
     expect(swapCurrentAndNext).toHaveBeenCalledOnce()
+  })
+
+  it('requests motion permission only when casual play starts', async () => {
+    render(<App />)
+    enterGame()
+    expect(requestDeviceMotionPermission).not.toHaveBeenCalled()
+    cleanup()
+
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
+    enterGame()
+    expect(requestDeviceMotionPermission).not.toHaveBeenCalled()
+    cleanup()
+
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
+    fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
+    enterGame()
+
+    await waitFor(() => expect(requestDeviceMotionPermission).toHaveBeenCalledOnce())
+    expect(screen.getByLabelText('气泡星星游戏区域')).toBeInTheDocument()
+  })
+
+  it.each(['denied', 'unsupported'] as const)(
+    'enters casual play and explains unavailable motion when permission is %s',
+    async (status) => {
+      requestDeviceMotionPermission.mockResolvedValue(status)
+      render(<App />)
+      fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
+      fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
+
+      enterGame()
+
+      expect(await screen.findByLabelText('气泡星星游戏区域')).toBeInTheDocument()
+      expect(screen.getByText('摇晃功能不可用')).toBeInTheDocument()
+    },
+  )
+
+  it('forwards a granted shake command to the game handle', async () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
+    fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
+    enterGame()
+
+    await waitFor(() => {
+      expect(shakeOptions.at(-1)?.enabled).toBe(true)
+    })
+    act(() => shakeOptions.at(-1)?.onShake({ direction: -1, strength: 1.25 }))
+
+    expect(shake).toHaveBeenCalledWith(-1, 1.25)
+  })
+
+  it('disables motion outside active portrait casual play', async () => {
+    let view = render(<App />)
+    enterGame()
+    expect(shakeOptions.at(-1)?.enabled).toBe(false)
+    cleanup()
+
+    view = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
+    fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
+    enterGame()
+    await waitFor(() => expect(shakeOptions.at(-1)?.enabled).toBe(true))
+
+    phoneLandscape.value = true
+    view.rerender(<App />)
+    expect(shakeOptions.at(-1)?.enabled).toBe(false)
+
+    phoneLandscape.value = false
+    view.rerender(<App />)
+    fireEvent.click(screen.getByRole('button', { name: '结束' }))
+    expect(shakeOptions.at(-1)?.enabled).toBe(false)
   })
 
   it('cancels or confirms returning home and settles the latest score', () => {

@@ -8,6 +8,7 @@ const createCommonProps = () => ({
   score: 0,
   highScore: 0,
   nextStar: { color: 'grape', tier: 3 } as const,
+  motionStatus: 'idle' as const,
   muted: false,
   onToggleMuted: vi.fn(),
   onSwap: vi.fn(),

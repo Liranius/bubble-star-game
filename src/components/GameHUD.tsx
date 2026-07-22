@@ -6,12 +6,14 @@ import {
   type StarKind,
 } from '../game/starConfig'
 import { SoundIcon } from './SoundIcon'
+import type { MotionPermissionStatus } from '../hooks/useDeviceShake'
 
 export interface GameHUDProps {
   score: number
   highScore: number
   nextStar: StarKind
   difficulty: DifficultyId
+  motionStatus: MotionPermissionStatus
   muted: boolean
   onToggleMuted: () => void
   onSwap: () => void
@@ -30,6 +32,7 @@ export function GameHUD(props: GameHUDProps) {
     highScore,
     nextStar,
     difficulty,
+    motionStatus,
     muted,
     onToggleMuted,
     onSwap,
@@ -87,6 +90,9 @@ export function GameHUD(props: GameHUDProps) {
         </button>
       ) : (
         <div className="next-card">{renderPreviewBody()}</div>
+      )}
+      {config.canShake && (motionStatus === 'denied' || motionStatus === 'unsupported') && (
+        <p className="game-hud__motion-note">摇晃功能不可用</p>
       )}
       <div className="hud-actions">
         <button

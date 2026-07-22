@@ -14,11 +14,15 @@ const matter = vi.hoisted(() => {
     position: { x, y },
     plugin: {},
     angle: 0,
+    mass: 2,
   })
 
   return {
     state,
     api: {
+      Body: {
+        applyForce: vi.fn(),
+      },
       Bodies: {
         circle: vi.fn((x: number, y: number) => makeBody(x, y)),
         rectangle: vi.fn((x: number, y: number) => makeBody(x, y)),
@@ -97,6 +101,7 @@ const starBody = (
   id,
   position: { x, y: 220 },
   plugin: { game: { kind: 'star', star, bornAt: 10, consumed: false } },
+  mass: 2,
 })
 
 const drawingContext = () => ({
@@ -194,6 +199,66 @@ describe('BubbleStarGame', () => {
     const standard = startGame({ difficulty: 'standard' })
     expect(standard.game.swapCurrentAndNext()).toBe(false)
     standard.game.destroy()
+  })
+
+  it('shakes only active star bodies with a horizontal and slight upward force', () => {
+    const { game } = startGame({ difficulty: 'casual' })
+    const engine = matter.api.Engine.create.mock.results.at(-1)?.value as {
+      world: { bodies: unknown[] }
+    }
+    const first = starBody(101, 180, { color: 'sky', tier: 1 })
+    const second = starBody(102, 220, { color: 'gold', tier: 2 })
+    engine.world.bodies.push(first, second)
+
+    expect(game.shake(1, 1.2)).toBe(true)
+
+    expect(matter.api.Body.applyForce).toHaveBeenCalledTimes(2)
+    const [firstBody, firstPosition, firstForce] = matter.api.Body.applyForce.mock.calls[0]
+    const [secondBody, secondPosition, secondForce] = matter.api.Body.applyForce.mock.calls[1]
+    expect([firstBody, firstPosition]).toEqual([first, first.position])
+    expect([secondBody, secondPosition]).toEqual([second, second.position])
+    expect(firstForce.x).toBeCloseTo(0.00192)
+    expect(firstForce.y).toBeCloseTo(-0.000432)
+    expect(secondForce.x).toBeCloseTo(0.00192)
+    expect(secondForce.y).toBeCloseTo(-0.000432)
+    game.destroy()
+  })
+
+  it('rejects shake outside active casual play', () => {
+    const standard = startGame({ difficulty: 'standard' })
+    expect(standard.game.shake(1, 1)).toBe(false)
+    expect(matter.api.Body.applyForce).not.toHaveBeenCalled()
+    standard.game.destroy()
+
+    const paused = startGame({ difficulty: 'casual' })
+    paused.game.setPaused(true)
+    expect(paused.game.shake(-1, 1)).toBe(false)
+    expect(matter.api.Body.applyForce).not.toHaveBeenCalled()
+    paused.game.destroy()
+
+    let animationFrame: FrameRequestCallback | undefined
+    vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
+      animationFrame = callback
+      return 41
+    }))
+    const ended = startGame({ difficulty: 'casual' })
+    const engine = matter.api.Engine.create.mock.results.at(-1)?.value as {
+      world: { bodies: unknown[] }
+    }
+    const dangerBody = starBody(301, 210, { color: 'coral', tier: 1 })
+    dangerBody.position.y = 100
+    dangerBody.plugin.game.bornAt = 0
+    engine.world.bodies.push(dangerBody)
+    animationFrame?.(1_000)
+    animationFrame?.(2_501)
+    expect(ended.game.shake(1, 1)).toBe(false)
+    expect(matter.api.Body.applyForce).not.toHaveBeenCalled()
+    ended.game.destroy()
+
+    const destroyed = startGame({ difficulty: 'casual' })
+    destroyed.game.destroy()
+    expect(destroyed.game.shake(1, 1)).toBe(false)
+    expect(matter.api.Body.applyForce).not.toHaveBeenCalled()
   })
 
   it('hides only the guide in extreme mode and keeps drawing the current preview', () => {

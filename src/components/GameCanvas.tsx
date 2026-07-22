@@ -2,9 +2,11 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { BubbleStarGame } from '../game/BubbleStarGame'
 import type { DifficultyId } from '../game/difficultyConfig'
 import type { StarKind } from '../game/starConfig'
+import type { ShakeDirection } from '../hooks/useDeviceShake'
 
 export interface GameCanvasHandle {
   swapCurrentAndNext(): boolean
+  shake(direction: ShakeDirection, strength: number): boolean
 }
 
 export interface GameCanvasProps {
@@ -33,6 +35,7 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function
 
   useImperativeHandle(ref, () => ({
     swapCurrentAndNext: () => gameRef.current?.swapCurrentAndNext() ?? false,
+    shake: (direction, strength) => gameRef.current?.shake(direction, strength) ?? false,
   }), [])
 
   useEffect(() => {
