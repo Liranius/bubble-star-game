@@ -62,8 +62,14 @@ describe('next-star preview sizing', () => {
 
 describe('responsive interface polish', () => {
   it('keeps the next preview visual and label side by side', () => {
-    expect(styles).toMatch(/\.next-card--swap\s*\{[^}]*display:\s*grid/s)
-    expect(styles).toMatch(/grid-template-columns:\s*auto\s+minmax\(0,\s*1fr\)/)
+    const swapDeclarations = styles
+      .match(/\.next-card--swap\s*\{([^}]*)\}/)?.[1]
+      .replace(/\s+/g, ' ')
+      .trim()
+
+    expect(swapDeclarations).toBeDefined()
+    expect(swapDeclarations!).toContain('display: grid')
+    expect(swapDeclarations!).toContain('grid-template-columns: auto minmax(0, 1fr)')
   })
 
   it('keeps one compact settings action and 20px SVG on phones', () => {

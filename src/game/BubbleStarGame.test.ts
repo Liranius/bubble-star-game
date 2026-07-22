@@ -268,6 +268,40 @@ describe('BubbleStarGame', () => {
     game.destroy()
   })
 
+  it('starts the touch permission gate on pointerup and commits one drop at that coordinate', async () => {
+    const deferred = createDeferred<void>()
+    const gate = vi.fn(() => deferred.promise)
+    const { canvas, game } = startGame({ beforeFirstDrop: gate })
+    const before = matter.api.Bodies.circle.mock.calls.length
+
+    canvas.dispatchEvent(pointerEvent('pointerdown', {
+      clientX: 100,
+      pointerId: 7,
+      pointerType: 'touch',
+    }))
+    expect(gate).not.toHaveBeenCalled()
+
+    canvas.dispatchEvent(pointerEvent('pointerup', {
+      clientX: 300,
+      pointerId: 7,
+      pointerType: 'touch',
+    }))
+    expect(gate).toHaveBeenCalledOnce()
+    expect(matter.api.Bodies.circle).toHaveBeenCalledTimes(before)
+
+    deferred.resolve()
+    await flushPromises()
+
+    expect(matter.api.Bodies.circle).toHaveBeenCalledTimes(before + 1)
+    expect(matter.api.Bodies.circle).toHaveBeenLastCalledWith(
+      300,
+      70,
+      expect.any(Number),
+      expect.any(Object),
+    )
+    game.destroy()
+  })
+
   it.each(['paused', 'game-over', 'destroyed'] as const)(
     'rechecks %s after the first-drop gate resolves',
     async state => {

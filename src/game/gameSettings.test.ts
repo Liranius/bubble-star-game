@@ -41,6 +41,17 @@ describe('gameSettings', () => {
     })
   })
 
+  it('returns migrated settings when persisting the v2 value throws', () => {
+    const storage: TestStorage = {
+      getItem: key => key === LEGACY_SOUND_SETTINGS_KEY
+        ? JSON.stringify({ muted: true })
+        : null,
+      setItem: () => { throw new Error('storage unavailable') },
+    }
+
+    expect(readGameSettings(storage)).toEqual({ soundEnabled: false, showNext: true })
+  })
+
   it.each(['{bad json', JSON.stringify({ soundEnabled: true })])(
     'rejects partial or malformed current settings: %s',
     current => {

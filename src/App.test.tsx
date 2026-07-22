@@ -46,6 +46,12 @@ vi.mock('./components/GameCanvas', async () => {
             <div data-testid="game-test-controls">
               <button type="button" onClick={() => props.onScore(30)}>test score 30</button>
               <button type="button" onClick={() => props.onScore(20)}>test score 20</button>
+              <button type="button" onClick={() => {
+                props.onScore(30)
+                props.onGameOver()
+              }}>
+                test score then game over
+              </button>
               <button type="button" onClick={props.onGameOver}>test game over</button>
               <button type="button" onClick={() => {
                 void Promise.resolve(props.beforeFirstDrop?.())
@@ -100,14 +106,21 @@ describe('App', () => {
     expect(localStorage.getItem(HAS_STARTED_KEY)).toBe('1')
   })
 
-  it('requests motion from the home start gesture for a new player', async () => {
-    motionPermission.mockResolvedValue('granted')
+  it('waits for motion permission requested synchronously from a new player start gesture', async () => {
+    let resolvePermission!: (status: 'granted') => void
+    const permission = new Promise<'granted'>(resolve => {
+      resolvePermission = resolve
+    })
+    motionPermission.mockReturnValue(permission)
     render(<App />)
 
     fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
 
-    await screen.findByLabelText('气泡星星游戏区域')
     expect(motionPermission).toHaveBeenCalledTimes(1)
+    expect(screen.queryByLabelText('气泡星星游戏区域')).not.toBeInTheDocument()
+
+    resolvePermission('granted')
+    await screen.findByLabelText('气泡星星游戏区域')
   })
 
   it.each(['granted', 'denied', 'unsupported'] as const)(
@@ -180,6 +193,17 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'test score 20' }))
     expect(screen.getByText('最高分').nextSibling).toHaveTextContent('50')
     expect(localStorage.getItem(HIGH_SCORE_KEY)).toBe('50')
+  })
+
+  it('captures a synchronous final score before showing game over', () => {
+    localStorage.setItem(HAS_STARTED_KEY, '1')
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'test score then game over' }))
+
+    expect(screen.getByRole('dialog', { name: '游戏结束' })).toHaveTextContent('本局分数30')
+    expect(screen.getByText('最高分').nextSibling).toHaveTextContent('30')
+    expect(localStorage.getItem(HIGH_SCORE_KEY)).toBe('30')
   })
 
   it('uses the same two settings on home and in game', async () => {
