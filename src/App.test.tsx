@@ -108,15 +108,28 @@ describe('App', () => {
 
   it('waits for motion permission requested synchronously from a new player start gesture', async () => {
     let resolvePermission!: (status: 'granted') => void
+    let startButtonWhenPermissionRequested: { text: string; disabled: boolean } | undefined
     const permission = new Promise<'granted'>(resolve => {
       resolvePermission = resolve
     })
-    motionPermission.mockReturnValue(permission)
+    motionPermission.mockImplementation(() => {
+      const startButton = screen.getByRole('button', { name: '开始游戏' }) as HTMLButtonElement
+      startButtonWhenPermissionRequested = {
+        text: startButton.textContent ?? '',
+        disabled: startButton.disabled,
+      }
+      return permission
+    })
     render(<App />)
 
     fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
 
     expect(motionPermission).toHaveBeenCalledTimes(1)
+    expect(startButtonWhenPermissionRequested).toEqual({
+      text: '开始游戏',
+      disabled: false,
+    })
+    expect(screen.getByRole('button', { name: '正在准备…' })).toBeDisabled()
     expect(screen.queryByLabelText('气泡星星游戏区域')).not.toBeInTheDocument()
 
     resolvePermission('granted')
@@ -201,7 +214,9 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'test score then game over' }))
 
-    expect(screen.getByRole('dialog', { name: '游戏结束' })).toHaveTextContent('本局分数30')
+    const dialog = screen.getByRole('dialog', { name: '游戏结束' })
+    expect(dialog).toHaveTextContent('本局分数30')
+    expect(dialog).toHaveTextContent('最高纪录30')
     expect(screen.getByText('最高分').nextSibling).toHaveTextContent('30')
     expect(localStorage.getItem(HIGH_SCORE_KEY)).toBe('30')
   })

@@ -37,3 +37,20 @@ This wave closes all five findings as coverage hardening. The production impleme
 ## Concerns
 
 None. The new tests directly passed because they lock already-correct behavior; this is intentional coverage hardening rather than a bug-fix RED/GREEN cycle.
+
+## Follow-up precision review
+
+Two App assertions were tightened after follow-up review; production code remains unchanged.
+
+- The same-stack score/game-over regression now asserts both `本局分数30` and `最高纪录30` within the game-over dialog itself, in addition to the HUD record and v3 localStorage value.
+- The deferred home-start permission regression now records the Start button synchronously inside the permission mock. At that instant it must still read `开始游戏` and be enabled; after the click returns it must read `正在准备…` and be disabled. This distinguishes invocation in the `handleStart` event stack from an effect after the `starting` render commit. Gameplay remains absent until the deferred permission resolves and appears afterward.
+
+Fresh verification after these changes:
+
+- App focused: `npm test -- src/App.test.tsx` — exit 0; 1 test file passed; 17 tests passed; duration 2.27s.
+- Four-file focused: `npm test -- src/App.test.tsx src/game/BubbleStarGame.test.ts src/game/gameSettings.test.ts tests/styles.test.ts` — exit 0; 4 test files passed; 84 tests passed; duration 2.54s.
+- Full: `npm test` — exit 0; 21 test files passed; 191 tests passed; duration 5.20s.
+- Build: `npm run build` — exit 0; TypeScript and Vite production build passed; 37 modules transformed; Vite built in 131ms.
+- Diff check: `git diff --check` — exit 0; no output.
+
+Follow-up self-review found no remaining precision gap or production concern. The assertions remained directly GREEN because they further constrain already-correct behavior.
