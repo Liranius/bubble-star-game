@@ -19,6 +19,14 @@ export function GameOverDialog({
   const homeButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null
+
+    return () => previousFocus?.focus()
+  }, [])
+
+  useEffect(() => {
     if (focusEnabled) {
       restartButtonRef.current?.focus()
     } else {

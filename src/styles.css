@@ -435,6 +435,20 @@ button:focus-visible {
     clip-path: inset(50%);
   }
 
+  .next-card--extreme {
+    grid-template-areas: "mode";
+    grid-template-rows: 1fr;
+  }
+
+  .next-card--extreme .next-card__mode-label {
+    position: static;
+    grid-area: mode;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
   .star-preview {
     width: auto;
     height: 100%;

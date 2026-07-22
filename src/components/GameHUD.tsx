@@ -74,7 +74,7 @@ export function GameHUD(props: GameHUDProps) {
       </div>
       {!config.showNext ? (
         <div className="next-card next-card--extreme">
-          <strong>极限模式</strong>
+          <strong className="next-card__mode-label">极限模式</strong>
         </div>
       ) : config.canSwap ? (
         <button

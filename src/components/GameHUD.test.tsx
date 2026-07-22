@@ -59,7 +59,7 @@ describe('GameHUD', () => {
     const props = createCommonProps()
     render(<GameHUD {...props} difficulty="extreme" />)
 
-    expect(screen.getByText('极限模式')).toBeInTheDocument()
+    expect(screen.getByText('极限模式')).toHaveClass('next-card__mode-label')
     expect(screen.queryByRole('img', { name: /下一个/ })).not.toBeInTheDocument()
   })
 
@@ -71,6 +71,8 @@ describe('GameHUD', () => {
     const homeButton = screen.getByRole('button', { name: '返回首页' })
     const soundIcon = soundButton.querySelector('svg')
     expect(soundIcon).toHaveAttribute('viewBox', '0 0 24 24')
+    expect(soundIcon).toHaveAttribute('width', '20')
+    expect(soundIcon).toHaveAttribute('height', '20')
     expect(soundIcon).toHaveAttribute('aria-hidden', 'true')
     expect(soundIcon?.querySelector('rect')).toHaveAttribute('rx', '6')
     expect(soundIcon?.querySelectorAll('path')).toHaveLength(3)

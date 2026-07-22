@@ -35,7 +35,9 @@ describe('IntroScreen', () => {
       '开始游戏',
     ])
 
-    expect(screen.getByRole('button', { name: '音效：开' }).querySelector('svg')).not.toBeNull()
+    const soundIcon = screen.getByRole('button', { name: '音效：开' }).querySelector('svg')
+    expect(soundIcon).toHaveAttribute('width', '20')
+    expect(soundIcon).toHaveAttribute('height', '20')
 
     buttons.forEach((button) => fireEvent.click(button))
     expect(onCycleDifficulty).toHaveBeenCalledOnce()

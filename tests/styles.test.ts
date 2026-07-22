@@ -43,4 +43,19 @@ describe('next-star preview sizing', () => {
     )
     expect(styles).not.toContain('.star-preview[data-tier="3"]')
   })
+
+  it('keeps the extreme placeholder visible in the phone HUD', () => {
+    const phoneMedia = styles.match(/@media\s*\(max-width:\s*760px\)\s*\{([\s\S]*)\n\}/)?.[1]
+    const modeLabelDeclarations = phoneMedia
+      ?.match(/\.next-card--extreme\s+\.next-card__mode-label\s*\{([^}]*)\}/)?.[1]
+      .replace(/\s+/g, ' ')
+      .trim()
+
+    expect(modeLabelDeclarations).toBeDefined()
+    expect(modeLabelDeclarations!).toContain('position: static')
+    expect(modeLabelDeclarations!).toContain('width: auto')
+    expect(modeLabelDeclarations!).toContain('height: auto')
+    expect(modeLabelDeclarations!).toContain('overflow: visible')
+    expect(modeLabelDeclarations!).toContain('clip-path: none')
+  })
 })
