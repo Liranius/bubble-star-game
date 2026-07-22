@@ -96,3 +96,30 @@ export const recordHighScore = (
   if (!validScore(score) || score <= scores[difficulty]) return scores
   return { ...scores, [difficulty]: score }
 }
+
+export const HIGH_SCORE_KEY = 'bubble-star:high-score:v3'
+
+export const readSingleHighScore = (storage = fallbackStorage()): number => {
+  if (!storage) return 0
+  try {
+    const raw = storage.getItem(HIGH_SCORE_KEY)
+    if (raw === null) return 0
+    const value = Number(raw)
+    return validScore(value) ? value : 0
+  } catch {
+    return 0
+  }
+}
+
+export const writeSingleHighScore = (score: number, storage = fallbackStorage()): boolean => {
+  if (!storage || !validScore(score)) return false
+  try {
+    storage.setItem(HIGH_SCORE_KEY, String(score))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const recordSingleHighScore = (current: number, candidate: number): number =>
+  validScore(candidate) && candidate > current ? candidate : current
