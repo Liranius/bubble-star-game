@@ -9,6 +9,7 @@ import {
   type EffectRing,
 } from './effects'
 import { CollisionLedger, DangerTracker, getStarCollisionResult } from './gameRules'
+import { DIFFICULTIES, type DifficultyId, type DifficultyConfig } from './difficultyConfig'
 import { drawBubbleStar } from './starDrawing'
 import {
   getStarTier,
@@ -28,6 +29,7 @@ const DROP_COOLDOWN_MS = 450
 const PREVIEW_Y = 70
 
 export interface BubbleStarGameOptions {
+  difficulty: DifficultyId
   onScore: (delta: number) => void
   onNextStar: (star: StarKind) => void
   onGameOver: () => void
@@ -50,6 +52,7 @@ const starData = (body: Matter.Body): StarBodyData | null => {
 export class BubbleStarGame {
   private engine: Matter.Engine | null = null
   private readonly audio: GameAudio
+  private readonly difficulty: DifficultyConfig
   private readonly collisionLedger = new CollisionLedger()
   private readonly dangerTracker = new DangerTracker(DANGER_THRESHOLD_MS)
   private readonly particles: EffectParticle[] = []
@@ -73,6 +76,7 @@ export class BubbleStarGame {
     private readonly canvas: HTMLCanvasElement,
     private readonly options: BubbleStarGameOptions,
   ) {
+    this.difficulty = DIFFICULTIES[options.difficulty]
     this.audio = new GameAudio(options.muted)
   }
 
@@ -154,6 +158,17 @@ export class BubbleStarGame {
 
   setMuted(muted: boolean): void {
     this.audio.setMuted(muted)
+  }
+
+  swapCurrentAndNext(): boolean {
+    if (!this.difficulty.canSwap || this.destroyed || this.gameOver || this.paused) return false
+    ;[this.currentStar, this.nextStar] = [this.nextStar, this.currentStar]
+    this.previewX = this.clampForRadius(
+      this.previewX,
+      getStarTier(this.currentStar.tier).radius,
+    )
+    this.options.onNextStar(this.nextStar)
+    return true
   }
 
   setPaused(paused: boolean): void {
@@ -444,7 +459,7 @@ export class BubbleStarGame {
   }
 
   private drawGuide(context: CanvasRenderingContext2D): void {
-    if (this.gameOver) return
+    if (this.gameOver || !this.difficulty.showGuide) return
     context.save()
     context.setLineDash([5, 9])
     context.lineWidth = 1.5

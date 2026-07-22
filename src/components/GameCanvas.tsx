@@ -1,8 +1,14 @@
-import { useEffect, useRef } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { BubbleStarGame } from '../game/BubbleStarGame'
+import type { DifficultyId } from '../game/difficultyConfig'
 import type { StarKind } from '../game/starConfig'
 
+export interface GameCanvasHandle {
+  swapCurrentAndNext(): boolean
+}
+
 export interface GameCanvasProps {
+  difficulty: DifficultyId
   restartKey: number
   muted: boolean
   paused: boolean
@@ -11,24 +17,30 @@ export interface GameCanvasProps {
   onGameOver: () => void
 }
 
-export function GameCanvas({
+export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCanvas({
+  difficulty,
   restartKey,
   muted,
   paused,
   onScore,
   onNextStar,
   onGameOver,
-}: GameCanvasProps) {
+}, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const gameRef = useRef<BubbleStarGame | null>(null)
   const callbacksRef = useRef({ onScore, onNextStar, onGameOver })
   callbacksRef.current = { onScore, onNextStar, onGameOver }
+
+  useImperativeHandle(ref, () => ({
+    swapCurrentAndNext: () => gameRef.current?.swapCurrentAndNext() ?? false,
+  }), [])
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
 
     const game = new BubbleStarGame(canvas, {
+      difficulty,
       muted,
       onScore: (delta) => callbacksRef.current.onScore(delta),
       onNextStar: (star) => callbacksRef.current.onNextStar(star),
@@ -42,9 +54,9 @@ export function GameCanvas({
       gameRef.current = null
       game.destroy()
     }
-    // A restart intentionally replaces the entire imperative game world.
+    // A restart or difficulty change intentionally replaces the entire imperative game world.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restartKey])
+  }, [restartKey, difficulty])
 
   useEffect(() => {
     gameRef.current?.setMuted(muted)
@@ -63,4 +75,4 @@ export function GameCanvas({
       />
     </div>
   )
-}
+})

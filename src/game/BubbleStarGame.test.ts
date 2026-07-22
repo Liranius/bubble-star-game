@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DifficultyId } from './difficultyConfig'
 import { BubbleStarGame } from './BubbleStarGame'
+import type { StarKind } from './starConfig'
 
 const matter = vi.hoisted(() => {
   const state: {
@@ -147,26 +149,88 @@ describe('BubbleStarGame', () => {
   })
 
   const startGame = ({
+    difficulty = 'standard',
     onScore = vi.fn(),
+    onNextStar = vi.fn(),
     onGameOver = vi.fn(),
     draw = false,
   }: {
+    difficulty?: DifficultyId
     onScore?: (delta: number) => void
+    onNextStar?: (star: StarKind) => void
     onGameOver?: () => void
     draw?: boolean
   } = {}) => {
     const canvas = document.createElement('canvas')
+    const context = draw ? drawingContext() : null
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(canvasRect())
-    vi.spyOn(canvas, 'getContext').mockReturnValue(draw ? drawingContext() : null)
+    vi.spyOn(canvas, 'getContext').mockReturnValue(context)
     const game = new BubbleStarGame(canvas, {
+      difficulty,
       muted: true,
       onScore,
-      onNextStar: vi.fn(),
+      onNextStar,
       onGameOver,
     })
     game.start()
-    return { canvas, game, onScore, onGameOver }
+    return { canvas, context, game, onScore, onNextStar, onGameOver }
   }
+
+  it('swaps current and next only in casual mode', () => {
+    vi.spyOn(Math, 'random')
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0.65)
+      .mockReturnValueOnce(0.7)
+    vi.spyOn(performance, 'now').mockReturnValue(1_000)
+    const casual = startGame({ difficulty: 'casual' })
+
+    expect(casual.game.swapCurrentAndNext()).toBe(true)
+    expect(casual.onNextStar).toHaveBeenLastCalledWith({ color: 'coral', tier: 1 })
+    casual.game.dropAt(-1_000)
+    expect(matter.api.Bodies.circle).toHaveBeenLastCalledWith(38, 70, 38, expect.any(Object))
+    casual.game.destroy()
+
+    const standard = startGame({ difficulty: 'standard' })
+    expect(standard.game.swapCurrentAndNext()).toBe(false)
+    standard.game.destroy()
+  })
+
+  it('hides only the guide in extreme mode and keeps drawing the current preview', () => {
+    let animationFrame: FrameRequestCallback | undefined
+    vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
+      animationFrame = callback
+      return 41
+    }))
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+
+    const standard = startGame({ difficulty: 'standard', draw: true })
+    animationFrame?.(16)
+    expect(standard.context?.lineTo).toHaveBeenCalledWith(210, 628)
+    expect(drawing.drawBubbleStar).toHaveBeenCalledWith(
+      standard.context,
+      210,
+      70,
+      { color: 'coral', tier: 1 },
+      0,
+      0.78,
+    )
+    standard.game.destroy()
+
+    drawing.drawBubbleStar.mockClear()
+    const extreme = startGame({ difficulty: 'extreme', draw: true })
+    animationFrame?.(16)
+    expect(extreme.context?.lineTo).not.toHaveBeenCalledWith(210, 628)
+    expect(drawing.drawBubbleStar).toHaveBeenCalledWith(
+      extreme.context,
+      210,
+      70,
+      { color: 'coral', tier: 1 },
+      0,
+      0.78,
+    )
+    extreme.game.destroy()
+  })
 
   it('spawns one successor for matching tier two stars', () => {
     vi.spyOn(performance, 'now').mockReturnValue(20_000)
@@ -282,6 +346,7 @@ describe('BubbleStarGame', () => {
     } as unknown as CanvasRenderingContext2D
     vi.spyOn(canvas, 'getContext').mockReturnValue(context)
     const game = new BubbleStarGame(canvas, {
+      difficulty: 'standard',
       muted: true,
       onScore: vi.fn(),
       onNextStar: vi.fn(),
@@ -324,6 +389,7 @@ describe('BubbleStarGame', () => {
       translate: vi.fn(),
     } as unknown as CanvasRenderingContext2D)
     const game = new BubbleStarGame(canvas, {
+      difficulty: 'standard',
       muted: true,
       onScore: vi.fn(),
       onNextStar: vi.fn(),
@@ -375,6 +441,7 @@ describe('BubbleStarGame', () => {
     } as unknown as CanvasRenderingContext2D
     vi.spyOn(canvas, 'getContext').mockReturnValue(context)
     const game = new BubbleStarGame(canvas, {
+      difficulty: 'standard',
       muted: true,
       onScore: vi.fn(),
       onNextStar: vi.fn(),
@@ -625,6 +692,7 @@ describe('BubbleStarGame', () => {
     const canvas = document.createElement('canvas')
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(canvasRect(500))
     const game = new BubbleStarGame(canvas, {
+      difficulty: 'standard',
       muted: true,
       onScore: vi.fn(),
       onNextStar: vi.fn(),

@@ -1,7 +1,8 @@
 import { render } from '@testing-library/react'
+import { createRef } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BubbleStarGameOptions } from '../game/BubbleStarGame'
-import { GameCanvas } from './GameCanvas'
+import { GameCanvas, type GameCanvasHandle } from './GameCanvas'
 
 const controller = vi.hoisted(() => ({
   destroy: vi.fn(),
@@ -9,6 +10,7 @@ const controller = vi.hoisted(() => ({
   setMuted: vi.fn(),
   setPaused: vi.fn(),
   start: vi.fn(),
+  swapCurrentAndNext: vi.fn(() => true),
 }))
 
 const constructor = vi.hoisted(() => vi.fn())
@@ -24,6 +26,7 @@ vi.mock('../game/BubbleStarGame', () => ({
     setMuted = controller.setMuted
     setPaused = controller.setPaused
     start = controller.start
+    swapCurrentAndNext = controller.swapCurrentAndNext
   },
 }))
 
@@ -35,6 +38,7 @@ describe('GameCanvas', () => {
   it('owns and cleans up one game controller', () => {
     const view = render(
       <GameCanvas
+        difficulty="standard"
         restartKey={0}
         muted={false}
         paused={false}
@@ -50,6 +54,7 @@ describe('GameCanvas', () => {
 
     view.rerender(
       <GameCanvas
+        difficulty="standard"
         restartKey={0}
         muted
         paused={false}
@@ -70,6 +75,7 @@ describe('GameCanvas', () => {
   it('exposes an accessible canvas that owns touch gestures', () => {
     const view = render(
       <GameCanvas
+        difficulty="standard"
         restartKey={0}
         muted={false}
         paused={false}
@@ -95,6 +101,7 @@ describe('GameCanvas', () => {
     const nextNextStar = vi.fn()
     const view = render(
       <GameCanvas
+        difficulty="standard"
         restartKey={0}
         muted={false}
         paused={false}
@@ -107,6 +114,7 @@ describe('GameCanvas', () => {
 
     view.rerender(
       <GameCanvas
+        difficulty="standard"
         restartKey={0}
         muted={false}
         paused={false}
@@ -134,22 +142,67 @@ describe('GameCanvas', () => {
       onNextStar: vi.fn(),
       onGameOver: vi.fn(),
     }
-    const view = render(<GameCanvas restartKey={0} muted={false} paused={false} {...callbacks} />)
+    const view = render(
+      <GameCanvas difficulty="standard" restartKey={0} muted={false} paused={false} {...callbacks} />,
+    )
 
-    view.rerender(<GameCanvas restartKey={1} muted={false} paused={false} {...callbacks} />)
+    view.rerender(
+      <GameCanvas difficulty="standard" restartKey={1} muted={false} paused={false} {...callbacks} />,
+    )
 
     expect(constructor).toHaveBeenCalledTimes(2)
     expect(controller.start).toHaveBeenCalledTimes(2)
     expect(controller.destroy).toHaveBeenCalledOnce()
   })
 
+  it('rebuilds the controller when difficulty changes without a restart', () => {
+    const callbacks = { onScore: vi.fn(), onNextStar: vi.fn(), onGameOver: vi.fn() }
+    const view = render(
+      <GameCanvas difficulty="standard" restartKey={0} muted={false} paused={false} {...callbacks} />,
+    )
+
+    view.rerender(
+      <GameCanvas difficulty="extreme" restartKey={0} muted={false} paused={false} {...callbacks} />,
+    )
+
+    expect(constructor).toHaveBeenCalledTimes(2)
+    expect(constructor).toHaveBeenLastCalledWith(
+      expect.any(HTMLCanvasElement),
+      expect.objectContaining({ difficulty: 'extreme' }),
+    )
+    expect(controller.destroy).toHaveBeenCalledOnce()
+  })
+
+  it('exposes the casual swap command through a narrow imperative handle', () => {
+    const callbacks = { onScore: vi.fn(), onNextStar: vi.fn(), onGameOver: vi.fn() }
+    const ref = createRef<GameCanvasHandle>()
+
+    render(
+      <GameCanvas
+        ref={ref}
+        difficulty="casual"
+        restartKey={0}
+        muted={false}
+        paused={false}
+        {...callbacks}
+      />,
+    )
+
+    expect(constructor).toHaveBeenCalledWith(
+      expect.any(HTMLCanvasElement),
+      expect.objectContaining({ difficulty: 'casual' }),
+    )
+    expect(ref.current?.swapCurrentAndNext()).toBe(true)
+    expect(controller.swapCurrentAndNext).toHaveBeenCalledOnce()
+  })
+
   it('forwards pause changes without rebuilding the controller', () => {
     const callbacks = { onScore: vi.fn(), onNextStar: vi.fn(), onGameOver: vi.fn() }
     const view = render(
-      <GameCanvas restartKey={0} muted={false} paused={false} {...callbacks} />,
+      <GameCanvas difficulty="standard" restartKey={0} muted={false} paused={false} {...callbacks} />,
     )
     view.rerender(
-      <GameCanvas restartKey={0} muted={false} paused {...callbacks} />,
+      <GameCanvas difficulty="standard" restartKey={0} muted={false} paused {...callbacks} />,
     )
 
     expect(constructor).toHaveBeenCalledOnce()
@@ -159,7 +212,7 @@ describe('GameCanvas', () => {
   it('applies an initially paused state to the new controller', () => {
     const callbacks = { onScore: vi.fn(), onNextStar: vi.fn(), onGameOver: vi.fn() }
 
-    render(<GameCanvas restartKey={0} muted={false} paused {...callbacks} />)
+    render(<GameCanvas difficulty="standard" restartKey={0} muted={false} paused {...callbacks} />)
 
     expect(constructor).toHaveBeenCalledOnce()
     expect(controller.setPaused).toHaveBeenCalledWith(true)
@@ -167,10 +220,14 @@ describe('GameCanvas', () => {
 
   it('reapplies a stable paused state when restart replaces the controller', () => {
     const callbacks = { onScore: vi.fn(), onNextStar: vi.fn(), onGameOver: vi.fn() }
-    const view = render(<GameCanvas restartKey={0} muted={false} paused {...callbacks} />)
+    const view = render(
+      <GameCanvas difficulty="standard" restartKey={0} muted={false} paused {...callbacks} />,
+    )
     controller.setPaused.mockClear()
 
-    view.rerender(<GameCanvas restartKey={1} muted={false} paused {...callbacks} />)
+    view.rerender(
+      <GameCanvas difficulty="standard" restartKey={1} muted={false} paused {...callbacks} />,
+    )
 
     expect(constructor).toHaveBeenCalledTimes(2)
     expect(controller.setPaused).toHaveBeenCalledOnce()

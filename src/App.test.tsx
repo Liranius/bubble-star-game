@@ -178,6 +178,8 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
     enterGame()
 
+    expect(canvasProps.at(-1)?.difficulty).toBe('extreme')
+
     fireEvent.click(screen.getByRole('button', { name: '加分并结束' }))
 
     expect(JSON.parse(localStorage.getItem(HIGH_SCORES_KEY) ?? '')).toEqual({

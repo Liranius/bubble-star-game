@@ -118,6 +118,7 @@ export function App() {
           <div className="game-card">
             <div className="game-surface" inert={gameOver} aria-hidden={gameOver || undefined}>
               <GameCanvas
+                difficulty={activeDifficulty}
                 restartKey={restartKey}
                 muted={muted}
                 paused={phoneLandscape}
