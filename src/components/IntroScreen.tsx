@@ -1,4 +1,5 @@
 import { DIFFICULTIES, type DifficultyId } from '../game/difficultyConfig'
+import { SoundIcon } from './SoundIcon'
 
 export interface IntroScreenProps {
   difficulty: DifficultyId
@@ -33,7 +34,8 @@ export function IntroScreen(props: IntroScreenProps) {
           难度：{DIFFICULTIES[difficulty].label}
         </button>
         <button className="intro-screen__option" type="button" onClick={onToggleMuted}>
-          音效：{muted ? '关' : '开'}
+          <SoundIcon muted={muted} />
+          <span>音效：{muted ? '关' : '开'}</span>
         </button>
         <button className="intro-screen__option" type="button" onClick={onOpenLeaderboard}>
           排行榜

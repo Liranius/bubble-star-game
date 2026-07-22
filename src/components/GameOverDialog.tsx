@@ -5,23 +5,37 @@ export interface GameOverDialogProps {
   highScore: number
   focusEnabled: boolean
   onRestart: () => void
+  onHome: () => void
 }
 
-export function GameOverDialog({ score, highScore, focusEnabled, onRestart }: GameOverDialogProps) {
+export function GameOverDialog({
+  score,
+  highScore,
+  focusEnabled,
+  onRestart,
+  onHome,
+}: GameOverDialogProps) {
   const restartButtonRef = useRef<HTMLButtonElement>(null)
+  const homeButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (focusEnabled) {
       restartButtonRef.current?.focus()
     } else {
       restartButtonRef.current?.blur()
+      homeButtonRef.current?.blur()
     }
   }, [focusEnabled])
 
   const containFocus = (event: KeyboardEvent<HTMLElement>) => {
     if (!focusEnabled || event.key !== 'Tab') return
-    event.preventDefault()
-    restartButtonRef.current?.focus()
+    if (event.shiftKey && event.target === restartButtonRef.current) {
+      event.preventDefault()
+      homeButtonRef.current?.focus()
+    } else if (!event.shiftKey && event.target === homeButtonRef.current) {
+      event.preventDefault()
+      restartButtonRef.current?.focus()
+    }
   }
 
   return (
@@ -47,9 +61,14 @@ export function GameOverDialog({ score, highScore, focusEnabled, onRestart }: Ga
             <dd>{highScore}</dd>
           </div>
         </dl>
-        <button ref={restartButtonRef} type="button" onClick={onRestart}>
-          再玩一次
-        </button>
+        <div className="dialog-actions">
+          <button ref={restartButtonRef} type="button" onClick={onRestart}>
+            再玩一次
+          </button>
+          <button ref={homeButtonRef} type="button" onClick={onHome}>
+            返回首页
+          </button>
+        </div>
       </section>
     </div>
   )

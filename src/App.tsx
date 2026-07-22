@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
-import { GameCanvas } from './components/GameCanvas'
+import { GameCanvas, type GameCanvasHandle } from './components/GameCanvas'
 import { GameHUD } from './components/GameHUD'
 import { GameOverDialog } from './components/GameOverDialog'
 import { IntroScreen } from './components/IntroScreen'
 import { LeaderboardScreen } from './components/LeaderboardScreen'
 import { OrientationGate } from './components/OrientationGate'
+import { ReturnHomeDialog } from './components/ReturnHomeDialog'
 import { nextDifficulty, type DifficultyId } from './game/difficultyConfig'
 import {
   readHighScores,
@@ -30,23 +31,25 @@ export function App() {
   const [gameOver, setGameOver] = useState(false)
   const [muted, setMuted] = useState(readMuted)
   const [restartKey, setRestartKey] = useState(0)
+  const [returnHomeOpen, setReturnHomeOpen] = useState(false)
+  const gameCanvasRef = useRef<GameCanvasHandle>(null)
 
   const handleScore = (delta: number) => {
     scoreRef.current += delta
     setScore((currentScore) => currentScore + delta)
   }
 
-  const handleGameOver = () => {
-    const nextHighScores = recordHighScore(
-      highScoresRef.current,
-      activeDifficulty,
-      scoreRef.current,
-    )
-    if (nextHighScores !== highScoresRef.current) {
-      highScoresRef.current = nextHighScores
-      setHighScores(nextHighScores)
-      writeHighScores(nextHighScores)
+  const settleScore = () => {
+    const next = recordHighScore(highScoresRef.current, activeDifficulty, scoreRef.current)
+    if (next !== highScoresRef.current) {
+      highScoresRef.current = next
+      setHighScores(next)
+      writeHighScores(next)
     }
+  }
+
+  const handleGameOver = () => {
+    settleScore()
     setGameOver(true)
   }
 
@@ -57,6 +60,10 @@ export function App() {
   }
 
   const handleStart = () => {
+    scoreRef.current = 0
+    setScore(0)
+    setGameOver(false)
+    setReturnHomeOpen(false)
     setActiveDifficulty(selectedDifficulty)
     setScreen('playing')
   }
@@ -67,6 +74,14 @@ export function App() {
     setGameOver(false)
     setRestartKey((key) => key + 1)
   }
+
+  const handleConfirmHome = () => {
+    settleScore()
+    setReturnHomeOpen(false)
+    setScreen('home')
+  }
+
+  const modalOpen = gameOver || returnHomeOpen
 
   if (screen === 'home') {
     return (
@@ -105,23 +120,27 @@ export function App() {
         inert={phoneLandscape || undefined}
         aria-hidden={phoneLandscape || undefined}
       >
-        <div className="hud-region" inert={gameOver} aria-hidden={gameOver || undefined}>
+        <div className="hud-region" inert={modalOpen} aria-hidden={modalOpen || undefined}>
           <GameHUD
             score={score}
             highScore={highScores[activeDifficulty]}
             nextStar={nextStar}
+            difficulty={activeDifficulty}
             muted={muted}
             onToggleMuted={handleToggleMuted}
+            onSwap={() => gameCanvasRef.current?.swapCurrentAndNext()}
+            onRequestHome={() => setReturnHomeOpen(true)}
           />
         </div>
         <div className="game-slot">
           <div className="game-card">
-            <div className="game-surface" inert={gameOver} aria-hidden={gameOver || undefined}>
+            <div className="game-surface" inert={modalOpen} aria-hidden={modalOpen || undefined}>
               <GameCanvas
+                ref={gameCanvasRef}
                 difficulty={activeDifficulty}
                 restartKey={restartKey}
                 muted={muted}
-                paused={phoneLandscape}
+                paused={phoneLandscape || returnHomeOpen}
                 onScore={handleScore}
                 onNextStar={setNextStar}
                 onGameOver={handleGameOver}
@@ -133,6 +152,14 @@ export function App() {
                 highScore={highScores[activeDifficulty]}
                 focusEnabled={!phoneLandscape}
                 onRestart={handleRestart}
+                onHome={() => setScreen('home')}
+              />
+            )}
+            {returnHomeOpen && (
+              <ReturnHomeDialog
+                focusEnabled={!phoneLandscape}
+                onCancel={() => setReturnHomeOpen(false)}
+                onConfirm={handleConfirmHome}
               />
             )}
           </div>

@@ -1,45 +1,59 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GameCanvasProps } from './components/GameCanvas'
+import type { GameCanvasHandle, GameCanvasProps } from './components/GameCanvas'
 import { HIGH_SCORES_KEY } from './game/scoreStorage'
 import { SOUND_SETTINGS_KEY } from './game/soundSettings'
 import { App } from './App'
 
 const canvasProps = vi.hoisted(() => [] as GameCanvasProps[])
 const phoneLandscape = vi.hoisted(() => ({ value: false }))
+const swapCurrentAndNext = vi.hoisted(() => vi.fn(() => true))
 
 vi.mock('./hooks/usePhoneLandscape', () => ({
   usePhoneLandscape: () => phoneLandscape.value,
 }))
 
-vi.mock('./components/GameCanvas', () => ({
-  GameCanvas: (props: GameCanvasProps) => {
-    canvasProps.push(props)
-    return (
-      <div>
-        <canvas aria-label="气泡星星游戏区域" />
-        <button type="button" onClick={() => props.onScore(11)}>
-          加分
-        </button>
-        <button type="button" onClick={props.onGameOver}>
-          结束
-        </button>
-        <button type="button" onClick={() => props.onNextStar({ color: 'sky', tier: 2 })}>
-          更新星星
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            props.onScore(11)
-            props.onGameOver()
-          }}
-        >
-          加分并结束
-        </button>
-      </div>
-    )
-  },
-}))
+vi.mock('./components/GameCanvas', async () => {
+  const { forwardRef, useImperativeHandle } = await import('react')
+  return {
+    GameCanvas: forwardRef<GameCanvasHandle, GameCanvasProps>(function MockGameCanvas(props, ref) {
+      canvasProps.push(props)
+      useImperativeHandle(ref, () => ({ swapCurrentAndNext }))
+      return (
+        <div>
+          <canvas aria-label="气泡星星游戏区域" />
+          <button type="button" onClick={() => props.onScore(11)}>
+            加分
+          </button>
+          <button type="button" onClick={props.onGameOver}>
+            结束
+          </button>
+          <button type="button" onClick={() => props.onNextStar({ color: 'sky', tier: 2 })}>
+            更新星星
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              props.onScore(11)
+              props.onGameOver()
+            }}
+          >
+            加分并结束
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              props.onScore(11)
+              document.querySelector<HTMLButtonElement>('button[aria-label="返回首页"]')?.click()
+            }}
+          >
+            加分并请求返回
+          </button>
+        </div>
+      )
+    }),
+  }
+})
 
 const enterGame = () => {
   fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
@@ -50,6 +64,7 @@ describe('App', () => {
     localStorage.clear()
     canvasProps.length = 0
     phoneLandscape.value = false
+    swapCurrentAndNext.mockClear()
   })
 
   afterEach(() => {
@@ -83,6 +98,52 @@ describe('App', () => {
     enterGame()
     expect(screen.getByRole('button', { name: '开启声音' })).toBeInTheDocument()
     expect(canvasProps.at(-1)?.muted).toBe(true)
+  })
+
+  it('connects the casual HUD swap action to the game handle', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
+    fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
+    enterGame()
+
+    fireEvent.click(screen.getByRole('button', { name: /交换当前星星与下一个/ }))
+
+    expect(swapCurrentAndNext).toHaveBeenCalledOnce()
+  })
+
+  it('cancels or confirms returning home and settles the latest score', () => {
+    localStorage.setItem(HIGH_SCORES_KEY, JSON.stringify({ casual: 4, standard: 10, extreme: 3 }))
+    render(<App />)
+    enterGame()
+
+    fireEvent.click(screen.getByRole('button', { name: '加分并请求返回' }))
+    expect(screen.getByRole('dialog', { name: '返回首页？' })).toBeInTheDocument()
+    expect(canvasProps.at(-1)?.paused).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: '继续游戏' }))
+    expect(screen.getByLabelText('气泡星星游戏区域')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: '返回首页？' })).not.toBeInTheDocument()
+    expect(canvasProps.at(-1)?.paused).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: '返回首页' }))
+    fireEvent.click(screen.getByRole('button', { name: '确认返回' }))
+
+    expect(screen.getByRole('button', { name: '开始游戏' })).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(HIGH_SCORES_KEY) ?? '')).toEqual({
+      casual: 4,
+      standard: 11,
+      extreme: 3,
+    })
+  })
+
+  it('returns directly home from game over without opening another confirmation', () => {
+    render(<App />)
+    enterGame()
+    fireEvent.click(screen.getByRole('button', { name: '结束' }))
+
+    fireEvent.click(screen.getByRole('button', { name: '返回首页' }))
+
+    expect(screen.getByRole('button', { name: '开始游戏' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('uses the compact playing structure without the intro hero', () => {
@@ -199,11 +260,13 @@ describe('App', () => {
     const dialog = screen.getByRole('dialog', { name: '游戏结束' })
     const restart = screen.getByRole('button', { name: '再玩一次' })
     expect(restart).toHaveFocus()
-    expect(fireEvent.keyDown(restart, { key: 'Tab' })).toBe(false)
-    expect(restart).toHaveFocus()
+    const home = screen.getByRole('button', { name: '返回首页' })
     expect(fireEvent.keyDown(restart, { key: 'Tab', shiftKey: true })).toBe(false)
+    expect(home).toHaveFocus()
+    expect(fireEvent.keyDown(home, { key: 'Tab' })).toBe(false)
     expect(restart).toHaveFocus()
     expect(dialog).toContainElement(restart)
+    expect(dialog).toContainElement(home)
   })
 
   it('restores game-over focus after the phone landscape gate closes', () => {

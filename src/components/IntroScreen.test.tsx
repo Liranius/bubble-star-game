@@ -35,6 +35,8 @@ describe('IntroScreen', () => {
       '开始游戏',
     ])
 
+    expect(screen.getByRole('button', { name: '音效：开' }).querySelector('svg')).not.toBeNull()
+
     buttons.forEach((button) => fireEvent.click(button))
     expect(onCycleDifficulty).toHaveBeenCalledOnce()
     expect(onToggleMuted).toHaveBeenCalledOnce()
