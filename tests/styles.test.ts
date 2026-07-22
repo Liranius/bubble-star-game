@@ -59,3 +59,46 @@ describe('next-star preview sizing', () => {
     expect(modeLabelDeclarations!).toContain('clip-path: none')
   })
 })
+
+describe('responsive interface polish', () => {
+  it('styles every interface introduced by the roadmap work', () => {
+    expect(styles).toContain('.intro-screen__options')
+    expect(styles).toContain('.leaderboard-screen')
+    expect(styles).toContain('.hud-actions')
+    expect(styles).toContain('.sound-icon')
+    expect(styles).toContain('.next-card--swap')
+    expect(styles).toContain('.next-card--extreme')
+  })
+
+  it('keeps the preview badge compact and inside its card', () => {
+    const badge = styles.match(/\.star-preview__tier\s*\{([^}]*)\}/)?.[1] ?? ''
+
+    expect(badge).toContain('min-width: 18px')
+    expect(badge).toContain('padding: 1px 3px')
+    expect(badge).toContain('font-size: 0.56rem')
+    expect(badge).toContain('top: 0')
+    expect(badge).toContain('right: 0')
+  })
+
+  it('preserves the four-column phone HUD and gives actions two usable controls', () => {
+    const phoneMedia = styles.match(/@media\s*\(max-width:\s*760px\)\s*\{([\s\S]*)\n\}/)?.[1] ?? ''
+    const gameHud = phoneMedia.match(/\.game-hud\s*\{([^}]*)\}/)?.[1] ?? ''
+    const hudActions = phoneMedia.match(/\.hud-actions\s*\{([^}]*)\}/)?.[1] ?? ''
+    const hudActionButton = phoneMedia.match(/\.hud-action-button\s*\{([^}]*)\}/)?.[1] ?? ''
+
+    expect(gameHud).toContain('grid-template-columns: repeat(4, minmax(0, 1fr))')
+    expect(hudActions).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))')
+    expect(hudActionButton).toContain('min-width: 26px')
+    expect(hudActionButton).toContain('min-height: 26px')
+  })
+
+  it('keeps the playing shell clipped and the canvas at the 420 / 640 ratio', () => {
+    const playingShell = styles.match(/\.page-shell--playing\s*\{([^}]*)\}/)?.[1] ?? ''
+
+    expect(playingShell).toContain('overflow: hidden')
+    expect(styles).toContain('aspect-ratio: 420 / 640')
+    expect(styles).toContain(
+      'calc(65.625vh - 49.0625px - env(safe-area-inset-top) - env(safe-area-inset-bottom))',
+    )
+  })
+})
