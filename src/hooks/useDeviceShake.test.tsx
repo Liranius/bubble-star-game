@@ -168,6 +168,22 @@ describe('useDeviceShake', () => {
     expect(onShake).toHaveBeenCalledWith({ direction: -1, strength: 0.75 })
   })
 
+  it('reports a listener registration failure without throwing or removing an unregistered listener', () => {
+    const onShake = vi.fn<(command: ShakeCommand) => void>()
+    const onUnavailable = vi.fn()
+    const originalAddEventListener = window.addEventListener.bind(window)
+    vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+      if (type === 'devicemotion') throw new Error('motion registration blocked')
+      return originalAddEventListener(type, listener, options)
+    })
+    const removeEventListener = vi.spyOn(window, 'removeEventListener')
+    const hookOptions = { enabled: true, onShake, onUnavailable }
+
+    expect(() => renderHook(() => useDeviceShake(hookOptions))).not.toThrow()
+    expect(onUnavailable).toHaveBeenCalledOnce()
+    expect(removeEventListener).not.toHaveBeenCalledWith('devicemotion', expect.any(Function))
+  })
+
   it.each([
     ['null', null],
     ['NaN', Number.NaN],

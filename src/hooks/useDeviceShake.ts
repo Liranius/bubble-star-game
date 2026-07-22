@@ -29,13 +29,16 @@ export async function requestDeviceMotionPermission(): Promise<MotionPermissionS
 interface UseDeviceShakeOptions {
   enabled: boolean
   onShake: (command: ShakeCommand) => void
+  onUnavailable?: () => void
 }
 
-export function useDeviceShake({ enabled, onShake }: UseDeviceShakeOptions): void {
+export function useDeviceShake({ enabled, onShake, onUnavailable }: UseDeviceShakeOptions): void {
   const onShakeRef = useRef(onShake)
+  const onUnavailableRef = useRef(onUnavailable)
   const previousGravityXRef = useRef<number | null>(null)
   const lastShakeAtRef = useRef<number | null>(null)
   onShakeRef.current = onShake
+  onUnavailableRef.current = onUnavailable
 
   useEffect(() => {
     const reset = () => {
@@ -74,7 +77,13 @@ export function useDeviceShake({ enabled, onShake }: UseDeviceShakeOptions): voi
       onShakeRef.current({ direction, strength })
     }
 
-    window.addEventListener('devicemotion', handleMotion)
+    try {
+      window.addEventListener('devicemotion', handleMotion)
+    } catch {
+      reset()
+      onUnavailableRef.current?.()
+      return
+    }
     return () => {
       window.removeEventListener('devicemotion', handleMotion)
       reset()

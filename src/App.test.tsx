@@ -13,6 +13,7 @@ const motionPermissionRequest = vi.hoisted(() => vi.fn())
 const shakeOptions = vi.hoisted(() => [] as Array<{
   enabled: boolean
   onShake: (command: { direction: -1 | 1; strength: number }) => void
+  onUnavailable?: () => void
 }>)
 
 vi.mock('./hooks/usePhoneLandscape', () => ({
@@ -170,6 +171,20 @@ describe('App', () => {
     },
   )
 
+  it('stays playable and disables motion when listener registration becomes unavailable', async () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
+    fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
+    enterGame()
+    await waitFor(() => expect(shakeOptions.at(-1)?.enabled).toBe(true))
+
+    act(() => shakeOptions.at(-1)?.onUnavailable?.())
+
+    expect(screen.getByLabelText('气泡星星游戏区域')).toBeInTheDocument()
+    expect(screen.getByText('摇晃功能不可用')).toBeInTheDocument()
+    expect(shakeOptions.at(-1)?.enabled).toBe(false)
+  })
+
   it.each(['rejects', 'throws'] as const)(
     'continues casual play and clears starting when motion permission %s',
     async (failureMode) => {
@@ -231,6 +246,20 @@ describe('App', () => {
     expect(shakeOptions.at(-1)?.enabled).toBe(false)
   })
 
+  it('disables casual motion during return confirmation and cleanly re-enables it after cancellation', async () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
+    fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
+    enterGame()
+    await waitFor(() => expect(shakeOptions.at(-1)?.enabled).toBe(true))
+
+    fireEvent.click(screen.getByRole('button', { name: '返回首页' }))
+    expect(shakeOptions.at(-1)?.enabled).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: '继续游戏' }))
+    expect(shakeOptions.at(-1)?.enabled).toBe(true)
+  })
+
   it('cancels or confirms returning home and settles the latest score', () => {
     localStorage.setItem(HIGH_SCORES_KEY, JSON.stringify({ casual: 4, standard: 10, extreme: 3 }))
     render(<App />)
@@ -264,6 +293,21 @@ describe('App', () => {
 
     expect(screen.getByRole('button', { name: '开始游戏' })).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('replaces an open return confirmation with the game-over dialog', () => {
+    render(<App />)
+    enterGame()
+    const endButton = screen.getByRole('button', { name: '结束' })
+
+    fireEvent.click(screen.getByRole('button', { name: '返回首页' }))
+    expect(screen.getByRole('dialog', { name: '返回首页？' })).toBeInTheDocument()
+    fireEvent.click(endButton)
+
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.getByRole('dialog', { name: '游戏结束' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: '返回首页？' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '再玩一次' })).toHaveFocus()
   })
 
   it('uses the compact playing structure without the intro hero', () => {

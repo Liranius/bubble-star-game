@@ -204,6 +204,56 @@ describe('BubbleStarGame', () => {
     standard.game.destroy()
   })
 
+  it.each(['extreme', 'paused', 'game-over', 'destroyed'] as const)(
+    'rejects swap while %s without next-star, random, or world side effects',
+    (state) => {
+      let animationFrame: FrameRequestCallback | undefined
+      if (state === 'game-over') {
+        vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
+          animationFrame = callback
+          return 41
+        }))
+      }
+      const random = vi.spyOn(Math, 'random')
+      const onNextStar = vi.fn()
+      const { game } = startGame({
+        difficulty: state === 'extreme' ? 'extreme' : 'casual',
+        onNextStar,
+      })
+
+      if (state === 'paused') game.setPaused(true)
+      if (state === 'game-over') {
+        const engine = matter.api.Engine.create.mock.results.at(-1)?.value as {
+          world: { bodies: unknown[] }
+        }
+        const dangerBody = starBody(301, 210, { color: 'coral', tier: 1 })
+        dangerBody.position.y = 100
+        dangerBody.plugin.game.bornAt = 0
+        engine.world.bodies.push(dangerBody)
+        animationFrame?.(1_000)
+        animationFrame?.(2_501)
+      }
+      if (state === 'destroyed') game.destroy()
+
+      const nextStarCalls = onNextStar.mock.calls.length
+      const randomCalls = random.mock.calls.length
+      const worldAddCalls = matter.api.World.add.mock.calls.length
+      const worldRemoveCalls = matter.api.World.remove.mock.calls.length
+      const worldClearCalls = matter.api.World.clear.mock.calls.length
+      const circleCalls = matter.api.Bodies.circle.mock.calls.length
+
+      expect(game.swapCurrentAndNext()).toBe(false)
+      expect(onNextStar).toHaveBeenCalledTimes(nextStarCalls)
+      expect(random).toHaveBeenCalledTimes(randomCalls)
+      expect(matter.api.World.add).toHaveBeenCalledTimes(worldAddCalls)
+      expect(matter.api.World.remove).toHaveBeenCalledTimes(worldRemoveCalls)
+      expect(matter.api.World.clear).toHaveBeenCalledTimes(worldClearCalls)
+      expect(matter.api.Bodies.circle).toHaveBeenCalledTimes(circleCalls)
+
+      game.destroy()
+    },
+  )
+
   it('shakes only active star bodies with a horizontal and slight upward force', () => {
     const { game } = startGame({ difficulty: 'casual' })
     const engine = matter.api.Engine.create.mock.results.at(-1)?.value as {

@@ -40,14 +40,17 @@ export function App() {
   const [starting, setStarting] = useState(false)
   const [motionStatus, setMotionStatus] = useState<MotionPermissionStatus>('idle')
   const gameCanvasRef = useRef<GameCanvasHandle>(null)
+  const motionActive = screen === 'playing'
+    && activeDifficulty === 'casual'
+    && motionStatus === 'granted'
+    && !phoneLandscape
+    && !gameOver
+    && !returnHomeOpen
 
   useDeviceShake({
-    enabled: screen === 'playing'
-      && activeDifficulty === 'casual'
-      && motionStatus === 'granted'
-      && !phoneLandscape
-      && !gameOver,
+    enabled: motionActive,
     onShake: command => gameCanvasRef.current?.shake(command.direction, command.strength),
+    onUnavailable: () => setMotionStatus('unsupported'),
   })
 
   const handleScore = (delta: number) => {
@@ -66,6 +69,7 @@ export function App() {
 
   const handleGameOver = () => {
     settleScore()
+    setReturnHomeOpen(false)
     setGameOver(true)
   }
 
@@ -186,7 +190,7 @@ export function App() {
                 onHome={handleGameOverHome}
               />
             )}
-            {returnHomeOpen && (
+            {returnHomeOpen && !gameOver && (
               <ReturnHomeDialog
                 focusEnabled={!phoneLandscape}
                 onCancel={() => setReturnHomeOpen(false)}
