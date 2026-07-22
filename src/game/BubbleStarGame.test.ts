@@ -530,54 +530,97 @@ describe('BubbleStarGame', () => {
     game.destroy()
   })
 
-  it('scores consecutive events per drop and resets on the next allowed drop', () => {
+  it('continues a combo across two successful drops inside three seconds', () => {
     let realNow = 1_000
     vi.spyOn(performance, 'now').mockImplementation(() => realNow)
     const { game, onScore } = startGame()
-    game.dropAt(210)
-
-    for (let index = 0; index < 3; index += 1) {
-      const first = starBody(201 + index * 2, 180, { color: 'gold', tier: 2 })
-      const second = starBody(202 + index * 2, 220, { color: 'gold', tier: 2 })
+    const collide = (id: number, color: StarKind['color']) => {
+      const first = starBody(id, 180, { color, tier: 1 })
+      const second = starBody(id + 1, 220, { color, tier: 1 })
       matter.state.collisionHandler?.({ pairs: [{ bodyA: first, bodyB: second }] })
     }
 
-    expect(vi.mocked(onScore).mock.calls.map(([score]) => score)).toEqual([30, 40, 50])
+    collide(201, 'mint')
+    expect(onScore).toHaveBeenLastCalledWith(10)
 
-    realNow = 1_450
     game.dropAt(210)
-    const first = starBody(301, 180, { color: 'gold', tier: 2 })
-    const second = starBody(302, 220, { color: 'gold', tier: 2 })
-    matter.state.collisionHandler?.({ pairs: [{ bodyA: first, bodyB: second }] })
+    realNow = 3_999
+    collide(301, 'sky')
 
-    expect(onScore).toHaveBeenLastCalledWith(30)
+    expect(onScore).toHaveBeenLastCalledWith(20)
+    expect(audio.playCombo).toHaveBeenLastCalledWith(2)
     game.destroy()
   })
 
-  it('does not reset a combo for cooldown or paused drop attempts', () => {
+  it('starts again at one when the three-second boundary expires', () => {
     let realNow = 1_000
     vi.spyOn(performance, 'now').mockImplementation(() => realNow)
     const { game, onScore } = startGame()
-    game.dropAt(210)
+    const firstPair = [
+      starBody(401, 180, { color: 'mint', tier: 1 }),
+      starBody(402, 220, { color: 'mint', tier: 1 }),
+    ]
+    matter.state.collisionHandler?.({ pairs: [{ bodyA: firstPair[0], bodyB: firstPair[1] }] })
 
-    const collide = (firstId: number) => {
-      const first = starBody(firstId, 180, { color: 'mint', tier: 2 })
-      const second = starBody(firstId + 1, 220, { color: 'mint', tier: 2 })
+    realNow = 4_000
+    const secondPair = [
+      starBody(403, 180, { color: 'sky', tier: 1 }),
+      starBody(404, 220, { color: 'sky', tier: 1 }),
+    ]
+    matter.state.collisionHandler?.({ pairs: [{ bodyA: secondPair[0], bodyB: secondPair[1] }] })
+
+    expect(onScore).toHaveBeenLastCalledWith(10)
+    expect(audio.playCombo).not.toHaveBeenCalled()
+    game.destroy()
+  })
+
+  it('keeps the remaining combo window across pause time', () => {
+    let realNow = 1_000
+    vi.spyOn(performance, 'now').mockImplementation(() => realNow)
+    const { game, onScore } = startGame()
+    const firstPair = [
+      starBody(501, 180, { color: 'mint', tier: 1 }),
+      starBody(502, 220, { color: 'mint', tier: 1 }),
+    ]
+    matter.state.collisionHandler?.({ pairs: [{ bodyA: firstPair[0], bodyB: firstPair[1] }] })
+
+    realNow = 2_000
+    game.setPaused(true)
+    realNow = 12_000
+    game.setPaused(false)
+    realNow = 12_999
+    const secondPair = [
+      starBody(503, 180, { color: 'sky', tier: 1 }),
+      starBody(504, 220, { color: 'sky', tier: 1 }),
+    ]
+    matter.state.collisionHandler?.({ pairs: [{ bodyA: secondPair[0], bodyB: secondPair[1] }] })
+
+    expect(onScore).toHaveBeenLastCalledWith(20)
+    game.destroy()
+  })
+
+  it('keeps an active combo through successful, cooldown, and invalid drop attempts', () => {
+    let realNow = 1_000
+    vi.spyOn(performance, 'now').mockImplementation(() => realNow)
+    const { game, onScore } = startGame()
+    const collide = (id: number, color: StarKind['color']) => {
+      const first = starBody(id, 180, { color, tier: 1 })
+      const second = starBody(id + 1, 220, { color, tier: 1 })
       matter.state.collisionHandler?.({ pairs: [{ bodyA: first, bodyB: second }] })
     }
 
-    collide(401)
-    realNow = 1_449
+    collide(601, 'mint')
+    realNow = 1_450
     game.dropAt(210)
-    collide(403)
-
+    realNow = 1_600
+    game.dropAt(210)
     game.setPaused(true)
-    realNow = 2_449
     game.dropAt(210)
     game.setPaused(false)
-    collide(405)
+    realNow = 3_999
+    collide(603, 'sky')
 
-    expect(vi.mocked(onScore).mock.calls.map(([score]) => score)).toEqual([30, 40, 50])
+    expect(onScore).toHaveBeenLastCalledWith(20)
     game.destroy()
   })
 

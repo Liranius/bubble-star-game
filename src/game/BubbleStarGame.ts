@@ -36,6 +36,7 @@ const DANGER_LINE_Y = 112
 const DANGER_THRESHOLD_MS = 1500
 const DANGER_GRACE_MS = 700
 const DROP_COOLDOWN_MS = 450
+const COMBO_WINDOW_MS = 3_000
 const PREVIEW_Y = 70
 
 export interface BubbleStarGameOptions {
@@ -69,6 +70,7 @@ export class BubbleStarGame {
   private readonly rings: EffectRing[] = []
   private readonly comboFeedback: ComboFeedback[] = []
   private comboCount = 0
+  private comboExpiresAt = Number.NEGATIVE_INFINITY
   private currentStar = randomStarKind()
   private nextStar = randomStarKind()
   private generationState: GenerationState = { ...INITIAL_GENERATION_STATE }
@@ -167,6 +169,7 @@ export class BubbleStarGame {
     this.particles.length = 0
     this.rings.length = 0
     this.comboFeedback.length = 0
+    this.resetCombo()
     this.generationState = { ...INITIAL_GENERATION_STATE }
     this.audio.destroy()
   }
@@ -236,6 +239,18 @@ export class BubbleStarGame {
     return realNow - this.totalPausedMs - activePause
   }
 
+  private nextComboCount(now: number): number {
+    if (now >= this.comboExpiresAt) this.comboCount = 0
+    this.comboCount += 1
+    this.comboExpiresAt = now + COMBO_WINDOW_MS
+    return this.comboCount
+  }
+
+  private resetCombo(): void {
+    this.comboCount = 0
+    this.comboExpiresAt = Number.NEGATIVE_INFINITY
+  }
+
   dropAt(clientX: number): void {
     if (!this.engine || this.destroyed || this.gameOver || this.paused) return
 
@@ -245,7 +260,6 @@ export class BubbleStarGame {
     this.updatePreview(clientX)
     const dropped = this.spawnStar(this.currentStar, this.previewX, PREVIEW_Y, now)
     if (!dropped) return
-    this.comboCount = 0
     this.audio.playDrop()
     this.lastDropAt = now
     this.currentStar = this.nextStar
@@ -294,8 +308,7 @@ export class BubbleStarGame {
       const contactX = (pair.bodyA.position.x + pair.bodyB.position.x) / 2
       const contactY = (pair.bodyA.position.y + pair.bodyB.position.y) / 2
       World.remove(engine.world, [pair.bodyA, pair.bodyB])
-      this.comboCount += 1
-      const combo = scoreCombo(result.score, this.comboCount)
+      const combo = scoreCombo(result.score, this.nextComboCount(now))
       this.options.onScore(combo.total)
 
       if (result.action === 'merge') {
@@ -435,6 +448,7 @@ export class BubbleStarGame {
       if (overLine) this.hasDanger = true
       if (this.dangerTracker.update(body.id, overLine, now)) {
         this.gameOver = true
+        this.resetCombo()
         this.options.onGameOver()
         this.audio.playGameOver()
         break
