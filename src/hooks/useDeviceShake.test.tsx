@@ -43,6 +43,24 @@ describe('requestDeviceMotionPermission', () => {
 
     await expect(requestDeviceMotionPermission()).resolves.toBe('granted')
   })
+
+  it('maps a rejected permission request to denied', async () => {
+    vi.stubGlobal('DeviceMotionEvent', class {
+      static requestPermission = vi.fn().mockRejectedValue(new Error('permission failed'))
+    })
+
+    await expect(requestDeviceMotionPermission()).resolves.toBe('denied')
+  })
+
+  it('maps a synchronous permission error to denied', async () => {
+    vi.stubGlobal('DeviceMotionEvent', class {
+      static requestPermission = vi.fn(() => {
+        throw new Error('permission crashed')
+      })
+    })
+
+    await expect(requestDeviceMotionPermission()).resolves.toBe('denied')
+  })
 })
 
 describe('useDeviceShake', () => {
@@ -114,6 +132,40 @@ describe('useDeviceShake', () => {
     act(() => window.dispatchEvent(motionEvent(12)))
     expect(onShake).not.toHaveBeenCalled()
     expect(removeEventListener).toHaveBeenCalledTimes(2)
+  })
+
+  it('clears the cooldown when disabled before re-enabling', () => {
+    const onShake = vi.fn<(command: ShakeCommand) => void>()
+    const view = renderHook(
+      ({ enabled }) => useDeviceShake({ enabled, onShake }),
+      { initialProps: { enabled: true } },
+    )
+    act(() => window.dispatchEvent(motionEvent(12)))
+
+    view.rerender({ enabled: false })
+    view.rerender({ enabled: true })
+    act(() => window.dispatchEvent(motionEvent(-12)))
+
+    expect(onShake).toHaveBeenCalledTimes(2)
+    expect(onShake).toHaveBeenLastCalledWith({ direction: -1, strength: 1 })
+  })
+
+  it('clears gravity history when disabled before re-enabling', () => {
+    const onShake = vi.fn<(command: ShakeCommand) => void>()
+    const view = renderHook(
+      ({ enabled }) => useDeviceShake({ enabled, onShake }),
+      { initialProps: { enabled: true } },
+    )
+    act(() => window.dispatchEvent(motionEvent(null, 5)))
+
+    view.rerender({ enabled: false })
+    view.rerender({ enabled: true })
+    act(() => window.dispatchEvent(motionEvent(null, -5)))
+    expect(onShake).not.toHaveBeenCalled()
+
+    act(() => window.dispatchEvent(motionEvent(null, -14)))
+    expect(onShake).toHaveBeenCalledOnce()
+    expect(onShake).toHaveBeenCalledWith({ direction: -1, strength: 0.75 })
   })
 
   it.each([

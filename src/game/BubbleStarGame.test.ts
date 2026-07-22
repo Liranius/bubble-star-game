@@ -261,6 +261,52 @@ describe('BubbleStarGame', () => {
     expect(matter.api.Body.applyForce).not.toHaveBeenCalled()
   })
 
+  it('skips consumed stars while shaking active stars', () => {
+    const { game } = startGame({ difficulty: 'casual' })
+    const engine = matter.api.Engine.create.mock.results.at(-1)?.value as {
+      world: { bodies: unknown[] }
+    }
+    const consumed = starBody(101, 180, { color: 'sky', tier: 1 })
+    consumed.plugin.game.consumed = true
+    const active = starBody(102, 220, { color: 'gold', tier: 2 })
+    engine.world.bodies.push(consumed, active)
+
+    expect(game.shake(1, 1)).toBe(true)
+    expect(matter.api.Body.applyForce).toHaveBeenCalledOnce()
+    expect(matter.api.Body.applyForce).toHaveBeenCalledWith(
+      active,
+      active.position,
+      expect.any(Object),
+    )
+    game.destroy()
+  })
+
+  it('returns false when no active star can be affected', () => {
+    const { game } = startGame({ difficulty: 'casual' })
+
+    expect(game.shake(1, 1)).toBe(false)
+    expect(matter.api.Body.applyForce).not.toHaveBeenCalled()
+    game.destroy()
+  })
+
+  it.each([
+    [0.1, 0.75],
+    [2, 1.5],
+  ] as const)('clamps shake strength %s to %s', (input, expectedStrength) => {
+    const { game } = startGame({ difficulty: 'casual' })
+    const engine = matter.api.Engine.create.mock.results.at(-1)?.value as {
+      world: { bodies: unknown[] }
+    }
+    const star = starBody(101, 180, { color: 'mint', tier: 1 })
+    engine.world.bodies.push(star)
+
+    expect(game.shake(1, input)).toBe(true)
+    const force = matter.api.Body.applyForce.mock.calls[0][2]
+    expect(force.x).toBeCloseTo(star.mass * 0.0008 * expectedStrength)
+    expect(force.y).toBeCloseTo(-star.mass * 0.00018 * expectedStrength)
+    game.destroy()
+  })
+
   it('hides only the guide in extreme mode and keeps drawing the current preview', () => {
     let animationFrame: FrameRequestCallback | undefined
     vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {

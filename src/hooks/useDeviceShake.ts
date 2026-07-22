@@ -19,7 +19,11 @@ export async function requestDeviceMotionPermission(): Promise<MotionPermissionS
   if (typeof DeviceMotionEvent === 'undefined') return 'unsupported'
   const requestPermission = (DeviceMotionEvent as unknown as DeviceMotionConstructor).requestPermission
   if (!requestPermission) return 'granted'
-  return requestPermission.call(DeviceMotionEvent)
+  try {
+    return await requestPermission.call(DeviceMotionEvent)
+  } catch {
+    return 'denied'
+  }
 }
 
 interface UseDeviceShakeOptions {

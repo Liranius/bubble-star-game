@@ -9,7 +9,7 @@ const canvasProps = vi.hoisted(() => [] as GameCanvasProps[])
 const phoneLandscape = vi.hoisted(() => ({ value: false }))
 const swapCurrentAndNext = vi.hoisted(() => vi.fn(() => true))
 const shake = vi.hoisted(() => vi.fn(() => true))
-const requestDeviceMotionPermission = vi.hoisted(() => vi.fn())
+const motionPermissionRequest = vi.hoisted(() => vi.fn())
 const shakeOptions = vi.hoisted(() => [] as Array<{
   enabled: boolean
   onShake: (command: { direction: -1 | 1; strength: number }) => void
@@ -19,8 +19,8 @@ vi.mock('./hooks/usePhoneLandscape', () => ({
   usePhoneLandscape: () => phoneLandscape.value,
 }))
 
-vi.mock('./hooks/useDeviceShake', () => ({
-  requestDeviceMotionPermission,
+vi.mock('./hooks/useDeviceShake', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./hooks/useDeviceShake')>(),
   useDeviceShake: (options: (typeof shakeOptions)[number]) => shakeOptions.push(options),
 }))
 
@@ -78,13 +78,17 @@ describe('App', () => {
     swapCurrentAndNext.mockClear()
     shake.mockClear()
     shakeOptions.length = 0
-    requestDeviceMotionPermission.mockReset()
-    requestDeviceMotionPermission.mockResolvedValue('granted')
+    motionPermissionRequest.mockReset()
+    motionPermissionRequest.mockResolvedValue('granted')
+    vi.stubGlobal('DeviceMotionEvent', class {
+      static requestPermission = motionPermissionRequest
+    })
   })
 
   afterEach(() => {
     cleanup()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it('cycles difficulty and navigates between home and the leaderboard', () => {
@@ -129,13 +133,13 @@ describe('App', () => {
   it('requests motion permission only when casual play starts', async () => {
     render(<App />)
     enterGame()
-    expect(requestDeviceMotionPermission).not.toHaveBeenCalled()
+    expect(motionPermissionRequest).not.toHaveBeenCalled()
     cleanup()
 
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
     enterGame()
-    expect(requestDeviceMotionPermission).not.toHaveBeenCalled()
+    expect(motionPermissionRequest).not.toHaveBeenCalled()
     cleanup()
 
     render(<App />)
@@ -143,14 +147,18 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
     enterGame()
 
-    await waitFor(() => expect(requestDeviceMotionPermission).toHaveBeenCalledOnce())
+    await waitFor(() => expect(motionPermissionRequest).toHaveBeenCalledOnce())
     expect(screen.getByLabelText('气泡星星游戏区域')).toBeInTheDocument()
   })
 
   it.each(['denied', 'unsupported'] as const)(
     'enters casual play and explains unavailable motion when permission is %s',
     async (status) => {
-      requestDeviceMotionPermission.mockResolvedValue(status)
+      if (status === 'unsupported') {
+        vi.stubGlobal('DeviceMotionEvent', undefined)
+      } else {
+        motionPermissionRequest.mockResolvedValue(status)
+      }
       render(<App />)
       fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
       fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
@@ -159,6 +167,31 @@ describe('App', () => {
 
       expect(await screen.findByLabelText('气泡星星游戏区域')).toBeInTheDocument()
       expect(screen.getByText('摇晃功能不可用')).toBeInTheDocument()
+    },
+  )
+
+  it.each(['rejects', 'throws'] as const)(
+    'continues casual play and clears starting when motion permission %s',
+    async (failureMode) => {
+      const error = new Error('permission failed')
+      if (failureMode === 'rejects') {
+        motionPermissionRequest.mockRejectedValue(error)
+      } else {
+        motionPermissionRequest.mockImplementation(() => {
+          throw error
+        })
+      }
+      render(<App />)
+      fireEvent.click(screen.getByRole('button', { name: '难度：标准' }))
+      fireEvent.click(screen.getByRole('button', { name: '难度：极限' }))
+
+      enterGame()
+
+      expect(await screen.findByLabelText('气泡星星游戏区域')).toBeInTheDocument()
+      expect(screen.getByText('摇晃功能不可用')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '结束' }))
+      fireEvent.click(screen.getByRole('button', { name: '返回首页' }))
+      expect(screen.getByRole('button', { name: '开始游戏' })).toBeEnabled()
     },
   )
 
