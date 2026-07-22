@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DifficultyId } from './difficultyConfig'
 import { BubbleStarGame } from './BubbleStarGame'
+import * as starGeneration from './starGeneration'
 import type { StarKind } from './starConfig'
 
 const matter = vi.hoisted(() => {
@@ -181,8 +182,56 @@ describe('BubbleStarGame', () => {
       onGameOver,
     })
     game.start()
-    return { canvas, context, game, onScore, onNextStar, onGameOver }
+    const engine = matter.api.Engine.create.mock.results.at(-1)?.value as {
+      world: { bodies: unknown[] }
+    }
+    return { canvas, context, engine, game, onScore, onNextStar, onGameOver }
   }
+
+  it('does not count the two initial queue stars toward protection', () => {
+    const generation = vi.spyOn(starGeneration, 'generateNextStar')
+
+    const { game } = startGame()
+
+    expect(generation).not.toHaveBeenCalled()
+    game.dropAt(210)
+    expect(generation).toHaveBeenCalledTimes(1)
+    game.destroy()
+  })
+
+  it('passes only active world stars into protected generation', () => {
+    const { game, engine } = startGame()
+    const active = starBody(101, 200, { color: 'sky', tier: 2 })
+    const consumed = starBody(102, 240, { color: 'coral', tier: 1 })
+    consumed.plugin.game.consumed = true
+    matter.api.World.add(engine.world, [active, consumed])
+    const generation = vi.spyOn(starGeneration, 'generateNextStar')
+
+    game.dropAt(210)
+
+    expect(generation).toHaveBeenCalledWith(
+      [{ color: 'sky', tier: 2 }, expect.any(Object)],
+      { consecutiveMisses: 0 },
+    )
+    game.destroy()
+  })
+
+  it('does not advance generation for cooldown or paused drop attempts', () => {
+    let realNow = 1_000
+    vi.spyOn(performance, 'now').mockImplementation(() => realNow)
+    const generation = vi.spyOn(starGeneration, 'generateNextStar')
+    const { game } = startGame()
+
+    game.dropAt(210)
+    realNow = 1_449
+    game.dropAt(210)
+    game.setPaused(true)
+    realNow = 2_000
+    game.dropAt(210)
+
+    expect(generation).toHaveBeenCalledOnce()
+    game.destroy()
+  })
 
   it('swaps current and next only in casual mode', () => {
     vi.spyOn(Math, 'random')

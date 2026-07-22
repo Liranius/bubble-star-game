@@ -21,6 +21,11 @@ import {
   randomStarKind,
   type StarKind,
 } from './starConfig'
+import {
+  INITIAL_GENERATION_STATE,
+  generateNextStar,
+  type GenerationState,
+} from './starGeneration'
 
 const { Body, Bodies, Composite, Engine, Events, World } = Matter
 
@@ -66,6 +71,7 @@ export class BubbleStarGame {
   private comboCount = 0
   private currentStar = randomStarKind()
   private nextStar = randomStarKind()
+  private generationState: GenerationState = { ...INITIAL_GENERATION_STATE }
   private previewX = DESIGN_WIDTH / 2
   private lastDropAt = Number.NEGATIVE_INFINITY
   private lastFrameAt: number | null = null
@@ -161,6 +167,7 @@ export class BubbleStarGame {
     this.particles.length = 0
     this.rings.length = 0
     this.comboFeedback.length = 0
+    this.generationState = { ...INITIAL_GENERATION_STATE }
     this.audio.destroy()
   }
 
@@ -196,6 +203,14 @@ export class BubbleStarGame {
       affected += 1
     }
     return affected > 0
+  }
+
+  private activeBoardStars(): StarKind[] {
+    if (!this.engine) return []
+    return Composite.allBodies(this.engine.world).flatMap(body => {
+      const data = starData(body)
+      return data && !data.consumed ? [data.star] : []
+    })
   }
 
   setPaused(paused: boolean): void {
@@ -234,7 +249,9 @@ export class BubbleStarGame {
     this.audio.playDrop()
     this.lastDropAt = now
     this.currentStar = this.nextStar
-    this.nextStar = randomStarKind()
+    const generated = generateNextStar(this.activeBoardStars(), this.generationState)
+    this.nextStar = generated.star
+    this.generationState = generated.state
     this.previewX = this.clampForRadius(this.previewX, getStarTier(this.currentStar.tier).radius)
     this.options.onNextStar(this.nextStar)
   }
