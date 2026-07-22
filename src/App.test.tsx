@@ -11,7 +11,8 @@ const gameMounts = vi.hoisted(() => ({ value: 0 }))
 const phoneLandscape = vi.hoisted(() => ({ value: false }))
 const swapCurrentAndNext = vi.hoisted(() => vi.fn(() => true))
 const shake = vi.hoisted(() => vi.fn(() => true))
-const motionPermissionRequest = vi.hoisted(() => vi.fn())
+const motionPermission = vi.hoisted(() => vi.fn())
+const canvasDrop = vi.hoisted(() => vi.fn())
 const shakeOptions = vi.hoisted(() => [] as Array<{
   enabled: boolean
   onShake: (command: { direction: -1 | 1; strength: number }) => void
@@ -24,6 +25,7 @@ vi.mock('./hooks/usePhoneLandscape', () => ({
 
 vi.mock('./hooks/useDeviceShake', async (importOriginal) => ({
   ...await importOriginal<typeof import('./hooks/useDeviceShake')>(),
+  requestDeviceMotionPermission: motionPermission,
   useDeviceShake: (options: (typeof shakeOptions)[number]) => shakeOptions.push(options),
 }))
 
@@ -45,6 +47,13 @@ vi.mock('./components/GameCanvas', async () => {
               <button type="button" onClick={() => props.onScore(30)}>test score 30</button>
               <button type="button" onClick={() => props.onScore(20)}>test score 20</button>
               <button type="button" onClick={props.onGameOver}>test game over</button>
+              <button type="button" onClick={() => {
+                void Promise.resolve(props.beforeFirstDrop?.())
+                  .catch(() => undefined)
+                  .then(() => canvasDrop())
+              }}>
+                test first drop
+              </button>
               <button
                 type="button"
                 onClick={() => props.onNextStar({ color: 'sky', tier: 2 })}
@@ -68,12 +77,10 @@ describe('App', () => {
     phoneLandscape.value = false
     swapCurrentAndNext.mockClear()
     shake.mockClear()
+    canvasDrop.mockClear()
     shakeOptions.length = 0
-    motionPermissionRequest.mockReset()
-    motionPermissionRequest.mockResolvedValue('granted')
-    vi.stubGlobal('DeviceMotionEvent', class {
-      static requestPermission = motionPermissionRequest
-    })
+    motionPermission.mockReset()
+    motionPermission.mockResolvedValue('granted')
   })
 
   afterEach(() => {
@@ -91,6 +98,62 @@ describe('App', () => {
 
     await screen.findByLabelText('气泡星星游戏区域')
     expect(localStorage.getItem(HAS_STARTED_KEY)).toBe('1')
+  })
+
+  it('requests motion from the home start gesture for a new player', async () => {
+    motionPermission.mockResolvedValue('granted')
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
+
+    await screen.findByLabelText('气泡星星游戏区域')
+    expect(motionPermission).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['granted', 'denied', 'unsupported'] as const)(
+    'requests on the returning first drop and continues for %s',
+    async status => {
+      localStorage.setItem(HAS_STARTED_KEY, '1')
+      motionPermission.mockResolvedValue(status)
+      render(<App />)
+
+      fireEvent.click(screen.getByRole('button', { name: 'test first drop' }))
+
+      await waitFor(() => expect(canvasDrop).toHaveBeenCalledTimes(1))
+      expect(motionPermission).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('continues a returning first drop and remembers unsupported when motion request throws', async () => {
+    localStorage.setItem(HAS_STARTED_KEY, '1')
+    motionPermission.mockImplementation(() => {
+      throw new Error('permission API failed')
+    })
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'test first drop' }))
+    await waitFor(() => expect(canvasDrop).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', { name: 'test first drop' }))
+    await waitFor(() => expect(canvasDrop).toHaveBeenCalledTimes(2))
+
+    expect(motionPermission).toHaveBeenCalledTimes(1)
+    expect(shakeOptions.at(-1)?.enabled).toBe(false)
+  })
+
+  it('deduplicates an active motion request', async () => {
+    let resolvePermission!: (status: 'granted') => void
+    motionPermission.mockReturnValue(new Promise(resolve => {
+      resolvePermission = resolve
+    }))
+    localStorage.setItem(HAS_STARTED_KEY, '1')
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'test first drop' }))
+    fireEvent.click(screen.getByRole('button', { name: 'test first drop' }))
+
+    expect(motionPermission).toHaveBeenCalledTimes(1)
+    resolvePermission('granted')
+    await waitFor(() => expect(canvasDrop).toHaveBeenCalledTimes(2))
   })
 
   it('skips home for a legacy player but resets score to zero', () => {
@@ -194,6 +257,11 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '设置' }))
     expect(shakeOptions.at(-1)?.enabled).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: '关闭设置' }))
+    expect(shakeOptions.at(-1)?.enabled).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'test game over' }))
+    expect(shakeOptions.at(-1)?.enabled).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '再玩一次' }))
     expect(shakeOptions.at(-1)?.enabled).toBe(true)
 
     phoneLandscape.value = true

@@ -86,6 +86,8 @@ export class BubbleStarGame {
   private pauseStartedAt: number | null = null
   private totalPausedMs = 0
   private activeTouchPointerId: number | null = null
+  private firstDropGateConsumed = false
+  private firstDropPending = false
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -143,6 +145,7 @@ export class BubbleStarGame {
     this.pauseStartedAt = null
     this.totalPausedMs = 0
     this.lastFrameAt = null
+    this.firstDropPending = false
     this.cancelActiveTouch()
 
     if (this.animationFrameId !== null) {
@@ -254,6 +257,29 @@ export class BubbleStarGame {
   }
 
   dropAt(clientX: number): void {
+    if (!this.options.beforeFirstDrop || this.firstDropGateConsumed) {
+      this.commitDrop(clientX)
+      return
+    }
+    if (this.firstDropPending) return
+    this.firstDropPending = true
+
+    let gate: Promise<void>
+    try {
+      gate = Promise.resolve(this.options.beforeFirstDrop())
+    } catch {
+      gate = Promise.resolve()
+    }
+
+    void gate.catch(() => undefined).then(() => {
+      if (this.destroyed) return
+      this.firstDropGateConsumed = true
+      this.firstDropPending = false
+      this.commitDrop(clientX)
+    })
+  }
+
+  private commitDrop(clientX: number): void {
     if (!this.engine || this.destroyed || this.gameOver || this.paused) return
 
     const now = this.gameNow()

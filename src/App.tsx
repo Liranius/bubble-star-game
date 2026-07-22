@@ -32,6 +32,8 @@ export function App() {
   const [restartKey, setRestartKey] = useState(0)
   const [starting, setStarting] = useState(false)
   const [motionStatus, setMotionStatus] = useState<MotionPermissionStatus>('idle')
+  const motionStatusRef = useRef<MotionPermissionStatus>('idle')
+  const motionRequestRef = useRef<Promise<void> | null>(null)
   const phoneLandscape = usePhoneLandscape()
   const gameCanvasRef = useRef<GameCanvasHandle>(null)
   const motionActive = screen === 'playing'
@@ -43,8 +45,34 @@ export function App() {
   useDeviceShake({
     enabled: motionActive,
     onShake: command => gameCanvasRef.current?.shake(command.direction, command.strength),
-    onUnavailable: () => setMotionStatus('unsupported'),
+    onUnavailable: () => {
+      motionStatusRef.current = 'unsupported'
+      setMotionStatus('unsupported')
+    },
   })
+
+  const ensureMotionPermission = (): Promise<void> => {
+    if (motionStatusRef.current !== 'idle') return Promise.resolve()
+    if (motionRequestRef.current) return motionRequestRef.current
+
+    let permission: Promise<MotionPermissionStatus>
+    try {
+      permission = requestDeviceMotionPermission()
+    } catch {
+      permission = Promise.resolve('unsupported')
+    }
+    const request = permission
+      .catch(() => 'unsupported' as const)
+      .then(status => {
+        motionStatusRef.current = status
+        setMotionStatus(status)
+      })
+      .finally(() => {
+        motionRequestRef.current = null
+      })
+    motionRequestRef.current = request
+    return request
+  }
 
   const handleScore = (delta: number) => {
     const nextScore = scoreRef.current + delta
@@ -66,13 +94,12 @@ export function App() {
   const handleStart = async () => {
     if (starting) return
     setStarting(true)
-    const nextMotionStatus = await requestDeviceMotionPermission()
+    await ensureMotionPermission()
     writeHasStarted()
     scoreRef.current = 0
     setScore(0)
     setGameOver(false)
     setSettingsOpen(false)
-    setMotionStatus(nextMotionStatus)
     setScreen('playing')
     setStarting(false)
   }
@@ -144,6 +171,7 @@ export function App() {
                 muted={!settings.soundEnabled}
                 previewEnabled={settings.showNext}
                 paused={phoneLandscape || settingsOpen}
+                beforeFirstDrop={ensureMotionPermission}
                 onScore={handleScore}
                 onNextStar={setNextStar}
                 onGameOver={handleGameOver}

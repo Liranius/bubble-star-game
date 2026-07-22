@@ -142,6 +142,18 @@ const pointerEvent = (
   return event
 }
 
+const flushPromises = () => new Promise<void>(resolve => queueMicrotask(resolve))
+
+const createDeferred = <T,>() => {
+  let resolve!: (value: T | PromiseLike<T>) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((nextResolve, nextReject) => {
+    resolve = nextResolve
+    reject = nextReject
+  })
+  return { promise, resolve, reject }
+}
+
 describe('BubbleStarGame', () => {
   beforeEach(() => {
     matter.state.collisionHandler = null
@@ -189,6 +201,105 @@ describe('BubbleStarGame', () => {
     }
     return { canvas, context, engine, game, onScore, onNextStar, onGameOver }
   }
+
+  it.each(['resolve', 'reject'] as const)(
+    'continues the first intended drop after the motion gate %s',
+    async outcome => {
+      const gate = outcome === 'resolve'
+        ? vi.fn().mockResolvedValue(undefined)
+        : vi.fn().mockRejectedValue(new Error('permission blocked'))
+      const { game } = startGame({ beforeFirstDrop: gate })
+      const before = matter.api.Bodies.circle.mock.calls.length
+
+      game.dropAt(210)
+
+      expect(gate).toHaveBeenCalledTimes(1)
+      expect(matter.api.Bodies.circle).toHaveBeenCalledTimes(before)
+      await flushPromises()
+      expect(matter.api.Bodies.circle).toHaveBeenCalledTimes(before + 1)
+      game.dropAt(210)
+      expect(gate).toHaveBeenCalledTimes(1)
+      game.destroy()
+    },
+  )
+
+  it('continues the first intended drop when the motion gate throws synchronously', async () => {
+    const gate = vi.fn((): Promise<void> => {
+      throw new Error('permission API failed')
+    })
+    const { game } = startGame({ beforeFirstDrop: gate })
+    const before = matter.api.Bodies.circle.mock.calls.length
+
+    expect(() => game.dropAt(210)).not.toThrow()
+    expect(gate).toHaveBeenCalledOnce()
+    expect(matter.api.Bodies.circle).toHaveBeenCalledTimes(before)
+    await flushPromises()
+    expect(matter.api.Bodies.circle).toHaveBeenCalledTimes(before + 1)
+    game.destroy()
+  })
+
+  it('ignores duplicate drops while the first permission request is pending', async () => {
+    const deferred = createDeferred<void>()
+    const { game } = startGame({ beforeFirstDrop: () => deferred.promise })
+    const before = matter.api.Bodies.circle.mock.calls.length
+
+    game.dropAt(100)
+    game.dropAt(300)
+    expect(matter.api.Bodies.circle).toHaveBeenCalledTimes(before)
+    deferred.resolve()
+    await flushPromises()
+
+    expect(matter.api.Bodies.circle).toHaveBeenCalledTimes(before + 1)
+    expect(matter.api.Bodies.circle).toHaveBeenLastCalledWith(100, 70, expect.any(Number), expect.any(Object))
+    game.destroy()
+  })
+
+  it('starts the first-drop gate synchronously from the pointer user gesture', () => {
+    const gate = vi.fn(() => new Promise<void>(() => undefined))
+    const { canvas, game } = startGame({ beforeFirstDrop: gate })
+
+    canvas.dispatchEvent(pointerEvent('pointerdown', {
+      clientX: 210,
+      pointerId: 1,
+      pointerType: 'mouse',
+    }))
+
+    expect(gate).toHaveBeenCalledOnce()
+    game.destroy()
+  })
+
+  it.each(['paused', 'game-over', 'destroyed'] as const)(
+    'rechecks %s after the first-drop gate resolves',
+    async state => {
+      let animationFrame: FrameRequestCallback | undefined
+      if (state === 'game-over') {
+        vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
+          animationFrame = callback
+          return 41
+        }))
+      }
+      const deferred = createDeferred<void>()
+      const { engine, game } = startGame({ beforeFirstDrop: () => deferred.promise })
+      const before = matter.api.Bodies.circle.mock.calls.length
+      game.dropAt(210)
+
+      if (state === 'paused') game.setPaused(true)
+      else if (state === 'game-over') {
+        const dangerBody = starBody(301, 210, { color: 'coral', tier: 1 })
+        dangerBody.position.y = 100
+        dangerBody.plugin.game.bornAt = 0
+        engine.world.bodies.push(dangerBody)
+        animationFrame?.(1_000)
+        animationFrame?.(2_501)
+      }
+      else game.destroy()
+      deferred.resolve()
+      await flushPromises()
+
+      expect(matter.api.Bodies.circle).toHaveBeenCalledTimes(before)
+      game.destroy()
+    },
+  )
 
   it('does not count the two initial queue stars toward protection', () => {
     const generation = vi.spyOn(starGeneration, 'generateNextStar')
