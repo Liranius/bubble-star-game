@@ -2,14 +2,21 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   getStarColor,
   getStarName,
+  getStarTier,
   type StarKind,
   type StarTier,
 } from '../game/starConfig'
 
 export const PIPE_PREVIEW_DIAMETERS: Record<StarTier, number> = {
-  1: 30,
-  2: 40,
-  3: 50,
+  1: getStarTier(1).radius * 2,
+  2: getStarTier(2).radius * 2,
+  3: getStarTier(3).radius * 2,
+}
+
+const PIPE_PREVIEW_OFFSETS: Record<StarTier, number> = {
+  1: PIPE_PREVIEW_DIAMETERS[1] / 3,
+  2: PIPE_PREVIEW_DIAMETERS[2] / 3,
+  3: PIPE_PREVIEW_DIAMETERS[3] / 2,
 }
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
@@ -80,7 +87,7 @@ export function PipePreview({
   const color = getStarColor(nextStar.color)
   const style = {
     '--preview-ball-size': `${PIPE_PREVIEW_DIAMETERS[nextStar.tier]}px`,
-    '--preview-ball-offset': `${PIPE_PREVIEW_DIAMETERS[nextStar.tier] / 3}px`,
+    '--preview-ball-offset': `${PIPE_PREVIEW_OFFSETS[nextStar.tier]}px`,
     '--star-fill': color.fill,
     '--star-accent': color.accent,
   } as CSSProperties

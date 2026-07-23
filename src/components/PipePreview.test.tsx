@@ -1,6 +1,10 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PipePreview } from './PipePreview'
+import {
+  PIPE_PREVIEW_DIAMETERS,
+  PipePreview,
+} from './PipePreview'
+import { getStarTier } from '../game/starConfig'
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
@@ -55,24 +59,32 @@ afterEach(() => {
 
 describe('PipePreview', () => {
   it.each([
-    [1, '30px'],
-    [2, '40px'],
-    [3, '50px'],
-  ] as const)('maps tier %s to a normalized %s ball', (tier, size) => {
-    const view = render(
-      <PipePreview
-        nextStar={{ color: 'grape', tier }}
-        showNext
-        revealId={0}
-        onSwap={vi.fn()}
-      />,
-    )
+    [1, 48, 16],
+    [2, 76, 76 / 3],
+    [3, 108, 54],
+  ] as const)(
+    'maps tier %s to gameplay diameter %spx and offset %spx',
+    (tier, diameter, offset) => {
+      const view = render(
+        <PipePreview
+          nextStar={{ color: 'grape', tier }}
+          showNext
+          revealId={0}
+          onSwap={vi.fn()}
+        />,
+      )
+      const ball = view.container.querySelector('.pipe-preview__ball')
 
-    expect(view.container.querySelector('.pipe-preview__ball')).toHaveStyle({
-      '--preview-ball-size': size,
-    })
-    expect(screen.queryByText(/葡萄紫|一阶|二阶|三阶|下一个/)).not.toBeInTheDocument()
-  })
+      expect(PIPE_PREVIEW_DIAMETERS[tier])
+        .toBe(getStarTier(tier).radius * 2)
+      expect(ball).toHaveStyle({
+        '--preview-ball-size': `${diameter}px`,
+        '--preview-ball-offset': `${offset}px`,
+      })
+      expect(screen.queryByText(/葡萄紫|一阶|二阶|三阶|下一个/))
+        .not.toBeInTheDocument()
+    },
+  )
 
   it('keeps an empty non-interactive pipe without leaking hidden star data', () => {
     const view = render(
