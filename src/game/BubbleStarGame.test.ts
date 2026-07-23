@@ -306,6 +306,7 @@ describe('BubbleStarGame', () => {
   })
 
   it('starts the touch permission gate on pointerup and commits one drop at that coordinate', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
     const deferred = createDeferred<void>()
     const gate = vi.fn(() => deferred.promise)
     const { canvas, game } = startGame({ beforeFirstDrop: gate })
