@@ -1,5 +1,12 @@
-import { createHash } from 'node:crypto'
-import { lstat, readFile, readdir, writeFile } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import {
+  lstat,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import path from 'node:path'
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/
@@ -28,11 +35,30 @@ async function sha256(filePath) {
   return createHash('sha256').update(await readFile(filePath)).digest('hex')
 }
 
+function compareCodeUnits(left, right) {
+  if (left < right) return -1
+  if (left > right) return 1
+  return 0
+}
+
+async function assertManifestIsRegular(filePath, allowMissing = false) {
+  let metadata
+  try {
+    metadata = await lstat(filePath)
+  } catch (error) {
+    if (allowMissing && error?.code === 'ENOENT') return
+    throw error
+  }
+  if (metadata.isSymbolicLink() || !metadata.isFile()) {
+    throw new Error('release manifest must be a regular file')
+  }
+}
+
 async function listFiles(root, relative = '') {
   const directory = path.join(root, ...relative.split('/').filter(Boolean))
   const entries = await readdir(directory, { withFileTypes: true })
   const files = []
-  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of entries.sort((a, b) => compareCodeUnits(a.name, b.name))) {
     const next = relative ? `${relative}/${entry.name}` : entry.name
     if (next === MANIFEST_NAME) continue
     const absolute = path.join(root, ...next.split('/'))
@@ -53,22 +79,36 @@ async function listFiles(root, relative = '') {
 }
 
 export async function writeReleaseManifest(root, commitSha) {
+  const manifestPath = path.join(root, MANIFEST_NAME)
+  await assertManifestIsRegular(manifestPath, true)
   const manifest = {
     schemaVersion: 1,
     commitSha: validateCommitSha(commitSha),
     files: await listFiles(root),
   }
-  await writeFile(
-    path.join(root, MANIFEST_NAME),
-    `${JSON.stringify(manifest, null, 2)}\n`,
+  const temporaryPath = path.join(
+    root,
+    `.${MANIFEST_NAME}.${process.pid}.${randomUUID()}.tmp`,
   )
+  try {
+    await writeFile(
+      temporaryPath,
+      `${JSON.stringify(manifest, null, 2)}\n`,
+      { flag: 'wx' },
+    )
+    await rename(temporaryPath, manifestPath)
+  } finally {
+    await rm(temporaryPath, { force: true })
+  }
   return manifest
 }
 
 export async function verifyRelease(root, expectedSha) {
   const expected = validateCommitSha(expectedSha)
+  const manifestPath = path.join(root, MANIFEST_NAME)
+  await assertManifestIsRegular(manifestPath)
   const manifest = JSON.parse(
-    await readFile(path.join(root, MANIFEST_NAME), 'utf8'),
+    await readFile(manifestPath, 'utf8'),
   )
   if (
     manifest.schemaVersion !== 1
