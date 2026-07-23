@@ -10,7 +10,7 @@
     "verify:web-build": "node scripts/verify-web-build.mjs dist",
     "build:release": "node scripts/build-release.mjs",
     "test": "vitest run src tests",
-    "test:release": "node --test scripts/release-manifest.test.mjs",
+    "test:release": "node --test scripts/release-manifest.test.mjs scripts/verify-web-build.test.mjs",
     "test:watch": "vitest src tests"
   },
   "dependencies": {
