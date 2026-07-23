@@ -25,6 +25,7 @@ import {
   generateNextStar,
   type GenerationState,
 } from './starGeneration'
+import { getWaitingStarY } from './waitingStarLayout'
 
 const { Body, Bodies, Composite, Engine, Events, World } = Matter
 
@@ -36,7 +37,6 @@ const DANGER_THRESHOLD_MS = 1500
 const DANGER_GRACE_MS = 700
 const DROP_COOLDOWN_MS = 450
 const COMBO_WINDOW_MS = 3_000
-const PREVIEW_Y = 70
 
 export type NextStarUpdateReason = 'initial' | 'generated' | 'swapped'
 
@@ -288,7 +288,8 @@ export class BubbleStarGame {
     if (now - this.lastDropAt < DROP_COOLDOWN_MS) return
 
     this.updatePreview(clientX)
-    const dropped = this.spawnStar(this.currentStar, this.previewX, PREVIEW_Y, now)
+    const waitingY = this.waitingStarY()
+    const dropped = this.spawnStar(this.currentStar, this.previewX, waitingY, now)
     if (!dropped) return
     this.audio.playDrop()
     this.lastDropAt = now
@@ -434,6 +435,10 @@ export class BubbleStarGame {
     this.previewX = this.clampForRadius(designX, getStarTier(this.currentStar.tier).radius)
   }
 
+  private waitingStarY(): number {
+    return getWaitingStarY(getStarTier(this.currentStar.tier).radius, DANGER_LINE_Y)
+  }
+
   private clampForRadius(x: number, radius: number): number {
     return Math.min(DESIGN_WIDTH - radius, Math.max(radius, x))
   }
@@ -533,7 +538,16 @@ export class BubbleStarGame {
       }
     }
 
-    if (!this.gameOver) drawBubbleStar(context, this.previewX, PREVIEW_Y, this.currentStar, 0, 0.78)
+    if (!this.gameOver) {
+      drawBubbleStar(
+        context,
+        this.previewX,
+        this.waitingStarY(),
+        this.currentStar,
+        0,
+        0.78,
+      )
+    }
     this.drawEffects(context, now)
     this.drawComboFeedback(context, now)
   }
@@ -570,7 +584,11 @@ export class BubbleStarGame {
     context.lineWidth = 1.5
     context.strokeStyle = 'rgba(85, 107, 47, 0.45)'
     context.beginPath()
-    context.moveTo(this.previewX, PREVIEW_Y + getStarTier(this.currentStar.tier).radius + 8)
+    const waitingY = this.waitingStarY()
+    context.moveTo(
+      this.previewX,
+      waitingY + getStarTier(this.currentStar.tier).radius + 8,
+    )
     context.lineTo(this.previewX, DESIGN_HEIGHT - 12)
     context.stroke()
     context.restore()

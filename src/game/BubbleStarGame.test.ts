@@ -282,7 +282,12 @@ describe('BubbleStarGame', () => {
     await flushPromises()
 
     expect(matter.api.Bodies.circle).toHaveBeenCalledTimes(before + 1)
-    expect(matter.api.Bodies.circle).toHaveBeenLastCalledWith(100, 70, expect.any(Number), expect.any(Object))
+    expect(matter.api.Bodies.circle).toHaveBeenLastCalledWith(
+      100,
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Object),
+    )
     game.destroy()
   })
 
@@ -605,6 +610,51 @@ describe('BubbleStarGame', () => {
       0.78,
     )
     expect(game.shake(1, 1)).toBe(true)
+    game.destroy()
+  })
+
+  it('spawns a tier-three waiting star above the danger line', () => {
+    vi.spyOn(Math, 'random')
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0.95)
+      .mockReturnValue(0)
+    vi.spyOn(performance, 'now').mockReturnValue(1_000)
+    const { game } = startGame()
+
+    game.dropAt(210)
+
+    expect(matter.api.Bodies.circle).toHaveBeenLastCalledWith(
+      210,
+      56,
+      54,
+      expect.any(Object),
+    )
+    game.destroy()
+  })
+
+  it('draws the tier-three preview and guide from the adjusted y position', () => {
+    let animationFrame: FrameRequestCallback | undefined
+    vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
+      animationFrame = callback
+      return 41
+    }))
+    vi.spyOn(Math, 'random')
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0.95)
+      .mockReturnValue(0)
+    const { context, game } = startGame({ draw: true })
+
+    animationFrame?.(16)
+
+    expect(drawing.drawBubbleStar).toHaveBeenCalledWith(
+      context,
+      210,
+      56,
+      { color: 'coral', tier: 3 },
+      0,
+      0.78,
+    )
+    expect(context?.moveTo).toHaveBeenCalledWith(210, 118)
     game.destroy()
   })
 
@@ -1176,10 +1226,10 @@ describe('BubbleStarGame', () => {
   })
 
   it.each([
-    [0.1, 24],
-    [0.7, 38],
-    [0.95, 54],
-  ] as const)('clamps tier random %s to the left wall', (tierRandom, radius) => {
+    [0.1, 24, 70],
+    [0.7, 38, 70],
+    [0.95, 54, 56],
+  ] as const)('clamps tier random %s to the left wall', (tierRandom, radius, expectedY) => {
     vi.spyOn(Math, 'random')
       .mockReturnValueOnce(0)
       .mockReturnValueOnce(tierRandom)
@@ -1188,15 +1238,20 @@ describe('BubbleStarGame', () => {
     const { game } = startGame()
 
     game.dropAt(-1_000)
-    expect(matter.api.Bodies.circle).toHaveBeenLastCalledWith(radius, 70, radius, expect.any(Object))
+    expect(matter.api.Bodies.circle).toHaveBeenLastCalledWith(
+      radius,
+      expectedY,
+      radius,
+      expect.any(Object),
+    )
     game.destroy()
   })
 
   it.each([
-    [0.1, 24],
-    [0.7, 38],
-    [0.95, 54],
-  ] as const)('clamps tier random %s to the right wall', (tierRandom, radius) => {
+    [0.1, 24, 70],
+    [0.7, 38, 70],
+    [0.95, 54, 56],
+  ] as const)('clamps tier random %s to the right wall', (tierRandom, radius, expectedY) => {
     vi.spyOn(Math, 'random')
       .mockReturnValueOnce(0)
       .mockReturnValueOnce(tierRandom)
@@ -1207,7 +1262,7 @@ describe('BubbleStarGame', () => {
     game.dropAt(1_000)
     expect(matter.api.Bodies.circle).toHaveBeenLastCalledWith(
       420 - radius,
-      70,
+      expectedY,
       radius,
       expect.any(Object),
     )
