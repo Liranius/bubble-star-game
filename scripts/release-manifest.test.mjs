@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import crypto, { createHash } from 'node:crypto'
 import fsPromises, {
   mkdtemp,
   mkdir,
@@ -130,6 +130,119 @@ test('supports concurrent manifest writers without release contamination', async
   assert.deepEqual(await manifestTemps(path.dirname(root)), [])
 })
 
+test('rejects a non-directory release root before writing', async () => {
+  const parent = await mkdtemp(path.join(os.tmpdir(), 'bubble-release-parent-'))
+  const root = path.join(parent, 'release')
+  await writeFile(root, 'not a directory')
+  await assert.rejects(
+    () => writeReleaseManifest(root, SHA),
+    /release root must be a non-symbolic-link directory/,
+  )
+})
+
+test('rejects a symbolic-link release root before writing', async t => {
+  const target = await fixture()
+  const root = path.join(path.dirname(target), 'release-link')
+  try {
+    await symlink(
+      target,
+      root,
+      process.platform === 'win32' ? 'junction' : 'dir',
+    )
+  } catch (error) {
+    if (error?.code === 'EPERM') {
+      t.skip('Windows does not permit creating directory links in this environment')
+      return
+    }
+    throw error
+  }
+  await assert.rejects(
+    () => writeReleaseManifest(root, SHA),
+    /release root must be a non-symbolic-link directory/,
+  )
+})
+
+test('rejects an atomic manifest rename across devices', async () => {
+  const root = await fixture()
+  const parent = path.dirname(root)
+  const originalLstat = fsPromises.lstat
+  fsPromises.lstat = async (target, options) => {
+    const metadata = await originalLstat(target, options)
+    if (path.resolve(target) !== path.resolve(parent)) return metadata
+    return new Proxy(metadata, {
+      get(object, property) {
+        if (property === 'dev') return object.dev + 1n
+        const value = Reflect.get(object, property, object)
+        return typeof value === 'function' ? value.bind(object) : value
+      },
+    })
+  }
+  syncBuiltinESMExports()
+  try {
+    await assert.rejects(
+      () => writeReleaseManifest(root, SHA),
+      /atomic release manifest rename requires root and parent on the same device/,
+    )
+  } finally {
+    fsPromises.lstat = originalLstat
+    syncBuiltinESMExports()
+  }
+  assert.deepEqual(await manifestTemps(parent), [])
+})
+
+test('reports a parent temp permission failure with its cause', async () => {
+  const root = await fixture()
+  const originalOpen = fsPromises.open
+  const permissionError = new Error('simulated parent permission failure')
+  permissionError.code = 'EACCES'
+  fsPromises.open = async (target, ...args) => {
+    if (TEMP_PATTERN.test(path.basename(target))) throw permissionError
+    return originalOpen(target, ...args)
+  }
+  syncBuiltinESMExports()
+  try {
+    await assert.rejects(
+      () => writeReleaseManifest(root, SHA),
+      error => (
+        error.message === 'failed to create release manifest temp in root parent'
+        && error.cause === permissionError
+      ),
+    )
+  } finally {
+    fsPromises.open = originalOpen
+    syncBuiltinESMExports()
+  }
+  await assert.rejects(
+    () => readFile(path.join(root, 'release-manifest.json')),
+    error => error?.code === 'ENOENT',
+  )
+})
+
+test('does not delete a colliding temp file it does not own', async () => {
+  const root = await fixture()
+  const parent = path.dirname(root)
+  const fixedUuid = 'owned-by-another-writer'
+  const temporaryPath = path.join(
+    parent,
+    `.release-manifest.json.${process.pid}.${fixedUuid}.tmp`,
+  )
+  await writeFile(temporaryPath, 'foreign temp')
+  const originalRandomUuid = crypto.randomUUID
+  crypto.randomUUID = () => fixedUuid
+  syncBuiltinESMExports()
+  try {
+    await assert.rejects(
+      () => writeReleaseManifest(root, SHA),
+      error => error.cause?.code === 'EEXIST',
+    )
+    assert.equal(await readFile(temporaryPath, 'utf8'), 'foreign temp')
+  } finally {
+    crypto.randomUUID = originalRandomUuid
+    syncBuiltinESMExports()
+    await rm(temporaryPath, { force: true })
+  }
+})
+
 test('removes the parent temporary file when destination rename fails', async () => {
   const root = await fixture()
   const parent = path.dirname(root)
@@ -163,7 +276,7 @@ test('removes the parent temporary file when destination rename fails', async ()
   assert.deepEqual(leftovers, [])
 })
 
-test('uses file handles instead of path-based reads', async () => {
+test('uses BigInt file-handle identities and fails closed', async () => {
   const source = await readFile(
     new URL('./release-manifest.mjs', import.meta.url),
     'utf8',
@@ -175,6 +288,25 @@ test('uses file handles instead of path-based reads', async () => {
   assert.match(source, /\bopen\b[^}]*\}\s*from 'node:fs\/promises'/s)
   assert.match(source, /O_NOFOLLOW/)
   assert.match(source, /\.readFile\(\)/)
+  assert.match(source, /lstat\(filePath,\s*\{\s*bigint:\s*true\s*\}\)/)
+  assert.match(source, /\.stat\(\{\s*bigint:\s*true\s*\}\)/)
+  assert.match(source, /typeof left\.dev !== 'bigint'/)
+  assert.match(source, /typeof left\.ino !== 'bigint'/)
+  assert.match(source, /left\.dev === 0n/)
+  assert.match(source, /left\.ino === 0n/)
+
+  const root = await fixture()
+  const handle = await fsPromises.open(
+    path.join(root, 'web', 'assets', 'app.js'),
+    'r',
+  )
+  try {
+    const metadata = await handle.stat({ bigint: true })
+    assert.equal(typeof metadata.dev, 'bigint')
+    assert.equal(typeof metadata.ino, 'bigint')
+  } finally {
+    await handle.close()
+  }
 })
 
 test('preserves both the write and cleanup failures', async () => {
@@ -209,24 +341,70 @@ test('preserves both the write and cleanup failures', async () => {
   }
 })
 
-test('reports a cleanup failure after a successful rename', async () => {
+test('preserves write, close, and cleanup failures together', async () => {
   const root = await fixture()
+  const originalOpen = fsPromises.open
   const originalRm = fsPromises.rm
-  const cleanupError = new Error('simulated cleanup failure')
-  fsPromises.rm = async () => { throw cleanupError }
+  const writeError = new Error('simulated temp write failure')
+  const closeError = new Error('simulated temp close failure')
+  const cleanupError = new Error('simulated temp cleanup failure')
+  fsPromises.open = async (target, ...args) => {
+    const handle = await originalOpen(target, ...args)
+    if (!TEMP_PATTERN.test(path.basename(target))) return handle
+    return {
+      async writeFile() {
+        throw writeError
+      },
+      async close() {
+        await handle.close()
+        throw closeError
+      },
+    }
+  }
+  fsPromises.rm = async (target, options) => {
+    if (!TEMP_PATTERN.test(path.basename(target))) {
+      return originalRm(target, options)
+    }
+    await originalRm(target, options)
+    throw cleanupError
+  }
   syncBuiltinESMExports()
   try {
     await assert.rejects(
       () => writeReleaseManifest(root, SHA),
       error => (
-        error.message === 'failed to clean up release manifest temporary file'
-        && error.cause === cleanupError
+        error instanceof AggregateError
+        && error.cause === writeError
+        && error.errors[0] === writeError
+        && error.errors[1] === closeError
+        && error.errors[2] === cleanupError
       ),
     )
+  } finally {
+    fsPromises.open = originalOpen
+    fsPromises.rm = originalRm
+    syncBuiltinESMExports()
+  }
+  assert.deepEqual(await manifestTemps(path.dirname(root)), [])
+})
+
+test('does not clean a temp path after a successful rename', async () => {
+  const root = await fixture()
+  const originalRm = fsPromises.rm
+  let cleanupCalls = 0
+  fsPromises.rm = async () => {
+    cleanupCalls += 1
+    throw new Error('unexpected cleanup after rename')
+  }
+  syncBuiltinESMExports()
+  try {
+    await writeReleaseManifest(root, SHA)
   } finally {
     fsPromises.rm = originalRm
     syncBuiltinESMExports()
   }
+  assert.equal(cleanupCalls, 0)
+  await verifyRelease(root, SHA)
 })
 
 test('rejects a case-folded release manifest alias', async () => {

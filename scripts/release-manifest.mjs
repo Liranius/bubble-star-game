@@ -6,7 +6,6 @@ import {
   readdir,
   rename,
   rm,
-  writeFile,
 } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -47,7 +46,7 @@ function compareCodeUnits(left, right) {
 async function assertManifestIsRegular(filePath, allowMissing = false) {
   let metadata
   try {
-    metadata = await lstat(filePath)
+    metadata = await bigintLstat(filePath)
   } catch (error) {
     if (allowMissing && error?.code === 'ENOENT') return
     throw error
@@ -57,7 +56,23 @@ async function assertManifestIsRegular(filePath, allowMissing = false) {
   }
 }
 
+function bigintLstat(filePath) {
+  return lstat(filePath, { bigint: true })
+}
+
 function sameFile(left, right) {
+  if (
+    typeof left.dev !== 'bigint'
+    || typeof left.ino !== 'bigint'
+    || typeof right.dev !== 'bigint'
+    || typeof right.ino !== 'bigint'
+    || left.dev === 0n
+    || left.ino === 0n
+    || right.dev === 0n
+    || right.ino === 0n
+  ) {
+    return false
+  }
   return left.dev === right.dev && left.ino === right.ino
 }
 
@@ -75,7 +90,7 @@ function errorAfterCleanup(primaryError, cleanupError, cleanupMessage) {
 }
 
 async function readRegularFile(filePath, unsafeMessage, initialMetadata) {
-  const before = initialMetadata ?? await lstat(filePath)
+  const before = initialMetadata ?? await bigintLstat(filePath)
   if (before.isSymbolicLink() || !before.isFile()) {
     throw new Error(unsafeMessage)
   }
@@ -93,8 +108,8 @@ async function readRegularFile(filePath, unsafeMessage, initialMetadata) {
   let result
   let primaryError
   try {
-    const opened = await handle.stat()
-    const afterOpen = await lstat(filePath)
+    const opened = await handle.stat({ bigint: true })
+    const afterOpen = await bigintLstat(filePath)
     if (
       !opened.isFile()
       || afterOpen.isSymbolicLink()
@@ -125,6 +140,48 @@ async function readRegularFile(filePath, unsafeMessage, initialMetadata) {
   return result
 }
 
+async function inspectAtomicRenameContext(root) {
+  const parent = path.dirname(root)
+  let rootMetadata
+  try {
+    rootMetadata = await bigintLstat(root)
+  } catch (error) {
+    throw new Error('failed to inspect release root for atomic manifest rename', {
+      cause: error,
+    })
+  }
+  if (rootMetadata.isSymbolicLink() || !rootMetadata.isDirectory()) {
+    throw new Error('release root must be a non-symbolic-link directory')
+  }
+
+  let parentMetadata
+  try {
+    parentMetadata = await bigintLstat(parent)
+  } catch (error) {
+    throw new Error(
+      'failed to inspect release root parent for atomic manifest rename',
+      { cause: error },
+    )
+  }
+  if (parentMetadata.isSymbolicLink() || !parentMetadata.isDirectory()) {
+    throw new Error(
+      'release root parent must be a non-symbolic-link directory',
+    )
+  }
+  if (
+    typeof rootMetadata.dev !== 'bigint'
+    || typeof parentMetadata.dev !== 'bigint'
+    || rootMetadata.dev === 0n
+    || parentMetadata.dev === 0n
+    || rootMetadata.dev !== parentMetadata.dev
+  ) {
+    throw new Error(
+      'atomic release manifest rename requires root and parent on the same device',
+    )
+  }
+  return { parent, parentMetadata, rootMetadata }
+}
+
 function assertAllowedRootEntries(entries) {
   for (const entry of entries) {
     if (
@@ -152,7 +209,7 @@ async function listFiles(root, relative = '') {
     const next = relative ? `${relative}/${entry.name}` : entry.name
     if (next === MANIFEST_NAME) continue
     const absolute = path.join(root, ...next.split('/'))
-    const metadata = await lstat(absolute)
+    const metadata = await bigintLstat(absolute)
     if (metadata.isSymbolicLink()) {
       throw new Error(`release may not contain symbolic links: ${next}`)
     }
@@ -178,6 +235,7 @@ async function listFiles(root, relative = '') {
 }
 
 export async function writeReleaseManifest(root, commitSha) {
+  const initialContext = await inspectAtomicRenameContext(root)
   const manifestPath = path.join(root, MANIFEST_NAME)
   await assertManifestIsRegular(manifestPath, true)
   const manifest = {
@@ -185,34 +243,68 @@ export async function writeReleaseManifest(root, commitSha) {
     commitSha: validateCommitSha(commitSha),
     files: await listFiles(root),
   }
+  const confirmedContext = await inspectAtomicRenameContext(root)
+  if (
+    !sameFile(initialContext.rootMetadata, confirmedContext.rootMetadata)
+    || !sameFile(initialContext.parentMetadata, confirmedContext.parentMetadata)
+  ) {
+    throw new Error(
+      'atomic release manifest rename requires stable root and parent identities',
+    )
+  }
   const temporaryPath = path.join(
-    path.dirname(root),
+    confirmedContext.parent,
     `.${MANIFEST_NAME}.${process.pid}.${randomUUID()}.tmp`,
   )
-  let primaryError
+
+  let temporaryHandle
+  let ownsTemporaryPath = false
   try {
-    await writeFile(
-      temporaryPath,
-      `${JSON.stringify(manifest, null, 2)}\n`,
-      { flag: 'wx' },
-    )
-    await rename(temporaryPath, manifestPath)
+    temporaryHandle = await open(temporaryPath, 'wx')
+    ownsTemporaryPath = true
   } catch (error) {
-    primaryError = error
+    throw new Error(
+      'failed to create release manifest temp in root parent',
+      { cause: error },
+    )
   }
 
-  let cleanupError
+  const failures = []
+  let renamed = false
   try {
-    await rm(temporaryPath, { force: true })
+    await temporaryHandle.writeFile(`${JSON.stringify(manifest, null, 2)}\n`)
   } catch (error) {
-    cleanupError = error
+    failures.push(error)
   }
-  const failure = errorAfterCleanup(
-    primaryError,
-    cleanupError,
-    'failed to clean up release manifest temporary file',
-  )
-  if (failure) throw failure
+  try {
+    await temporaryHandle.close()
+  } catch (error) {
+    failures.push(error)
+  }
+  if (failures.length === 0) {
+    try {
+      await rename(temporaryPath, manifestPath)
+      renamed = true
+    } catch (error) {
+      failures.push(error)
+    }
+  }
+
+  if (ownsTemporaryPath && !renamed) {
+    try {
+      await rm(temporaryPath, { force: true })
+    } catch (error) {
+      failures.push(error)
+    }
+  }
+  if (failures.length === 1) throw failures[0]
+  if (failures.length > 1) {
+    throw new AggregateError(
+      failures,
+      'release manifest write failed and cleanup also failed',
+      { cause: failures[0] },
+    )
+  }
   return manifest
 }
 
