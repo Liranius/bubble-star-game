@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import {
+import fsPromises, {
   mkdtemp,
   mkdir,
   readFile,
+  readdir,
   rm,
   symlink,
   writeFile,
 } from 'node:fs/promises'
+import { syncBuiltinESMExports } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -18,9 +20,9 @@ import {
 } from './release-manifest.mjs'
 
 const SHA = 'a'.repeat(40)
+const TEMP_PATTERN = /^\.release-manifest\.json\..+\.tmp$/
 
-async function fixture() {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'bubble-release-'))
+async function populateFixture(root) {
   await mkdir(path.join(root, 'web', 'assets'), { recursive: true })
   await mkdir(path.join(root, 'tools'), { recursive: true })
   await writeFile(
@@ -29,6 +31,12 @@ async function fixture() {
   )
   await writeFile(path.join(root, 'web', 'assets', 'app.js'), 'ok')
   await writeFile(path.join(root, 'tools', 'verify-release.mjs'), 'export {}')
+}
+
+async function fixture() {
+  const parent = await mkdtemp(path.join(os.tmpdir(), 'bubble-release-parent-'))
+  const root = path.join(parent, 'release')
+  await populateFixture(root)
   return root
 }
 
@@ -43,6 +51,10 @@ async function createSymlinkOrSkip(t, target, linkPath) {
     }
     throw error
   }
+}
+
+async function manifestTemps(directory) {
+  return (await readdir(directory)).filter(name => TEMP_PATTERN.test(name))
 }
 
 test('accepts only canonical commit SHAs', () => {
@@ -93,6 +105,145 @@ test('sorts release paths by locale-independent code units', async () => {
       'web/assets/Ä.js',
       'web/assets/é.js',
     ],
+  )
+})
+
+test('rejects a stale reserved manifest temporary file in the release root', async () => {
+  const root = await fixture()
+  await writeFile(path.join(root, '.release-manifest.json.stale.tmp'), 'stale')
+  await assert.rejects(
+    () => writeReleaseManifest(root, SHA),
+    /reserved release manifest temporary file/,
+  )
+})
+
+test('supports concurrent manifest writers without release contamination', async () => {
+  const root = await fixture()
+  const [first, second] = await Promise.all([
+    writeReleaseManifest(root, SHA),
+    writeReleaseManifest(root, SHA),
+  ])
+
+  assert.deepEqual(second, first)
+  assert.deepEqual(await verifyRelease(root, SHA), first)
+  assert.deepEqual(await manifestTemps(root), [])
+  assert.deepEqual(await manifestTemps(path.dirname(root)), [])
+})
+
+test('removes the parent temporary file when destination rename fails', async () => {
+  const root = await fixture()
+  const parent = path.dirname(root)
+  const manifestPath = path.join(root, 'release-manifest.json')
+  const originalRename = fsPromises.rename
+  const primaryError = new Error('simulated rename failure')
+  let observedTemporaryPath
+  fsPromises.rename = async (source, destination) => {
+    observedTemporaryPath = source
+    primaryError.dest = destination
+    throw primaryError
+  }
+  syncBuiltinESMExports()
+  let leftovers
+  try {
+    await assert.rejects(
+      () => writeReleaseManifest(root, SHA),
+      error => error === primaryError,
+    )
+  } finally {
+    fsPromises.rename = originalRename
+    syncBuiltinESMExports()
+    leftovers = await manifestTemps(parent)
+    await Promise.all(
+      leftovers.map(name => rm(path.join(parent, name), { force: true })),
+    )
+  }
+  assert.equal(path.dirname(observedTemporaryPath), parent)
+  assert.match(path.basename(observedTemporaryPath), TEMP_PATTERN)
+  assert.equal(primaryError.dest, manifestPath)
+  assert.deepEqual(leftovers, [])
+})
+
+test('uses file handles instead of path-based reads', async () => {
+  const source = await readFile(
+    new URL('./release-manifest.mjs', import.meta.url),
+    'utf8',
+  )
+  assert.doesNotMatch(
+    source,
+    /import\s*\{[^}]*\breadFile\b[^}]*\}\s*from 'node:fs\/promises'/s,
+  )
+  assert.match(source, /\bopen\b[^}]*\}\s*from 'node:fs\/promises'/s)
+  assert.match(source, /O_NOFOLLOW/)
+  assert.match(source, /\.readFile\(\)/)
+})
+
+test('preserves both the write and cleanup failures', async () => {
+  const root = await fixture()
+  const parent = path.dirname(root)
+  const originalRename = fsPromises.rename
+  const originalRm = fsPromises.rm
+  const primaryError = new Error('simulated rename failure')
+  const cleanupError = new Error('simulated cleanup failure')
+  fsPromises.rename = async () => { throw primaryError }
+  fsPromises.rm = async () => { throw cleanupError }
+  syncBuiltinESMExports()
+  try {
+    await assert.rejects(
+      () => writeReleaseManifest(root, SHA),
+      error => (
+        error instanceof AggregateError
+        && error.cause === primaryError
+        && error.errors[0] === primaryError
+        && error.errors[1] === cleanupError
+      ),
+    )
+  } finally {
+    fsPromises.rename = originalRename
+    fsPromises.rm = originalRm
+    syncBuiltinESMExports()
+    await Promise.all(
+      (await manifestTemps(parent)).map(name => (
+        rm(path.join(parent, name), { force: true })
+      )),
+    )
+  }
+})
+
+test('reports a cleanup failure after a successful rename', async () => {
+  const root = await fixture()
+  const originalRm = fsPromises.rm
+  const cleanupError = new Error('simulated cleanup failure')
+  fsPromises.rm = async () => { throw cleanupError }
+  syncBuiltinESMExports()
+  try {
+    await assert.rejects(
+      () => writeReleaseManifest(root, SHA),
+      error => (
+        error.message === 'failed to clean up release manifest temporary file'
+        && error.cause === cleanupError
+      ),
+    )
+  } finally {
+    fsPromises.rm = originalRm
+    syncBuiltinESMExports()
+  }
+})
+
+test('rejects a case-folded release manifest alias', async () => {
+  const root = await fixture()
+  await writeFile(path.join(root, 'Release-Manifest.json'), 'alias')
+  await assert.rejects(
+    () => writeReleaseManifest(root, SHA),
+    /case-insensitive release manifest alias/,
+  )
+})
+
+test('rejects a case-folded release manifest alias before verifying', async () => {
+  const root = await fixture()
+  await writeFile(path.join(root, 'Release-Manifest.json'), 'alias')
+  await assert.rejects(
+    () => verifyRelease(root, SHA),
+    /case-insensitive release manifest alias/,
   )
 })
 

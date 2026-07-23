@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { constants } from 'node:fs'
 import {
   lstat,
-  readFile,
+  open,
   readdir,
   rename,
   rm,
@@ -11,6 +12,8 @@ import path from 'node:path'
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/
 const MANIFEST_NAME = 'release-manifest.json'
+const MANIFEST_TEMP_PATTERN = /^\.release-manifest\.json\..+\.tmp$/
+const READ_ONLY_NO_FOLLOW = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)
 
 export function validateCommitSha(value) {
   if (!SHA_PATTERN.test(value)) {
@@ -31,8 +34,8 @@ function assertSafeRelativePath(value) {
   }
 }
 
-async function sha256(filePath) {
-  return createHash('sha256').update(await readFile(filePath)).digest('hex')
+function sha256(contents) {
+  return createHash('sha256').update(contents).digest('hex')
 }
 
 function compareCodeUnits(left, right) {
@@ -54,9 +57,96 @@ async function assertManifestIsRegular(filePath, allowMissing = false) {
   }
 }
 
+function sameFile(left, right) {
+  return left.dev === right.dev && left.ino === right.ino
+}
+
+function errorAfterCleanup(primaryError, cleanupError, cleanupMessage) {
+  if (primaryError && cleanupError) {
+    return new AggregateError(
+      [primaryError, cleanupError],
+      cleanupMessage,
+      { cause: primaryError },
+    )
+  }
+  if (primaryError) return primaryError
+  if (cleanupError) return new Error(cleanupMessage, { cause: cleanupError })
+  return undefined
+}
+
+async function readRegularFile(filePath, unsafeMessage, initialMetadata) {
+  const before = initialMetadata ?? await lstat(filePath)
+  if (before.isSymbolicLink() || !before.isFile()) {
+    throw new Error(unsafeMessage)
+  }
+
+  let handle
+  try {
+    handle = await open(filePath, READ_ONLY_NO_FOLLOW)
+  } catch (error) {
+    if (error?.code === 'ELOOP') {
+      throw new Error(unsafeMessage, { cause: error })
+    }
+    throw error
+  }
+
+  let result
+  let primaryError
+  try {
+    const opened = await handle.stat()
+    const afterOpen = await lstat(filePath)
+    if (
+      !opened.isFile()
+      || afterOpen.isSymbolicLink()
+      || !afterOpen.isFile()
+      || !sameFile(before, opened)
+      || !sameFile(opened, afterOpen)
+    ) {
+      throw new Error(unsafeMessage)
+    }
+    const contents = await handle.readFile()
+    result = { contents, metadata: opened }
+  } catch (error) {
+    primaryError = error
+  }
+
+  let cleanupError
+  try {
+    await handle.close()
+  } catch (error) {
+    cleanupError = error
+  }
+  const failure = errorAfterCleanup(
+    primaryError,
+    cleanupError,
+    'failed to close release file handle',
+  )
+  if (failure) throw failure
+  return result
+}
+
+function assertAllowedRootEntries(entries) {
+  for (const entry of entries) {
+    if (
+      entry.name !== MANIFEST_NAME
+      && entry.name.toLowerCase() === MANIFEST_NAME
+    ) {
+      throw new Error(
+        `release contains a case-insensitive release manifest alias: ${entry.name}`,
+      )
+    }
+    if (MANIFEST_TEMP_PATTERN.test(entry.name)) {
+      throw new Error(
+        `release contains a reserved release manifest temporary file: ${entry.name}`,
+      )
+    }
+  }
+}
+
 async function listFiles(root, relative = '') {
   const directory = path.join(root, ...relative.split('/').filter(Boolean))
   const entries = await readdir(directory, { withFileTypes: true })
+  if (relative === '') assertAllowedRootEntries(entries)
   const files = []
   for (const entry of entries.sort((a, b) => compareCodeUnits(a.name, b.name))) {
     const next = relative ? `${relative}/${entry.name}` : entry.name
@@ -70,7 +160,16 @@ async function listFiles(root, relative = '') {
       files.push(...await listFiles(root, next))
     } else if (metadata.isFile()) {
       assertSafeRelativePath(next)
-      files.push({ path: next, size: metadata.size, sha256: await sha256(absolute) })
+      const { contents } = await readRegularFile(
+        absolute,
+        `release file must remain a regular file: ${next}`,
+        metadata,
+      )
+      files.push({
+        path: next,
+        size: contents.byteLength,
+        sha256: sha256(contents),
+      })
     } else {
       throw new Error(`release contains unsupported entry: ${next}`)
     }
@@ -87,9 +186,10 @@ export async function writeReleaseManifest(root, commitSha) {
     files: await listFiles(root),
   }
   const temporaryPath = path.join(
-    root,
+    path.dirname(root),
     `.${MANIFEST_NAME}.${process.pid}.${randomUUID()}.tmp`,
   )
+  let primaryError
   try {
     await writeFile(
       temporaryPath,
@@ -97,19 +197,34 @@ export async function writeReleaseManifest(root, commitSha) {
       { flag: 'wx' },
     )
     await rename(temporaryPath, manifestPath)
-  } finally {
-    await rm(temporaryPath, { force: true })
+  } catch (error) {
+    primaryError = error
   }
+
+  let cleanupError
+  try {
+    await rm(temporaryPath, { force: true })
+  } catch (error) {
+    cleanupError = error
+  }
+  const failure = errorAfterCleanup(
+    primaryError,
+    cleanupError,
+    'failed to clean up release manifest temporary file',
+  )
+  if (failure) throw failure
   return manifest
 }
 
 export async function verifyRelease(root, expectedSha) {
   const expected = validateCommitSha(expectedSha)
+  assertAllowedRootEntries(await readdir(root, { withFileTypes: true }))
   const manifestPath = path.join(root, MANIFEST_NAME)
-  await assertManifestIsRegular(manifestPath)
-  const manifest = JSON.parse(
-    await readFile(manifestPath, 'utf8'),
+  const { contents } = await readRegularFile(
+    manifestPath,
+    'release manifest must be a regular file',
   )
+  const manifest = JSON.parse(contents.toString('utf8'))
   if (
     manifest.schemaVersion !== 1
     || manifest.commitSha !== expected
