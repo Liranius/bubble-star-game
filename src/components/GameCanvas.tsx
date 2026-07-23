@@ -1,5 +1,8 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
-import { BubbleStarGame } from '../game/BubbleStarGame'
+import {
+  BubbleStarGame,
+  type NextStarUpdateReason,
+} from '../game/BubbleStarGame'
 import type { StarKind } from '../game/starConfig'
 import type { ShakeDirection } from '../hooks/useDeviceShake'
 
@@ -15,7 +18,7 @@ export interface GameCanvasProps {
   paused: boolean
   beforeFirstDrop?: () => Promise<void>
   onScore: (delta: number) => void
-  onNextStar: (star: StarKind) => void
+  onNextStar: (star: StarKind, reason: NextStarUpdateReason) => void
   onGameOver: () => void
 }
 
@@ -47,7 +50,7 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function
       muted,
       previewEnabled,
       onScore: (delta) => callbacksRef.current.onScore(delta),
-      onNextStar: (star) => callbacksRef.current.onNextStar(star),
+      onNextStar: (star, reason) => callbacksRef.current.onNextStar(star, reason),
       onGameOver: () => callbacksRef.current.onGameOver(),
       beforeFirstDrop: async () => {
         await callbacksRef.current.beforeFirstDrop?.()

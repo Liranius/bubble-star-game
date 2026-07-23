@@ -62,7 +62,7 @@ vi.mock('./components/GameCanvas', async () => {
               </button>
               <button
                 type="button"
-                onClick={() => props.onNextStar({ color: 'sky', tier: 2 })}
+                onClick={() => props.onNextStar({ color: 'sky', tier: 2 }, 'generated')}
               >
                 test next star
               </button>

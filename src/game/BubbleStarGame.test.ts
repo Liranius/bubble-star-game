@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BubbleStarGame } from './BubbleStarGame'
+import {
+  BubbleStarGame,
+  type BubbleStarGameOptions,
+  type NextStarUpdateReason,
+} from './BubbleStarGame'
 import * as starGeneration from './starGeneration'
 import type { StarKind } from './starConfig'
 
@@ -177,9 +181,9 @@ describe('BubbleStarGame', () => {
     draw = false,
   }: {
     previewEnabled?: boolean
-    onScore?: (delta: number) => void
-    onNextStar?: (star: StarKind) => void
-    onGameOver?: () => void
+    onScore?: BubbleStarGameOptions['onScore']
+    onNextStar?: (star: StarKind, reason: NextStarUpdateReason) => void
+    onGameOver?: BubbleStarGameOptions['onGameOver']
     beforeFirstDrop?: () => Promise<void>
     draw?: boolean
   } = {}) => {
@@ -201,6 +205,34 @@ describe('BubbleStarGame', () => {
     }
     return { canvas, context, engine, game, onScore, onNextStar, onGameOver }
   }
+
+  it('labels initial, swapped, and generated next-star updates', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    vi.spyOn(performance, 'now').mockReturnValue(1_000)
+    const onNextStar = vi.fn()
+    const { game } = startGame({ onNextStar })
+
+    expect(onNextStar).toHaveBeenNthCalledWith(
+      1,
+      { color: 'coral', tier: 1 },
+      'initial',
+    )
+
+    expect(game.swapCurrentAndNext()).toBe(true)
+    expect(onNextStar).toHaveBeenNthCalledWith(
+      2,
+      { color: 'coral', tier: 1 },
+      'swapped',
+    )
+
+    game.dropAt(210)
+    expect(onNextStar).toHaveBeenNthCalledWith(
+      3,
+      { color: 'coral', tier: 1 },
+      'generated',
+    )
+    game.destroy()
+  })
 
   it.each(['resolve', 'reject'] as const)(
     'continues the first intended drop after the motion gate %s',
@@ -392,7 +424,10 @@ describe('BubbleStarGame', () => {
     expect(game.swapCurrentAndNext()).toBe(false)
     game.setPreviewEnabled(true)
     expect(game.swapCurrentAndNext()).toBe(true)
-    expect(onNextStar).toHaveBeenLastCalledWith({ color: 'coral', tier: 1 })
+    expect(onNextStar).toHaveBeenLastCalledWith(
+      { color: 'coral', tier: 1 },
+      'swapped',
+    )
     game.dropAt(-1_000)
     expect(matter.api.Bodies.circle).toHaveBeenLastCalledWith(38, 70, 38, expect.any(Object))
     game.destroy()

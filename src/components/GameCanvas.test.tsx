@@ -86,7 +86,7 @@ describe('GameCanvas', () => {
 
     view.rerender(<GameCanvas {...props(next)} />)
     options.onScore(7)
-    options.onNextStar({ color: 'sky', tier: 2 })
+    options.onNextStar({ color: 'sky', tier: 2 }, 'generated')
     options.onGameOver()
 
     expect(constructor).toHaveBeenCalledOnce()
@@ -94,7 +94,10 @@ describe('GameCanvas', () => {
     expect(first.onNextStar).not.toHaveBeenCalled()
     expect(first.onGameOver).not.toHaveBeenCalled()
     expect(next.onScore).toHaveBeenCalledWith(7)
-    expect(next.onNextStar).toHaveBeenCalledWith({ color: 'sky', tier: 2 })
+    expect(next.onNextStar).toHaveBeenCalledWith(
+      { color: 'sky', tier: 2 },
+      'generated',
+    )
     expect(next.onGameOver).toHaveBeenCalledOnce()
   })
 

@@ -38,9 +38,11 @@ const DROP_COOLDOWN_MS = 450
 const COMBO_WINDOW_MS = 3_000
 const PREVIEW_Y = 70
 
+export type NextStarUpdateReason = 'initial' | 'generated' | 'swapped'
+
 export interface BubbleStarGameOptions {
   onScore: (delta: number) => void
-  onNextStar: (star: StarKind) => void
+  onNextStar: (star: StarKind, reason: NextStarUpdateReason) => void
   onGameOver: () => void
   muted: boolean
   previewEnabled: boolean
@@ -134,7 +136,7 @@ export class BubbleStarGame {
     }
 
     this.resizeCanvas()
-    this.options.onNextStar(this.nextStar)
+    this.options.onNextStar(this.nextStar, 'initial')
     this.animationFrameId = requestAnimationFrame(this.animate)
   }
 
@@ -192,7 +194,7 @@ export class BubbleStarGame {
       this.previewX,
       getStarTier(this.currentStar.tier).radius,
     )
-    this.options.onNextStar(this.nextStar)
+    this.options.onNextStar(this.nextStar, 'swapped')
     return true
   }
 
@@ -295,7 +297,7 @@ export class BubbleStarGame {
     this.nextStar = generated.star
     this.generationState = generated.state
     this.previewX = this.clampForRadius(this.previewX, getStarTier(this.currentStar.tier).radius)
-    this.options.onNextStar(this.nextStar)
+    this.options.onNextStar(this.nextStar, 'generated')
   }
 
   private readonly animate = (realNow: number): void => {
