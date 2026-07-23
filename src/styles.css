@@ -170,13 +170,22 @@ button:focus-visible {
 }
 
 .page-shell--playing {
-  --safe-top: env(safe-area-inset-top, 0px);
-  --pipe-mouth-top: max(31px, calc(var(--safe-top) + 23px));
-  --pipe-mouth-bottom: calc(var(--pipe-mouth-top) + 19px);
+  --safe-top: 0px;
+  --pipe-mouth-top: 31px;
+  --pipe-mouth-bottom: 50px;
   --hud-height: calc(var(--pipe-mouth-bottom) + 34px);
   height: 100vh;
   overflow: hidden;
   padding: 0 16px 16px;
+}
+
+@supports (top: max(0px, env(safe-area-inset-top, 0px))) {
+  .page-shell--playing {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --pipe-mouth-top: max(31px, calc(var(--safe-top) + 23px));
+    --pipe-mouth-bottom: calc(var(--pipe-mouth-top) + 19px);
+    --hud-height: calc(var(--pipe-mouth-bottom) + 34px);
+  }
 }
 
 @supports (height: 100dvh) {

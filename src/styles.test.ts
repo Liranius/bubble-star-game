@@ -51,15 +51,26 @@ describe('playing layout styles', () => {
     expect(dynamicPlaying).toContain('height: 100dvh')
   })
 
-  it('binds the physical pipe geometry to the playing shell and pipe parts', () => {
+  it('provides compact pipe geometry before gated safe-area enhancement', () => {
     const playing = compact(rule('.page-shell--playing'))
+    const safeAreaSupport = findBlock(
+      styles,
+      /@supports\s*\(\s*top\s*:\s*max\(\s*0px\s*,\s*env\(\s*safe-area-inset-top\s*,\s*0px\s*\)\s*\)\s*\)/,
+    )
+    const enhancedPlaying = compact(rule('.page-shell--playing', safeAreaSupport))
     const stem = compact(rule('.pipe-preview__stem'))
     const mouth = compact(rule('.pipe-preview__mouth'))
 
-    expect(playing).toContain('--safe-top: env(safe-area-inset-top, 0px)')
-    expect(playing).toContain('--pipe-mouth-top: max(31px, calc(var(--safe-top) + 23px))')
-    expect(playing).toContain('--pipe-mouth-bottom: calc(var(--pipe-mouth-top) + 19px)')
+    expect(playing).toContain('--safe-top: 0px')
+    expect(playing).toContain('--pipe-mouth-top: 31px')
+    expect(playing).toContain('--pipe-mouth-bottom: 50px')
     expect(playing).toContain('--hud-height: calc(var(--pipe-mouth-bottom) + 34px)')
+    expect(playing).not.toContain('env(')
+    expect(playing).not.toContain('max(')
+    expect(enhancedPlaying).toContain('--safe-top: env(safe-area-inset-top, 0px)')
+    expect(enhancedPlaying).toContain('--pipe-mouth-top: max(31px, calc(var(--safe-top) + 23px))')
+    expect(enhancedPlaying).toContain('--pipe-mouth-bottom: calc(var(--pipe-mouth-top) + 19px)')
+    expect(enhancedPlaying).toContain('--hud-height: calc(var(--pipe-mouth-bottom) + 34px)')
     expect(playing).toContain('padding: 0 16px 16px')
     expect(stem).toContain('top: 0')
     expect(mouth).toContain('top: var(--pipe-mouth-top)')

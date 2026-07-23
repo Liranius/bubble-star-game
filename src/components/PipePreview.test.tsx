@@ -1,8 +1,57 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PipePreview } from './PipePreview'
 
-afterEach(cleanup)
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
+
+const changeableMediaQuery = (initialMatches: boolean) => {
+  let matches = initialMatches
+  let onchange: ((this: MediaQueryList, event: MediaQueryListEvent) => void) | null = null
+  const listeners = new Set<(event: MediaQueryListEvent) => void>()
+  const query = {
+    get matches() { return matches },
+    media: REDUCED_MOTION_QUERY,
+    get onchange() { return onchange },
+    set onchange(listener) { onchange = listener },
+    addListener(listener: (event: MediaQueryListEvent) => void) {
+      listeners.add(listener)
+    },
+    removeListener(listener: (event: MediaQueryListEvent) => void) {
+      listeners.delete(listener)
+    },
+    addEventListener(type: string, listener: EventListener) {
+      if (type === 'change') listeners.add(listener as (event: MediaQueryListEvent) => void)
+    },
+    removeEventListener(type: string, listener: EventListener) {
+      if (type === 'change') listeners.delete(listener as (event: MediaQueryListEvent) => void)
+    },
+    dispatchEvent(event: Event) {
+      const changeEvent = event as MediaQueryListEvent
+      listeners.forEach(listener => listener(changeEvent))
+      onchange?.call(query as MediaQueryList, changeEvent)
+      return !event.defaultPrevented
+    },
+    setMatches(nextMatches: boolean) {
+      matches = nextMatches
+      const event = new Event('change') as MediaQueryListEvent
+      Object.defineProperties(event, {
+        matches: { value: nextMatches },
+        media: { value: REDUCED_MOTION_QUERY },
+      })
+      query.dispatchEvent(event)
+    },
+    listenerCount: () => listeners.size,
+  }
+  return query as MediaQueryList & {
+    setMatches: (matches: boolean) => void
+    listenerCount: () => number
+  }
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe('PipePreview', () => {
   it.each([
@@ -59,6 +108,45 @@ describe('PipePreview', () => {
     expect(onSwap).toHaveBeenCalledOnce()
   })
 
+  it('stops an active reveal before swapping in a replacement star', () => {
+    const onSwap = vi.fn()
+    const view = render(
+      <PipePreview
+        nextStar={{ color: 'sky', tier: 2 }}
+        showNext
+        revealId={1}
+        onSwap={onSwap}
+      />,
+    )
+    view.rerender(
+      <PipePreview
+        nextStar={{ color: 'sky', tier: 2 }}
+        showNext
+        revealId={2}
+        onSwap={onSwap}
+      />,
+    )
+    expect(view.container.querySelector('.pipe-preview__ball'))
+      .toHaveClass('pipe-preview__ball--revealing')
+
+    fireEvent.click(screen.getByRole('button', { name: /交换当前星星与待命星星/ }))
+
+    expect(onSwap).toHaveBeenCalledOnce()
+    expect(view.container.querySelector('.pipe-preview__ball'))
+      .not.toHaveClass('pipe-preview__ball--revealing')
+
+    view.rerender(
+      <PipePreview
+        nextStar={{ color: 'grape', tier: 3 }}
+        showNext
+        revealId={2}
+        onSwap={onSwap}
+      />,
+    )
+    expect(view.container.querySelector('.pipe-preview__ball'))
+      .not.toHaveClass('pipe-preview__ball--revealing')
+  })
+
   it('animates a new visible reveal id, but not a swap or re-enable', () => {
     const props = {
       nextStar: { color: 'sky', tier: 2 } as const,
@@ -92,5 +180,41 @@ describe('PipePreview', () => {
     view.rerender(<PipePreview {...props} showNext revealId={3} />)
     expect(view.container.querySelector('.pipe-preview__ball'))
       .not.toHaveClass('pipe-preview__ball--revealing')
+  })
+
+  it('tracks runtime reduced motion without replaying the same reveal', () => {
+    const mediaQuery = changeableMediaQuery(true)
+    vi.stubGlobal('matchMedia', vi.fn(() => mediaQuery))
+    const props = {
+      nextStar: { color: 'sky', tier: 2 } as const,
+      showNext: true,
+      revealId: 1,
+      onSwap: vi.fn(),
+    }
+    const view = render(<PipePreview {...props} />)
+
+    view.rerender(<PipePreview {...props} revealId={2} />)
+    expect(view.container.querySelector('.pipe-preview__ball'))
+      .not.toHaveClass('pipe-preview__ball--revealing')
+
+    act(() => mediaQuery.setMatches(false))
+    expect(view.container.querySelector('.pipe-preview__ball'))
+      .not.toHaveClass('pipe-preview__ball--revealing')
+
+    view.rerender(<PipePreview {...props} revealId={3} />)
+    expect(view.container.querySelector('.pipe-preview__ball'))
+      .toHaveClass('pipe-preview__ball--revealing')
+
+    act(() => mediaQuery.setMatches(true))
+    expect(view.container.querySelector('.pipe-preview__ball'))
+      .not.toHaveClass('pipe-preview__ball--revealing')
+
+    act(() => mediaQuery.setMatches(false))
+    expect(view.container.querySelector('.pipe-preview__ball'))
+      .not.toHaveClass('pipe-preview__ball--revealing')
+    expect(mediaQuery.listenerCount()).toBe(1)
+
+    view.unmount()
+    expect(mediaQuery.listenerCount()).toBe(0)
   })
 })

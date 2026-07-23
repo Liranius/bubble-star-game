@@ -12,6 +12,17 @@ export const PIPE_PREVIEW_DIAMETERS: Record<StarTier, number> = {
   3: 50,
 }
 
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
+
+const initiallyPrefersReducedMotion = () => {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  try {
+    return window.matchMedia(REDUCED_MOTION_QUERY).matches
+  } catch {
+    return false
+  }
+}
+
 export interface PipePreviewProps {
   nextStar: StarKind
   showNext: boolean
@@ -27,15 +38,43 @@ export function PipePreview({
 }: PipePreviewProps) {
   const lastSeenRevealId = useRef(revealId)
   const [animatingRevealId, setAnimatingRevealId] = useState<number | null>(null)
+  const [reducedMotion, setReducedMotion] = useState(initiallyPrefersReducedMotion)
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+
+    let mediaQuery: MediaQueryList
+    try {
+      mediaQuery = window.matchMedia(REDUCED_MOTION_QUERY)
+    } catch {
+      return
+    }
+
+    const handleChange = (event: MediaQueryListEvent) => {
+      setReducedMotion(event.matches)
+      if (event.matches) setAnimatingRevealId(null)
+    }
+
+    setReducedMotion(mediaQuery.matches)
+    if (mediaQuery.matches) setAnimatingRevealId(null)
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', handleChange)
+      return () => mediaQuery.removeEventListener('change', handleChange)
+    }
+
+    mediaQuery.addListener(handleChange)
+    return () => mediaQuery.removeListener(handleChange)
+  }, [])
+
   useEffect(() => {
     const isNewReveal = revealId !== lastSeenRevealId.current
     lastSeenRevealId.current = revealId
-    if (!showNext) {
+    if (!showNext || reducedMotion) {
       setAnimatingRevealId(null)
     } else if (isNewReveal) {
       setAnimatingRevealId(revealId)
     }
-  }, [revealId, showNext])
+  }, [reducedMotion, revealId, showNext])
 
   const revealing = showNext && animatingRevealId === revealId
   const color = getStarColor(nextStar.color)
@@ -68,7 +107,10 @@ export function PipePreview({
           className="pipe-preview__swap"
           type="button"
           aria-label={`交换当前星星与待命星星：${getStarName(nextStar)}`}
-          onClick={onSwap}
+          onClick={() => {
+            setAnimatingRevealId(null)
+            onSwap()
+          }}
         />
       )}
     </div>
