@@ -166,9 +166,13 @@ button:focus-visible {
 }
 
 .page-shell--playing {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --pipe-mouth-top: max(31px, calc(var(--safe-top) + 23px));
+  --pipe-mouth-bottom: calc(var(--pipe-mouth-top) + 19px);
+  --hud-height: calc(var(--pipe-mouth-bottom) + 34px);
   height: 100vh;
   overflow: hidden;
-  padding: 16px;
+  padding: 0 16px 16px;
 }
 
 @supports (height: 100dvh) {
@@ -179,19 +183,18 @@ button:focus-visible {
 
 .page-shell--playing .app-shell {
   display: grid;
-  grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--hud-height) minmax(0, 1fr);
   width: min(100%, 760px);
   height: 100%;
   margin-inline: auto;
-  gap: 22px;
+  gap: 0;
 }
 
-.game-slot {
-  display: grid;
+.hud-region {
+  z-index: 2;
   min-width: 0;
   min-height: 0;
-  place-items: center;
-  container-type: size;
 }
 
 .page-shell [inert] {
@@ -205,9 +208,12 @@ button:focus-visible {
   height: 100%;
 }
 
-.hud-region {
+.game-slot {
+  display: grid;
   min-width: 0;
   min-height: 0;
+  place-items: center;
+  container-type: size;
 }
 
 .hud-score {
@@ -372,7 +378,11 @@ button:focus-visible {
 
 @supports not (width: 1cqw) {
   .game-card {
-    width: min(100%, calc(65.625vh - 15.5px), 440px);
+    width: min(
+      100%,
+      calc(65.625vh - var(--hud-height) - 16px + 5.5px),
+      440px
+    );
   }
 }
 
@@ -576,18 +586,14 @@ button:focus-visible {
 
 @media (max-width: 760px) {
   .page-shell--playing {
-    padding:
-      max(8px, env(safe-area-inset-top))
-      max(8px, env(safe-area-inset-right))
-      max(8px, env(safe-area-inset-bottom))
-      max(8px, env(safe-area-inset-left));
+    padding-top: 0;
+    padding-right: max(8px, env(safe-area-inset-right));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    padding-left: max(8px, env(safe-area-inset-left));
   }
 
   .page-shell--playing .app-shell {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 56px minmax(0, 1fr);
     width: 100%;
-    gap: 8px;
   }
 
   .settings-button span {
@@ -609,7 +615,7 @@ button:focus-visible {
     .game-card {
       width: min(
         100%,
-        calc(65.625vh - 49.0625px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),
+        calc(65.625vh - var(--hud-height) - max(8px, env(safe-area-inset-bottom)) + 3.4375px),
         440px
       );
     }

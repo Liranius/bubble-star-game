@@ -14,10 +14,10 @@ describe('container-query unit fallback', () => {
 
     expect(fallbackDeclarations).toHaveLength(2)
     expect(fallbackDeclarations[0]).toContain(
-      'width: min(100%, calc(65.625vh - 15.5px), 440px)',
+      'calc(65.625vh - var(--hud-height) - 16px + 5.5px)',
     )
     expect(fallbackDeclarations[1]).toContain(
-      'calc(65.625vh - 49.0625px - env(safe-area-inset-top) - env(safe-area-inset-bottom))',
+      'calc(65.625vh - var(--hud-height) - max(8px, env(safe-area-inset-bottom)) + 3.4375px)',
     )
     expect(fallbackDeclarations.join('\n')).not.toContain('max-height')
   })
@@ -116,7 +116,7 @@ describe('responsive interface polish', () => {
     expect(playingShell).toContain('overflow: hidden')
     expect(styles).toContain('aspect-ratio: 420 / 640')
     expect(styles).toContain(
-      'calc(65.625vh - 49.0625px - env(safe-area-inset-top) - env(safe-area-inset-bottom))',
+      'calc(65.625vh - var(--hud-height) - max(8px, env(safe-area-inset-bottom)) + 3.4375px)',
     )
   })
 })
