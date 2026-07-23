@@ -191,7 +191,7 @@ describe('App', () => {
     render(<App />)
 
     expect(screen.queryByRole('heading', { name: '气泡星星' })).not.toBeInTheDocument()
-    expect(screen.getByText('最高分').nextSibling).toHaveTextContent('0')
+    expect(screen.getByLabelText('最高分 0')).toHaveTextContent('0')
     expect(localStorage.getItem(HIGH_SCORE_KEY)).toBeNull()
   })
 
@@ -200,11 +200,11 @@ describe('App', () => {
     localStorage.setItem(HIGH_SCORE_KEY, '40')
     render(<App />)
 
-    expect(screen.getByText('最高分').nextSibling).toHaveTextContent('40')
+    expect(screen.getByLabelText('最高分 40')).toHaveTextContent('40')
     fireEvent.click(screen.getByRole('button', { name: 'test score 30' }))
-    expect(screen.getByText('最高分').nextSibling).toHaveTextContent('40')
+    expect(screen.getByLabelText('最高分 40')).toHaveTextContent('40')
     fireEvent.click(screen.getByRole('button', { name: 'test score 20' }))
-    expect(screen.getByText('最高分').nextSibling).toHaveTextContent('50')
+    expect(screen.getByLabelText('最高分 50')).toHaveTextContent('50')
     expect(localStorage.getItem(HIGH_SCORE_KEY)).toBe('50')
   })
 
@@ -217,7 +217,7 @@ describe('App', () => {
     const dialog = screen.getByRole('dialog', { name: '游戏结束' })
     expect(dialog).toHaveTextContent('本局分数30')
     expect(dialog).toHaveTextContent('最高纪录30')
-    expect(screen.getByText('最高分').nextSibling).toHaveTextContent('30')
+    expect(screen.getByLabelText('最高分 30')).toHaveTextContent('30')
     expect(localStorage.getItem(HIGH_SCORE_KEY)).toBe('30')
   })
 
@@ -252,7 +252,8 @@ describe('App', () => {
       previewEnabled: false,
     }))
     expect(gameMounts.value).toBe(1)
-    expect(screen.getByText('已隐藏')).toBeInTheDocument()
+    expect(screen.getByLabelText('下一颗已隐藏')).toBeInTheDocument()
+    expect(screen.queryByText('已隐藏')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /交换/ })).not.toBeInTheDocument()
   })
 
@@ -280,7 +281,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '再玩一次' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByText('最高分').nextSibling).toHaveTextContent('30')
+    expect(screen.getByLabelText('最高分 30')).toHaveTextContent('30')
     expect(canvasProps.at(-1)?.restartKey).toBe(1)
   })
 
@@ -328,7 +329,9 @@ describe('App', () => {
     localStorage.setItem(HAS_STARTED_KEY, '1')
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'test next star' }))
-    expect(screen.getByText('湖蓝 · 二阶')).toBeInTheDocument()
+    expect(screen.getByRole('button', {
+      name: '交换当前星星与待命星星：湖蓝 · 二阶',
+    })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /交换当前星星与待命星星/ }))
     expect(swapCurrentAndNext).toHaveBeenCalledOnce()

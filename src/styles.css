@@ -201,8 +201,8 @@ button:focus-visible {
 
 .game-hud {
   position: relative;
-  display: grid;
-  gap: 12px;
+  width: 100%;
+  height: 100%;
 }
 
 .hud-region {
@@ -210,116 +210,142 @@ button:focus-visible {
   min-height: 0;
 }
 
-.score-card,
-.next-card {
+.hud-score {
+  position: absolute;
+  z-index: 5;
+  top: var(--safe-top);
+  left: 0;
   display: grid;
+  width: calc(50% - 35px);
+  height: calc(var(--pipe-mouth-bottom) - var(--safe-top));
   place-items: center;
-  min-height: 112px;
-  padding: 16px;
-  border: 3px solid rgb(49 87 44 / 14%);
-  border-radius: 24px;
-  background: rgb(255 250 240 / 92%);
-  box-shadow: 0 10px 0 rgb(49 87 44 / 12%);
 }
 
-.score-card span,
-.next-card > span {
-  font-size: 0.82rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-}
-
-.score-card strong {
+.hud-score strong {
   color: var(--coral-red);
-  font-size: 2.25rem;
+  font-size: clamp(1.25rem, 5vw, 2rem);
   line-height: 1;
 }
 
-.score-card--single {
-  grid-template-columns: 1fr;
-}
-
-.next-card {
-  grid-template-columns: 58px 1fr;
-  grid-template-areas: "star name";
-  row-gap: 8px;
-}
-
-.next-card > span {
-  grid-area: label;
-}
-
-.next-card strong {
-  grid-area: name;
-}
-
-.next-card--swap {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(6px, 1.8vw, 12px);
-  border-radius: 24px;
-}
-
-.next-card__label {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.next-card--swap:focus-visible {
-  outline: 4px solid rgb(113 97 217 / 42%);
-  outline-offset: 3px;
-}
-
-.next-card--hidden {
-  display: grid;
-  grid-template-columns: 1fr;
-  grid-template-areas: "mode";
-  place-items: center;
-}
-
-.next-card--hidden strong {
-  grid-area: mode;
-}
-
-.star-preview {
-  grid-area: star;
-  position: relative;
-  width: 46px;
-  aspect-ratio: 1;
-  border: 3px solid rgb(255 255 255 / 88%);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--star-fill) 28%, transparent);
-  box-shadow:
-    inset 5px 5px 8px rgb(255 255 255 / 58%),
-    inset -4px -5px 8px color-mix(in srgb, var(--star-accent) 28%, transparent);
-}
-
-.star-preview__tier {
+.pipe-preview {
   position: absolute;
-  z-index: 1;
+  z-index: 4;
+  inset: 0 auto auto 50%;
+  width: 70px;
+  height: var(--hud-height);
+  transform: translateX(-50%);
+}
+
+.pipe-preview__stem {
+  position: absolute;
+  z-index: 2;
   top: 0;
-  right: 0;
-  min-width: 18px;
-  padding: 1px 3px;
-  border: 2px solid var(--paper);
-  border-radius: 999px;
-  color: var(--paper);
-  background: var(--coral-red);
-  font-size: 0.56rem;
-  font-weight: 900;
-  line-height: 1.2;
-  text-align: center;
-  box-shadow: 0 2px 0 rgb(40 51 95 / 18%);
+  left: 8px;
+  width: 54px;
+  height: calc(var(--pipe-mouth-top) + 6px);
+  border: 3px solid #176b3c;
+  border-top: 0;
+  background: linear-gradient(90deg, #31a95d 0 18%, #79e59a 28% 45%, #3fbd69 58% 100%);
 }
 
-.star-preview::before {
+.pipe-preview__mouth {
   position: absolute;
-  inset: 19%;
+  z-index: 4;
+  top: var(--pipe-mouth-top);
+  left: 0;
+  width: 70px;
+  height: 19px;
+  border: 3px solid #176b3c;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #269b50 0 16%, #86eea5 27% 43%, #47c872 58% 100%);
+}
+
+.pipe-preview__ball {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--pipe-mouth-bottom) - var(--preview-ball-offset));
+  left: 50%;
+  width: var(--preview-ball-size);
+  height: var(--preview-ball-size);
+  border: 3px solid rgb(255 255 255 / 90%);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--star-fill) 32%, transparent);
+  box-shadow:
+    inset 5px 5px 8px rgb(255 255 255 / 62%),
+    inset -4px -5px 8px color-mix(in srgb, var(--star-accent) 30%, transparent);
+  transform: translateX(-50%);
+}
+
+.pipe-preview__ball::after {
+  position: absolute;
+  inset: 16%;
   background: var(--star-fill);
   clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 94%, 50% 72%, 21% 94%, 32% 57%, 2% 35%, 39% 35%);
   content: "";
   filter: drop-shadow(0 2px 1px var(--star-accent));
+}
+
+.pipe-preview__ball--revealing {
+  animation: pipe-preview-reveal 0.5s linear both;
+}
+
+@keyframes pipe-preview-reveal {
+  from {
+    transform: translate(-50%, calc(-1 * var(--preview-ball-size)));
+  }
+  to {
+    transform: translate(-50%, 0);
+  }
+}
+
+.pipe-preview--empty .pipe-preview__ball {
+  visibility: hidden;
+}
+
+.pipe-preview__swap {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  width: 100%;
+  height: var(--hud-height);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.pipe-preview__swap:hover,
+.pipe-preview__swap:active {
+  filter: none;
+  transform: none;
+}
+
+.hud-settings-button {
+  position: absolute;
+  z-index: 5;
+  top: calc(var(--pipe-mouth-bottom) - 42px);
+  right: 0;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  place-items: center;
+  color: #31572c;
+  border: 3px solid rgb(255 255 255 / 75%);
+  border-radius: 14px;
+  background: linear-gradient(145deg, #ffe57f, #ffc94f);
+  box-shadow: 0 5px 0 #d99c3f;
+}
+
+.hud-settings-button svg {
+  width: 25px;
+  height: 25px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pipe-preview__ball--revealing {
+    animation: none;
+  }
 }
 
 .settings-button {
@@ -331,15 +357,6 @@ button:focus-visible {
   padding: 10px 18px;
   background: var(--warm-yellow);
   box-shadow: 0 6px 0 #d99c3f;
-}
-
-.hud-action-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 10px;
 }
 
 .game-card {
@@ -573,90 +590,12 @@ button:focus-visible {
     gap: 8px;
   }
 
-  .game-hud {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    height: 56px;
-    gap: 5px;
-  }
-
-  .score-card,
-  .next-card {
-    min-width: 0;
-    min-height: 56px;
-    height: 56px;
-    padding: 4px;
-    border-width: 2px;
-    border-radius: 14px;
-    box-shadow: 0 3px 0 rgb(40 51 95 / 12%);
-  }
-
-  .score-card span,
-  .next-card > span {
-    font-size: 0.62rem;
-    letter-spacing: 0;
-  }
-
-  .score-card strong {
-    font-size: 1.25rem;
-  }
-
-  .next-card {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr);
-    grid-template-areas: "star";
-    gap: 1px;
-  }
-
-  .next-card--swap {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas: "star name";
-    gap: clamp(6px, 1.8vw, 12px);
-    border-radius: 14px;
-  }
-
   .settings-button span {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-  }
-
-  .next-card--hidden {
-    grid-template-areas: "mode";
-    grid-template-rows: 1fr;
-  }
-
-  .next-card--hidden strong {
-    position: static;
-    grid-area: mode;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
-  }
-
-  .star-preview {
-    width: auto;
-    height: 100%;
-    min-width: 0;
-    min-height: 0;
-    max-width: 100%;
-    max-height: 100%;
-  }
-
-  .hud-action-button {
-    min-width: 26px;
-    min-height: 26px;
-    height: 56px;
-    padding: 0;
-    border-radius: 14px;
-    box-shadow: 0 3px 0 rgb(40 51 95 / 12%);
-  }
-
-  .hud-action-button svg {
-    width: 20px;
-    height: 20px;
   }
 
   .game-card {

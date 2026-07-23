@@ -1,9 +1,13 @@
-export function SettingsIcon() {
+export interface SettingsIconProps {
+  size?: number
+}
+
+export function SettingsIcon({ size = 20 }: SettingsIconProps) {
   return (
     <svg
       viewBox="0 0 24 24"
-      width="20"
-      height="20"
+      width={size}
+      height={size}
       aria-hidden="true"
       fill="none"
     >

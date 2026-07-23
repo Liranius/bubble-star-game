@@ -5,25 +5,28 @@ import { GameHUD } from './GameHUD'
 afterEach(cleanup)
 
 describe('GameHUD', () => {
-  it('shows one score, side-by-side preview content, and one settings action', () => {
+  it('shows a compact score, pipe preview, and settings action', () => {
     const onSwap = vi.fn()
     const onOpenSettings = vi.fn()
     render(
       <GameHUD
         displayedScore={80}
         nextStar={{ color: 'grape', tier: 3 }}
+        nextRevealId={0}
         showNext
         onSwap={onSwap}
         onOpenSettings={onOpenSettings}
       />,
     )
 
-    expect(screen.getAllByText('最高分')).toHaveLength(1)
-    expect(screen.queryByText('下一个')).not.toBeInTheDocument()
-    expect(screen.getByText('葡萄紫 · 三阶')).toBeInTheDocument()
-    const swap = screen.getByRole('button', { name: /交换当前星星与待命星星/ })
+    expect(screen.queryByText('最高分')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('最高分 80')).toHaveTextContent('80')
+    expect(screen.queryByText(/葡萄紫|三阶|下一个/)).not.toBeInTheDocument()
+    const swap = screen.getByRole('button', {
+      name: '交换当前星星与待命星星：葡萄紫 · 三阶',
+    })
     const settings = screen.getByRole('button', { name: '设置' })
-    expect(settings.querySelector('svg')).toHaveAttribute('viewBox', '0 0 24 24')
+    expect(settings.querySelector('svg')).toHaveAttribute('width', '25')
     fireEvent.click(swap)
     fireEvent.click(settings)
     expect(onSwap).toHaveBeenCalledOnce()
@@ -35,14 +38,15 @@ describe('GameHUD', () => {
       <GameHUD
         displayedScore={0}
         nextStar={{ color: 'grape', tier: 3 }}
+        nextRevealId={0}
         showNext={false}
         onSwap={vi.fn()}
         onOpenSettings={vi.fn()}
       />,
     )
 
-    expect(screen.getByText('已隐藏')).toBeInTheDocument()
-    expect(screen.queryByText(/葡萄紫|三阶/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('下一颗已隐藏')).toBeInTheDocument()
+    expect(screen.queryByText(/葡萄紫|三阶|已隐藏/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /交换/ })).not.toBeInTheDocument()
   })
 })

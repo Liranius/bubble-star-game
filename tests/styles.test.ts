@@ -23,53 +23,64 @@ describe('container-query unit fallback', () => {
   })
 })
 
-describe('next-star preview sizing', () => {
-  it('uses one maximum size and shrinks within the phone card drawing row', () => {
-    const previewDeclarations = [
-      ...styles.matchAll(/\.star-preview\s*\{([^}]*)\}/g),
-    ].map((match) => match[1].replace(/\s+/g, ' ').trim())
-    const nextCardDeclarations = [
-      ...styles.matchAll(/\.next-card\s*\{([^}]*)\}/g),
-    ].map((match) => match[1].replace(/\s+/g, ' ').trim())
+describe('pipe preview styling', () => {
+  it('uses a 70px pipe and mouth without an exit shadow or indentation', () => {
+    const pipe = styles
+      .match(/\.pipe-preview\s*\{([^}]*)\}/)?.[1]
+      .replace(/\s+/g, ' ')
+      .trim() ?? ''
+    const mouth = styles
+      .match(/\.pipe-preview__mouth\s*\{([^}]*)\}/)?.[1]
+      .replace(/\s+/g, ' ')
+      .trim() ?? ''
 
-    expect(previewDeclarations).toHaveLength(2)
-    expect(previewDeclarations[0]).toContain('width: 46px')
-    expect(previewDeclarations[1]).toContain('width: auto')
-    expect(previewDeclarations[1]).toContain('height: 100%')
-    expect(previewDeclarations[1]).toContain('max-width: 100%')
-    expect(previewDeclarations[1]).toContain('max-height: 100%')
-    expect(nextCardDeclarations.at(-1)).toContain(
-      'grid-template-rows: minmax(0, 1fr)',
-    )
-    expect(styles).not.toContain('.star-preview[data-tier="3"]')
+    expect(pipe).toContain('width: 70px')
+    expect(mouth).toContain('width: 70px')
+    expect(mouth).not.toContain('box-shadow')
+    expect(mouth).not.toContain('inset')
   })
 
-  it('keeps the hidden-preview placeholder visible in the phone HUD', () => {
-    const phoneMedia = styles.match(/@media\s*\(max-width:\s*760px\)\s*\{([\s\S]*)\n\}/)?.[1]
-    const modeLabelDeclarations = phoneMedia
-      ?.match(/\.next-card--hidden\s+strong\s*\{([^}]*)\}/)?.[1]
+  it('sizes, offsets, and reveals the ball from component variables', () => {
+    const ball = styles
+      .match(/\.pipe-preview__ball\s*\{([^}]*)\}/)?.[1]
       .replace(/\s+/g, ' ')
-      .trim()
+      .trim() ?? ''
+    const revealing = styles
+      .match(/\.pipe-preview__ball--revealing\s*\{([^}]*)\}/)?.[1]
+      .replace(/\s+/g, ' ')
+      .trim() ?? ''
 
-    expect(modeLabelDeclarations).toBeDefined()
-    expect(modeLabelDeclarations!).toContain('position: static')
-    expect(modeLabelDeclarations!).toContain('width: auto')
-    expect(modeLabelDeclarations!).toContain('height: auto')
-    expect(modeLabelDeclarations!).toContain('overflow: visible')
-    expect(modeLabelDeclarations!).toContain('clip-path: none')
+    expect(ball).toContain('top: calc(var(--pipe-mouth-bottom) - var(--preview-ball-offset))')
+    expect(ball).toContain('width: var(--preview-ball-size)')
+    expect(ball).toContain('height: var(--preview-ball-size)')
+    expect(revealing).toContain('animation: pipe-preview-reveal 0.5s linear both')
+  })
+
+  it('hides the ball while keeping the empty pipe', () => {
+    const empty = styles
+      .match(/\.pipe-preview--empty \.pipe-preview__ball\s*\{([^}]*)\}/)?.[1]
+      .replace(/\s+/g, ' ')
+      .trim() ?? ''
+
+    expect(empty).toContain('visibility: hidden')
   })
 })
 
 describe('responsive interface polish', () => {
-  it('keeps the next preview visual and label side by side', () => {
-    const swapDeclarations = styles
-      .match(/\.next-card--swap\s*\{([^}]*)\}/)?.[1]
+  it('keeps a 42px HUD settings action with a 25px icon', () => {
+    const button = styles
+      .match(/\.hud-settings-button\s*\{([^}]*)\}/)?.[1]
       .replace(/\s+/g, ' ')
-      .trim()
+      .trim() ?? ''
+    const icon = styles
+      .match(/\.hud-settings-button svg\s*\{([^}]*)\}/)?.[1]
+      .replace(/\s+/g, ' ')
+      .trim() ?? ''
 
-    expect(swapDeclarations).toBeDefined()
-    expect(swapDeclarations!).toContain('display: grid')
-    expect(swapDeclarations!).toContain('grid-template-columns: auto minmax(0, 1fr)')
+    expect(button).toContain('width: 42px')
+    expect(button).toContain('height: 42px')
+    expect(icon).toContain('width: 25px')
+    expect(icon).toContain('height: 25px')
   })
 
   it('keeps one compact settings action and 20px SVG on phones', () => {
@@ -83,36 +94,20 @@ describe('responsive interface polish', () => {
     expect(styles).toMatch(/\.settings-option__check/)
   })
 
-  it('styles every interface introduced by the roadmap work', () => {
+  it('keeps existing home interfaces and adds the pipe HUD', () => {
     expect(styles).toContain('.intro-screen__options')
     expect(styles).toContain('.intro-screen__record')
-    expect(styles).toContain('.score-card--single')
     expect(styles).toContain('.settings-button')
-    expect(styles).toContain('.next-card--swap')
-    expect(styles).toContain('.next-card--hidden')
+    expect(styles).toContain('.hud-score')
+    expect(styles).toContain('.pipe-preview__swap')
+    expect(styles).toContain('.hud-settings-button')
   })
 
-  it('keeps the preview badge compact and inside its card', () => {
-    const badge = styles.match(/\.star-preview__tier\s*\{([^}]*)\}/)?.[1] ?? ''
-
-    expect(badge).toContain('min-width: 18px')
-    expect(badge).toContain('padding: 1px 3px')
-    expect(badge).toContain('font-size: 0.56rem')
-    expect(badge).toContain('top: 0')
-    expect(badge).toContain('right: 0')
-  })
-
-  it('uses a three-column phone HUD and keeps its settings action usable', () => {
-    const phoneMedia = styles.match(/@media\s*\(max-width:\s*760px\)\s*\{([\s\S]*)\n\}/)?.[1] ?? ''
-    const gameHud = phoneMedia.match(/\.game-hud\s*\{([^}]*)\}/)?.[1] ?? ''
-    const hudActionButton = phoneMedia.match(/\.hud-action-button\s*\{([^}]*)\}/)?.[1] ?? ''
-    const hudActionIcon = phoneMedia.match(/\.hud-action-button\s+svg\s*\{([^}]*)\}/)?.[1] ?? ''
-
-    expect(gameHud).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))')
-    expect(hudActionButton).toContain('min-width: 26px')
-    expect(hudActionButton).toContain('min-height: 26px')
-    expect(hudActionIcon).toContain('width: 20px')
-    expect(hudActionIcon).toContain('height: 20px')
+  it('removes all legacy HUD classes', () => {
+    expect(styles).not.toContain('.score-card')
+    expect(styles).not.toContain('.next-card')
+    expect(styles).not.toContain('.star-preview')
+    expect(styles).not.toContain('.hud-action-button')
   })
 
   it('keeps the playing shell clipped and the canvas at the 420 / 640 ratio', () => {

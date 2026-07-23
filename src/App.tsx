@@ -157,6 +157,7 @@ export function App() {
           <GameHUD
             displayedScore={Math.max(score, highScore)}
             nextStar={nextStar}
+            nextRevealId={0}
             showNext={settings.showNext}
             onSwap={() => gameCanvasRef.current?.swapCurrentAndNext()}
             onOpenSettings={() => setSettingsOpen(true)}
