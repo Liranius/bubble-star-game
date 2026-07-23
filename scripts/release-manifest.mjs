@@ -8,6 +8,7 @@ import {
   rm,
 } from 'node:fs/promises'
 import path from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/
 const MANIFEST_NAME = 'release-manifest.json'
@@ -76,6 +77,32 @@ function sameFile(left, right) {
   return left.dev === right.dev && left.ino === right.ino
 }
 
+async function assertOwnedTempAtPath(temporaryPath, ownedMetadata) {
+  const sourceMetadata = await bigintLstat(temporaryPath)
+  if (
+    sourceMetadata.isSymbolicLink()
+    || !sourceMetadata.isFile()
+    || !sameFile(ownedMetadata, sourceMetadata)
+  ) {
+    throw new Error('release manifest temp identity changed before rename')
+  }
+}
+
+async function renameOwnedTemp(temporaryPath, manifestPath, ownedMetadata) {
+  const attempts = process.platform === 'win32' ? 20 : 1
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    await assertOwnedTempAtPath(temporaryPath, ownedMetadata)
+    try {
+      await rename(temporaryPath, manifestPath)
+      return
+    } catch (error) {
+      const retryable = error?.code === 'EPERM' || error?.code === 'EACCES'
+      if (!retryable || attempt === attempts - 1) throw error
+      await delay(5)
+    }
+  }
+}
+
 function errorAfterCleanup(primaryError, cleanupError, cleanupMessage) {
   if (primaryError && cleanupError) {
     return new AggregateError(
@@ -140,20 +167,27 @@ async function readRegularFile(filePath, unsafeMessage, initialMetadata) {
   return result
 }
 
-async function inspectAtomicRenameContext(root) {
-  const parent = path.dirname(root)
+async function validateReleaseRoot(root) {
+  const normalizedRoot = path.resolve(root)
   let rootMetadata
   try {
-    rootMetadata = await bigintLstat(root)
+    rootMetadata = await bigintLstat(normalizedRoot)
   } catch (error) {
-    throw new Error('failed to inspect release root for atomic manifest rename', {
+    throw new Error('failed to inspect release root', {
       cause: error,
     })
   }
-  if (rootMetadata.isSymbolicLink() || !rootMetadata.isDirectory()) {
-    throw new Error('release root must be a non-symbolic-link directory')
+  if (
+    rootMetadata.isSymbolicLink()
+    || !rootMetadata.isDirectory()
+    || !sameFile(rootMetadata, rootMetadata)
+  ) {
+    throw new Error(
+      'release root must be a non-symbolic-link directory with a stable identity',
+    )
   }
 
+  const parent = path.dirname(normalizedRoot)
   let parentMetadata
   try {
     parentMetadata = await bigintLstat(parent)
@@ -163,23 +197,31 @@ async function inspectAtomicRenameContext(root) {
       { cause: error },
     )
   }
-  if (parentMetadata.isSymbolicLink() || !parentMetadata.isDirectory()) {
+  if (
+    parentMetadata.isSymbolicLink()
+    || !parentMetadata.isDirectory()
+    || !sameFile(parentMetadata, parentMetadata)
+  ) {
     throw new Error(
-      'release root parent must be a non-symbolic-link directory',
+      'release root parent must be a non-symbolic-link directory with a stable identity',
     )
   }
+  if (sameFile(rootMetadata, parentMetadata)) {
+    throw new Error('filesystem root cannot be a release root')
+  }
   if (
-    typeof rootMetadata.dev !== 'bigint'
-    || typeof parentMetadata.dev !== 'bigint'
-    || rootMetadata.dev === 0n
-    || parentMetadata.dev === 0n
-    || rootMetadata.dev !== parentMetadata.dev
+    rootMetadata.dev !== parentMetadata.dev
   ) {
     throw new Error(
       'atomic release manifest rename requires root and parent on the same device',
     )
   }
-  return { parent, parentMetadata, rootMetadata }
+  return {
+    root: normalizedRoot,
+    rootMetadata,
+    parent,
+    parentMetadata,
+  }
 }
 
 function assertAllowedRootEntries(entries) {
@@ -235,15 +277,16 @@ async function listFiles(root, relative = '') {
 }
 
 export async function writeReleaseManifest(root, commitSha) {
-  const initialContext = await inspectAtomicRenameContext(root)
-  const manifestPath = path.join(root, MANIFEST_NAME)
+  const normalizedRoot = path.resolve(root)
+  const initialContext = await validateReleaseRoot(normalizedRoot)
+  const manifestPath = path.join(normalizedRoot, MANIFEST_NAME)
   await assertManifestIsRegular(manifestPath, true)
   const manifest = {
     schemaVersion: 1,
     commitSha: validateCommitSha(commitSha),
-    files: await listFiles(root),
+    files: await listFiles(normalizedRoot),
   }
-  const confirmedContext = await inspectAtomicRenameContext(root)
+  const confirmedContext = await validateReleaseRoot(normalizedRoot)
   if (
     !sameFile(initialContext.rootMetadata, confirmedContext.rootMetadata)
     || !sameFile(initialContext.parentMetadata, confirmedContext.parentMetadata)
@@ -271,8 +314,25 @@ export async function writeReleaseManifest(root, commitSha) {
 
   const failures = []
   let renamed = false
+  let ownedMetadata
   try {
+    ownedMetadata = await temporaryHandle.stat({ bigint: true })
+    if (!ownedMetadata.isFile() || !sameFile(ownedMetadata, ownedMetadata)) {
+      throw new Error('release manifest temp must have a stable file identity')
+    }
     await temporaryHandle.writeFile(`${JSON.stringify(manifest, null, 2)}\n`)
+    await renameOwnedTemp(temporaryPath, manifestPath, ownedMetadata)
+    renamed = true
+    const destinationMetadata = await bigintLstat(manifestPath)
+    if (
+      destinationMetadata.isSymbolicLink()
+      || !destinationMetadata.isFile()
+      || !sameFile(ownedMetadata, destinationMetadata)
+    ) {
+      throw new Error(
+        'release manifest destination does not match owned temp',
+      )
+    }
   } catch (error) {
     failures.push(error)
   }
@@ -281,20 +341,19 @@ export async function writeReleaseManifest(root, commitSha) {
   } catch (error) {
     failures.push(error)
   }
-  if (failures.length === 0) {
-    try {
-      await rename(temporaryPath, manifestPath)
-      renamed = true
-    } catch (error) {
-      failures.push(error)
-    }
-  }
 
-  if (ownsTemporaryPath && !renamed) {
+  if (ownsTemporaryPath && !renamed && ownedMetadata) {
     try {
-      await rm(temporaryPath, { force: true })
+      const currentMetadata = await bigintLstat(temporaryPath)
+      if (
+        !currentMetadata.isSymbolicLink()
+        && currentMetadata.isFile()
+        && sameFile(ownedMetadata, currentMetadata)
+      ) {
+        await rm(temporaryPath, { force: true })
+      }
     } catch (error) {
-      failures.push(error)
+      if (error?.code !== 'ENOENT') failures.push(error)
     }
   }
   if (failures.length === 1) throw failures[0]
@@ -309,9 +368,13 @@ export async function writeReleaseManifest(root, commitSha) {
 }
 
 export async function verifyRelease(root, expectedSha) {
+  const normalizedRoot = path.resolve(root)
+  await validateReleaseRoot(normalizedRoot)
   const expected = validateCommitSha(expectedSha)
-  assertAllowedRootEntries(await readdir(root, { withFileTypes: true }))
-  const manifestPath = path.join(root, MANIFEST_NAME)
+  assertAllowedRootEntries(
+    await readdir(normalizedRoot, { withFileTypes: true }),
+  )
+  const manifestPath = path.join(normalizedRoot, MANIFEST_NAME)
   const { contents } = await readRegularFile(
     manifestPath,
     'release manifest must be a regular file',
@@ -337,7 +400,7 @@ export async function verifyRelease(root, expectedSha) {
   const actual = {
     schemaVersion: 1,
     commitSha: expected,
-    files: await listFiles(root),
+    files: await listFiles(normalizedRoot),
   }
   if (JSON.stringify(actual) !== JSON.stringify(manifest)) {
     throw new Error('release manifest mismatch')

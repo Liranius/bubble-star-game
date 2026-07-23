@@ -57,6 +57,23 @@ async function manifestTemps(directory) {
   return (await readdir(directory)).filter(name => TEMP_PATTERN.test(name))
 }
 
+async function createDirectoryLinkOrSkip(t, target, linkPath) {
+  try {
+    await symlink(
+      target,
+      linkPath,
+      process.platform === 'win32' ? 'junction' : 'dir',
+    )
+    return true
+  } catch (error) {
+    if (error?.code === 'EPERM') {
+      t.skip('Windows does not permit creating directory links in this environment')
+      return false
+    }
+    throw error
+  }
+}
+
 test('accepts only canonical commit SHAs', () => {
   assert.equal(validateCommitSha(SHA), SHA)
   for (const value of ['main', '../main', 'A'.repeat(40), 'a'.repeat(39)]) {
@@ -130,6 +147,69 @@ test('supports concurrent manifest writers without release contamination', async
   assert.deepEqual(await manifestTemps(path.dirname(root)), [])
 })
 
+test('normalizes dot roots before concurrent writes', async () => {
+  const root = await fixture()
+  const parent = path.dirname(root)
+  const previousDirectory = process.cwd()
+  process.chdir(root)
+  try {
+    const [first, second] = await Promise.all([
+      writeReleaseManifest('.', SHA),
+      writeReleaseManifest('./.', SHA),
+    ])
+    assert.deepEqual(second, first)
+    assert.deepEqual(await verifyRelease('.', SHA), first)
+  } finally {
+    process.chdir(previousDirectory)
+  }
+  assert.deepEqual(await manifestTemps(root), [])
+  assert.deepEqual(await manifestTemps(parent), [])
+})
+
+test('normalizes trailing-dot roots before concurrent writes', async () => {
+  const root = await fixture()
+  const parent = path.dirname(root)
+  const previousDirectory = process.cwd()
+  process.chdir(parent)
+  try {
+    const [first, second] = await Promise.all([
+      writeReleaseManifest('release/.', SHA),
+      writeReleaseManifest('./release', SHA),
+    ])
+    assert.deepEqual(second, first)
+    assert.deepEqual(await verifyRelease('release/.', SHA), first)
+  } finally {
+    process.chdir(previousDirectory)
+  }
+  assert.deepEqual(await manifestTemps(root), [])
+  assert.deepEqual(await manifestTemps(parent), [])
+})
+
+test('rejects a filesystem root before reading its contents', async () => {
+  const filesystemRoot = path.parse(process.cwd()).root
+  const originalReaddir = fsPromises.readdir
+  let readdirCalls = 0
+  fsPromises.readdir = async () => {
+    readdirCalls += 1
+    throw new Error('filesystem root contents must not be read')
+  }
+  syncBuiltinESMExports()
+  try {
+    await assert.rejects(
+      () => writeReleaseManifest(filesystemRoot, SHA),
+      /filesystem root cannot be a release root/,
+    )
+    await assert.rejects(
+      () => verifyRelease(filesystemRoot, SHA),
+      /filesystem root cannot be a release root/,
+    )
+  } finally {
+    fsPromises.readdir = originalReaddir
+    syncBuiltinESMExports()
+  }
+  assert.equal(readdirCalls, 0)
+})
+
 test('rejects a non-directory release root before writing', async () => {
   const parent = await mkdtemp(path.join(os.tmpdir(), 'bubble-release-parent-'))
   const root = path.join(parent, 'release')
@@ -143,21 +223,22 @@ test('rejects a non-directory release root before writing', async () => {
 test('rejects a symbolic-link release root before writing', async t => {
   const target = await fixture()
   const root = path.join(path.dirname(target), 'release-link')
-  try {
-    await symlink(
-      target,
-      root,
-      process.platform === 'win32' ? 'junction' : 'dir',
-    )
-  } catch (error) {
-    if (error?.code === 'EPERM') {
-      t.skip('Windows does not permit creating directory links in this environment')
-      return
-    }
-    throw error
-  }
+  const created = await createDirectoryLinkOrSkip(t, target, root)
+  if (!created) return
   await assert.rejects(
     () => writeReleaseManifest(root, SHA),
+    /release root must be a non-symbolic-link directory/,
+  )
+})
+
+test('rejects verification through a symbolic-link release root', async t => {
+  const target = await fixture()
+  await writeReleaseManifest(target, SHA)
+  const root = path.join(path.dirname(target), 'verify-link')
+  const created = await createDirectoryLinkOrSkip(t, target, root)
+  if (!created) return
+  await assert.rejects(
+    () => verifyRelease(root, SHA),
     /release root must be a non-symbolic-link directory/,
   )
 })
@@ -352,6 +433,7 @@ test('preserves write, close, and cleanup failures together', async () => {
     const handle = await originalOpen(target, ...args)
     if (!TEMP_PATTERN.test(path.basename(target))) return handle
     return {
+      stat: handle.stat.bind(handle),
       async writeFile() {
         throw writeError
       },
@@ -405,6 +487,128 @@ test('does not clean a temp path after a successful rename', async () => {
   }
   assert.equal(cleanupCalls, 0)
   await verifyRelease(root, SHA)
+})
+
+test('keeps the owned temp handle open through rename and closes it', async () => {
+  const root = await fixture()
+  const originalOpen = fsPromises.open
+  const originalRename = fsPromises.rename
+  let closed = false
+  let renameObserved = false
+  fsPromises.open = async (target, ...args) => {
+    const handle = await originalOpen(target, ...args)
+    if (!TEMP_PATTERN.test(path.basename(target))) return handle
+    return {
+      stat: handle.stat.bind(handle),
+      writeFile: handle.writeFile.bind(handle),
+      async close() {
+        closed = true
+        await handle.close()
+      },
+    }
+  }
+  fsPromises.rename = async (...args) => {
+    renameObserved = true
+    assert.equal(closed, false)
+    return originalRename(...args)
+  }
+  syncBuiltinESMExports()
+  try {
+    await writeReleaseManifest(root, SHA)
+  } finally {
+    fsPromises.open = originalOpen
+    fsPromises.rename = originalRename
+    syncBuiltinESMExports()
+  }
+  assert.equal(renameObserved, true)
+  assert.equal(closed, true)
+  await verifyRelease(root, SHA)
+})
+
+test('rejects a foreign temp replacement before rename and closes the handle', async () => {
+  const root = await fixture()
+  const parent = path.dirname(root)
+  const originalOpen = fsPromises.open
+  const originalRename = fsPromises.rename
+  let temporaryPath
+  let detachedPath
+  let closed = false
+  fsPromises.open = async (target, ...args) => {
+    const handle = await originalOpen(target, ...args)
+    if (!TEMP_PATTERN.test(path.basename(target))) return handle
+    temporaryPath = target
+    detachedPath = `${target}.detached`
+    return {
+      stat: handle.stat.bind(handle),
+      async writeFile(contents) {
+        await handle.writeFile(contents)
+        await originalRename(target, detachedPath)
+        await writeFile(target, 'foreign temp')
+      },
+      async close() {
+        closed = true
+        await handle.close()
+      },
+    }
+  }
+  syncBuiltinESMExports()
+  try {
+    await assert.rejects(
+      () => writeReleaseManifest(root, SHA),
+      /release manifest temp identity changed before rename/,
+    )
+    assert.equal(await readFile(temporaryPath, 'utf8'), 'foreign temp')
+  } finally {
+    fsPromises.open = originalOpen
+    syncBuiltinESMExports()
+    await rm(temporaryPath, { force: true })
+    await rm(detachedPath, { force: true })
+  }
+  assert.equal(closed, true)
+  assert.deepEqual(await manifestTemps(parent), [])
+})
+
+test('rejects a foreign destination replacement after rename and closes the handle', async () => {
+  const root = await fixture()
+  const originalOpen = fsPromises.open
+  const originalRename = fsPromises.rename
+  let detachedPath
+  let destinationPath
+  let closed = false
+  fsPromises.open = async (target, ...args) => {
+    const handle = await originalOpen(target, ...args)
+    if (!TEMP_PATTERN.test(path.basename(target))) return handle
+    return {
+      stat: handle.stat.bind(handle),
+      writeFile: handle.writeFile.bind(handle),
+      async close() {
+        closed = true
+        await handle.close()
+      },
+    }
+  }
+  fsPromises.rename = async (source, destination) => {
+    detachedPath = `${source}.detached`
+    destinationPath = destination
+    await originalRename(source, detachedPath)
+    await writeFile(source, 'foreign destination')
+    await originalRename(source, destination)
+  }
+  syncBuiltinESMExports()
+  try {
+    await assert.rejects(
+      () => writeReleaseManifest(root, SHA),
+      /release manifest destination does not match owned temp/,
+    )
+    assert.equal(await readFile(destinationPath, 'utf8'), 'foreign destination')
+  } finally {
+    fsPromises.open = originalOpen
+    fsPromises.rename = originalRename
+    syncBuiltinESMExports()
+    await rm(detachedPath, { force: true })
+    await rm(destinationPath, { force: true })
+  }
+  assert.equal(closed, true)
 })
 
 test('rejects a case-folded release manifest alias', async () => {
