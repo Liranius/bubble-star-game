@@ -49,14 +49,15 @@ describe('container-query unit fallback', () => {
 })
 
 describe('pipe preview styling', () => {
-  it('uses a physical-top stem and a 70px cutout-aware mouth', () => {
+  it('uses a physical-top stem and a 124px cutout-aware mouth', () => {
     const stem = compact(rule('.pipe-preview__stem'))
     const mouth = compact(rule('.pipe-preview__mouth'))
 
     expect(stem).toContain('top: 0')
     expect(stem).toContain('height: calc(var(--pipe-mouth-top) + 6px)')
+    expect(stem).toContain('width: 114px')
     expect(mouth).toContain('top: var(--pipe-mouth-top)')
-    expect(mouth).toContain('width: 70px')
+    expect(mouth).toContain('width: 124px')
     expect(mouth).not.toContain('box-shadow')
     expect(mouth).not.toContain('inset')
   })
@@ -124,7 +125,7 @@ describe('responsive interface polish', () => {
     const mobilePlaying = compact(rule('.page-shell--playing', mobile))
 
     expect(playing).toContain('overflow: hidden')
-    expect(playing).toContain('--hud-height: calc(var(--pipe-mouth-bottom) + 34px)')
+    expect(playing).toContain('--hud-height: calc(var(--pipe-mouth-bottom) + 58px)')
     expect(gameSlot).toContain('container-type: size')
     expect(mobilePlaying)
       .toContain('padding-bottom: max(8px, env(safe-area-inset-bottom))')

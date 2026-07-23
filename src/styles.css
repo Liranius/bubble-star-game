@@ -173,7 +173,7 @@ button:focus-visible {
   --safe-top: 0px;
   --pipe-mouth-top: 31px;
   --pipe-mouth-bottom: 50px;
-  --hud-height: calc(var(--pipe-mouth-bottom) + 34px);
+  --hud-height: calc(var(--pipe-mouth-bottom) + 58px);
   height: 100vh;
   overflow: hidden;
   padding: 0 16px 16px;
@@ -184,7 +184,7 @@ button:focus-visible {
     --safe-top: env(safe-area-inset-top, 0px);
     --pipe-mouth-top: max(31px, calc(var(--safe-top) + 23px));
     --pipe-mouth-bottom: calc(var(--pipe-mouth-top) + 19px);
-    --hud-height: calc(var(--pipe-mouth-bottom) + 34px);
+    --hud-height: calc(var(--pipe-mouth-bottom) + 58px);
   }
 }
 
@@ -235,7 +235,7 @@ button:focus-visible {
   top: var(--safe-top);
   left: 0;
   display: grid;
-  width: calc(50% - 35px);
+  width: calc(50% - 62px);
   height: calc(var(--pipe-mouth-bottom) - var(--safe-top));
   place-items: center;
 }
@@ -250,17 +250,17 @@ button:focus-visible {
   position: absolute;
   z-index: 4;
   inset: 0 auto auto 50%;
-  width: 70px;
+  width: 124px;
   height: var(--hud-height);
   transform: translateX(-50%);
 }
 
 .pipe-preview__stem {
   position: absolute;
-  z-index: 2;
+  z-index: 4;
   top: 0;
-  left: 8px;
-  width: 54px;
+  left: 5px;
+  width: 114px;
   height: calc(var(--pipe-mouth-top) + 6px);
   border: 3px solid #176b3c;
   border-top: 0;
@@ -269,10 +269,10 @@ button:focus-visible {
 
 .pipe-preview__mouth {
   position: absolute;
-  z-index: 4;
+  z-index: 5;
   top: var(--pipe-mouth-top);
   left: 0;
-  width: 70px;
+  width: 124px;
   height: 19px;
   border: 3px solid #176b3c;
   border-radius: 5px;
@@ -359,6 +359,11 @@ button:focus-visible {
 .hud-settings-button svg {
   width: 25px;
   height: 25px;
+}
+
+.pipe-preview__swap,
+.hud-settings-button {
+  -webkit-tap-highlight-color: transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {

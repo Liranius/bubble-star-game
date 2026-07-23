@@ -64,17 +64,45 @@ describe('playing layout styles', () => {
     expect(playing).toContain('--safe-top: 0px')
     expect(playing).toContain('--pipe-mouth-top: 31px')
     expect(playing).toContain('--pipe-mouth-bottom: 50px')
-    expect(playing).toContain('--hud-height: calc(var(--pipe-mouth-bottom) + 34px)')
+    expect(playing).toContain('--hud-height: calc(var(--pipe-mouth-bottom) + 58px)')
     expect(playing).not.toContain('env(')
     expect(playing).not.toContain('max(')
     expect(enhancedPlaying).toContain('--safe-top: env(safe-area-inset-top, 0px)')
     expect(enhancedPlaying).toContain('--pipe-mouth-top: max(31px, calc(var(--safe-top) + 23px))')
     expect(enhancedPlaying).toContain('--pipe-mouth-bottom: calc(var(--pipe-mouth-top) + 19px)')
-    expect(enhancedPlaying).toContain('--hud-height: calc(var(--pipe-mouth-bottom) + 34px)')
+    expect(enhancedPlaying).toContain('--hud-height: calc(var(--pipe-mouth-bottom) + 58px)')
     expect(playing).toContain('padding: 0 16px 16px')
     expect(stem).toContain('top: 0')
     expect(mouth).toContain('top: var(--pipe-mouth-top)')
-    expect(mouth).toContain('width: 70px')
+    expect(mouth).toContain('width: 124px')
+  })
+
+  it('occludes true-size bubbles behind one stable pipe', () => {
+    const pipe = compact(rule('.pipe-preview'))
+    const score = compact(rule('.hud-score'))
+    const stem = compact(rule('.pipe-preview__stem'))
+    const mouth = compact(rule('.pipe-preview__mouth'))
+    const ball = compact(rule('.pipe-preview__ball'))
+
+    expect(pipe).toContain('width: 124px')
+    expect(score).toContain('width: calc(50% - 62px)')
+    expect(ball).toContain('z-index: 3')
+    expect(stem).toContain('z-index: 4')
+    expect(stem).toContain('left: 5px')
+    expect(stem).toContain('width: 114px')
+    expect(mouth).toContain('z-index: 5')
+    expect(mouth).toContain('width: 124px')
+  })
+
+  it('suppresses native HUD tap highlights without removing focus visibility', () => {
+    const tappableHud = compact(rule(
+      '.pipe-preview__swap,\n.hud-settings-button',
+    ))
+    const focus = compact(rule('button:focus-visible'))
+
+    expect(tappableHud)
+      .toContain('-webkit-tap-highlight-color: transparent')
+    expect(focus).toContain('outline:')
   })
 
   it('binds the settings action below the safe cutout', () => {
