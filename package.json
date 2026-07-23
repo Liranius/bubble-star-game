@@ -7,6 +7,8 @@
     "dev": "vite --port=5174",
     "dev:lan": "vite --host=127.0.0.1 --port=5173",
     "build": "tsc -b && vite build",
+    "verify:web-build": "node scripts/verify-web-build.mjs dist",
+    "build:release": "node scripts/build-release.mjs",
     "test": "vitest run src tests",
     "test:release": "node --test scripts/release-manifest.test.mjs",
     "test:watch": "vitest src tests"

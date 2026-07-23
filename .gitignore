@@ -2,5 +2,6 @@
 .superpowers/
 node_modules/
 dist/
+.artifacts/
 *.local
 /.idea/
