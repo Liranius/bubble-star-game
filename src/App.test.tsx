@@ -64,7 +64,13 @@ vi.mock('./components/GameCanvas', async () => {
                 type="button"
                 onClick={() => props.onNextStar({ color: 'sky', tier: 2 }, 'generated')}
               >
-                test next star
+                test generated next star
+              </button>
+              <button
+                type="button"
+                onClick={() => props.onNextStar({ color: 'grape', tier: 3 }, 'swapped')}
+              >
+                test swapped next star
               </button>
             </div>,
             document.body,
@@ -328,12 +334,47 @@ describe('App', () => {
   it('updates the visible next star and swaps through the game handle', () => {
     localStorage.setItem(HAS_STARTED_KEY, '1')
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'test next star' }))
+    fireEvent.click(screen.getByRole('button', { name: 'test generated next star' }))
     expect(screen.getByRole('button', {
       name: '交换当前星星与待命星星：湖蓝 · 二阶',
     })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /交换当前星星与待命星星/ }))
     expect(swapCurrentAndNext).toHaveBeenCalledOnce()
+  })
+
+  it('advances the pipe reveal only for initial and generated updates', () => {
+    localStorage.setItem(HAS_STARTED_KEY, '1')
+    render(<App />)
+
+    act(() => {
+      canvasProps.at(-1)?.onNextStar({ color: 'coral', tier: 1 }, 'initial')
+    })
+    expect(document.querySelector('.pipe-preview__ball')).toHaveAttribute('data-reveal-id', '1')
+
+    fireEvent.click(screen.getByRole('button', { name: 'test generated next star' }))
+    expect(document.querySelector('.pipe-preview__ball')).toHaveAttribute('data-reveal-id', '2')
+
+    fireEvent.click(screen.getByRole('button', { name: 'test swapped next star' }))
+    expect(document.querySelector('.pipe-preview__ball')).toHaveAttribute('data-reveal-id', '2')
+  })
+
+  it('replays for identical generated stars but not after preview re-enables', () => {
+    localStorage.setItem(HAS_STARTED_KEY, '1')
+    render(<App />)
+    const notifyGenerated = () => act(() => {
+      canvasProps.at(-1)?.onNextStar({ color: 'sky', tier: 2 }, 'generated')
+    })
+
+    notifyGenerated()
+    const firstId = document.querySelector('.pipe-preview__ball')?.getAttribute('data-reveal-id')
+    notifyGenerated()
+    const secondId = document.querySelector('.pipe-preview__ball')?.getAttribute('data-reveal-id')
+    expect(Number(secondId)).toBe(Number(firstId) + 1)
+
+    fireEvent.click(screen.getByRole('button', { name: '设置' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '展示下一个' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '展示下一个' }))
+    expect(document.querySelector('.pipe-preview__ball')).toHaveAttribute('data-reveal-id', secondId)
   })
 })

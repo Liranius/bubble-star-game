@@ -5,6 +5,7 @@ import { GameOverDialog } from './components/GameOverDialog'
 import { IntroScreen } from './components/IntroScreen'
 import { OrientationGate } from './components/OrientationGate'
 import { SettingsDialog } from './components/SettingsDialog'
+import type { NextStarUpdateReason } from './game/BubbleStarGame'
 import { readGameSettings, writeGameSettings, type GameSettings } from './game/gameSettings'
 import { readHighScore, recordHighScore, writeHighScore } from './game/scoreStorage'
 import type { StarKind } from './game/starConfig'
@@ -27,6 +28,7 @@ export function App() {
   const [score, setScore] = useState(0)
   const scoreRef = useRef(0)
   const [nextStar, setNextStar] = useState<StarKind>({ color: 'coral', tier: 1 })
+  const [nextRevealId, setNextRevealId] = useState(0)
   const [gameOver, setGameOver] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [restartKey, setRestartKey] = useState(0)
@@ -89,6 +91,13 @@ export function App() {
   const handleGameOver = () => {
     setSettingsOpen(false)
     setGameOver(true)
+  }
+
+  const handleNextStar = (star: StarKind, reason: NextStarUpdateReason) => {
+    setNextStar(star)
+    if (reason !== 'swapped') {
+      setNextRevealId(id => id + 1)
+    }
   }
 
   const handleStart = async () => {
@@ -157,7 +166,7 @@ export function App() {
           <GameHUD
             displayedScore={Math.max(score, highScore)}
             nextStar={nextStar}
-            nextRevealId={0}
+            nextRevealId={nextRevealId}
             showNext={settings.showNext}
             onSwap={() => gameCanvasRef.current?.swapCurrentAndNext()}
             onOpenSettings={() => setSettingsOpen(true)}
@@ -174,7 +183,7 @@ export function App() {
                 paused={phoneLandscape || settingsOpen}
                 beforeFirstDrop={ensureMotionPermission}
                 onScore={handleScore}
-                onNextStar={setNextStar}
+                onNextStar={handleNextStar}
                 onGameOver={handleGameOver}
               />
             </div>

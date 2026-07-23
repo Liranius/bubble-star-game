@@ -58,4 +58,39 @@ describe('PipePreview', () => {
     }))
     expect(onSwap).toHaveBeenCalledOnce()
   })
+
+  it('animates a new visible reveal id, but not a swap or re-enable', () => {
+    const props = {
+      nextStar: { color: 'sky', tier: 2 } as const,
+      showNext: true,
+      revealId: 1,
+      onSwap: vi.fn(),
+    }
+    const view = render(<PipePreview {...props} />)
+    expect(view.container.querySelector('.pipe-preview__ball'))
+      .not.toHaveClass('pipe-preview__ball--revealing')
+
+    view.rerender(<PipePreview {...props} revealId={2} />)
+    expect(view.container.querySelector('.pipe-preview__ball'))
+      .toHaveClass('pipe-preview__ball--revealing')
+
+    const ball = view.container.querySelector('.pipe-preview__ball')!
+    fireEvent(ball, new Event('webkitAnimationEnd', {
+      bubbles: true,
+    }))
+    view.rerender(
+      <PipePreview
+        {...props}
+        nextStar={{ color: 'grape', tier: 3 }}
+        revealId={2}
+      />,
+    )
+    expect(view.container.querySelector('.pipe-preview__ball'))
+      .not.toHaveClass('pipe-preview__ball--revealing')
+
+    view.rerender(<PipePreview {...props} showNext={false} revealId={3} />)
+    view.rerender(<PipePreview {...props} showNext revealId={3} />)
+    expect(view.container.querySelector('.pipe-preview__ball'))
+      .not.toHaveClass('pipe-preview__ball--revealing')
+  })
 })

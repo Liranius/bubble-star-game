@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   getStarColor,
   getStarName,
@@ -25,6 +25,19 @@ export function PipePreview({
   revealId,
   onSwap,
 }: PipePreviewProps) {
+  const lastSeenRevealId = useRef(revealId)
+  const [animatingRevealId, setAnimatingRevealId] = useState<number | null>(null)
+  useEffect(() => {
+    const isNewReveal = revealId !== lastSeenRevealId.current
+    lastSeenRevealId.current = revealId
+    if (!showNext) {
+      setAnimatingRevealId(null)
+    } else if (isNewReveal) {
+      setAnimatingRevealId(revealId)
+    }
+  }, [revealId, showNext])
+
+  const revealing = showNext && animatingRevealId === revealId
   const color = getStarColor(nextStar.color)
   const style = {
     '--preview-ball-size': `${PIPE_PREVIEW_DIAMETERS[nextStar.tier]}px`,
@@ -42,7 +55,8 @@ export function PipePreview({
       <span className="pipe-preview__stem" aria-hidden="true" />
       <span
         key={revealId}
-        className={`pipe-preview__ball${revealId > 0 ? ' pipe-preview__ball--revealing' : ''}`}
+        className={`pipe-preview__ball${revealing ? ' pipe-preview__ball--revealing' : ''}`}
+        onAnimationEnd={() => setAnimatingRevealId(null)}
         data-tier={nextStar.tier}
         data-reveal-id={revealId}
         style={style}
