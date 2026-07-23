@@ -1,22 +1,102 @@
 import { describe, expect, it } from 'vitest'
 import styles from './styles.css?raw'
 
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const findBlock = (source: string, header: RegExp): string => {
+  const match = header.exec(source)
+  if (!match) throw new Error(`Missing CSS block matching ${header}`)
+
+  const openingBrace = source.indexOf('{', match.index)
+  let depth = 0
+
+  for (let index = openingBrace; index < source.length; index += 1) {
+    if (source[index] === '{') depth += 1
+    if (source[index] === '}') depth -= 1
+    if (depth === 0) return source.slice(openingBrace + 1, index)
+  }
+
+  throw new Error(`Unclosed CSS block matching ${header}`)
+}
+
+const rule = (selector: string, source = styles): string => findBlock(
+  source,
+  new RegExp(`(?:^|\\n)\\s*${escapeRegExp(selector)}\\s*\\{`),
+)
+
+const optionalRule = (selector: string, source = styles): string => {
+  try {
+    return rule(selector, source)
+  } catch {
+    return ''
+  }
+}
+
+const compact = (value: string): string => value.replace(/\s+/g, ' ').trim()
+
 describe('playing layout styles', () => {
-  it('defines a physical-edge pipe and cutout-aware outlet', () => {
-    expect(styles).toContain('--safe-top: env(safe-area-inset-top, 0px)')
-    expect(styles).toContain('--pipe-mouth-top: max(31px, calc(var(--safe-top) + 23px))')
-    expect(styles).toContain('padding-top: 0')
-    expect(styles).toContain('width: 70px')
+  it('overrides the body and playing shell with the dynamic visible viewport', () => {
+    const body = compact(rule('body'))
+    const dynamicBody = compact(optionalRule(
+      'body',
+      findBlock(styles, /@supports\s*\(\s*min-height\s*:\s*100dvh\s*\)/),
+    ))
+    const dynamicPlaying = compact(rule(
+      '.page-shell--playing',
+      findBlock(styles, /@supports\s*\(\s*height\s*:\s*100dvh\s*\)/),
+    ))
+
+    expect(body).toContain('min-height: 100vh')
+    expect(dynamicBody).toContain('min-height: 100dvh')
+    expect(dynamicPlaying).toContain('height: 100dvh')
   })
 
-  it('defines the square aligned settings action', () => {
-    expect(styles).toContain('top: calc(var(--pipe-mouth-bottom) - 42px)')
-    expect(styles).toContain('width: 42px')
-    expect(styles).toContain('height: 42px')
+  it('binds the physical pipe geometry to the playing shell and pipe parts', () => {
+    const playing = compact(rule('.page-shell--playing'))
+    const stem = compact(rule('.pipe-preview__stem'))
+    const mouth = compact(rule('.pipe-preview__mouth'))
+
+    expect(playing).toContain('--safe-top: env(safe-area-inset-top, 0px)')
+    expect(playing).toContain('--pipe-mouth-top: max(31px, calc(var(--safe-top) + 23px))')
+    expect(playing).toContain('--pipe-mouth-bottom: calc(var(--pipe-mouth-top) + 19px)')
+    expect(playing).toContain('--hud-height: calc(var(--pipe-mouth-bottom) + 34px)')
+    expect(playing).toContain('padding: 0 16px 16px')
+    expect(stem).toContain('top: 0')
+    expect(mouth).toContain('top: var(--pipe-mouth-top)')
+    expect(mouth).toContain('width: 70px')
   })
 
-  it('sizes the game from the remaining container while keeping the canvas ratio', () => {
-    expect(styles).toContain('grid-template-rows: var(--hud-height) minmax(0, 1fr)')
-    expect(styles).toContain('aspect-ratio: 420 / 640')
+  it('binds the settings action below the safe cutout', () => {
+    const button = compact(rule('.hud-settings-button'))
+
+    expect(button).toContain('top: calc(var(--pipe-mouth-bottom) - 42px)')
+    expect(button).toContain('width: 42px')
+    expect(button).toContain('height: 42px')
+  })
+
+  it('binds the remaining-height grid to the size container and canvas ratio', () => {
+    const appShell = compact(rule('.page-shell--playing .app-shell'))
+    const gameSlot = compact(rule('.game-slot'))
+    const canvas = compact(rule('.game-canvas,\n.game-canvas canvas'))
+
+    expect(appShell).toContain('grid-template-columns: minmax(0, 1fr)')
+    expect(appShell).toContain('grid-template-rows: var(--hud-height) minmax(0, 1fr)')
+    expect(appShell).toContain('height: 100%')
+    expect(appShell).not.toContain('minmax(180px, 220px)')
+    expect(appShell).not.toContain('gap: 22px')
+    expect(gameSlot).toContain('container-type: size')
+    expect(canvas).toContain('aspect-ratio: 420 / 640')
+  })
+
+  it('binds mobile safe padding without restoring the obsolete fixed HUD row', () => {
+    const mobile = findBlock(styles, /@media\s*\(\s*max-width\s*:\s*760px\s*\)/)
+    const playing = compact(rule('.page-shell--playing', mobile))
+    const appShell = compact(rule('.page-shell--playing .app-shell', mobile))
+
+    expect(playing).toContain('padding-top: 0')
+    expect(playing).toContain('padding-bottom: max(8px, env(safe-area-inset-bottom))')
+    expect(appShell).toContain('width: 100%')
+    expect(appShell).not.toContain('grid-template-rows: 56px')
+    expect(appShell).not.toContain('gap: 8px')
   })
 })

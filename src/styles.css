@@ -72,6 +72,10 @@ button:focus-visible {
 }
 
 @supports (min-height: 100dvh) {
+  body {
+    min-height: 100dvh;
+  }
+
   .page-shell--intro {
     min-height: 100dvh;
   }
@@ -378,11 +382,7 @@ button:focus-visible {
 
 @supports not (width: 1cqw) {
   .game-card {
-    width: min(
-      100%,
-      calc(65.625vh - var(--hud-height) - 16px + 5.5px),
-      440px
-    );
+    width: min(100%, var(--game-card-fallback-width, 440px));
   }
 }
 
@@ -613,11 +613,7 @@ button:focus-visible {
 
   @supports not (width: 1cqw) {
     .game-card {
-      width: min(
-        100%,
-        calc(65.625vh - var(--hud-height) - max(8px, env(safe-area-inset-bottom)) + 3.4375px),
-        440px
-      );
+      width: min(100%, var(--game-card-fallback-width, 440px));
     }
   }
 }

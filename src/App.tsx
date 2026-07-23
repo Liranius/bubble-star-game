@@ -16,6 +16,7 @@ import {
   useDeviceShake,
   type MotionPermissionStatus,
 } from './hooks/useDeviceShake'
+import { useGameCardFallbackSize } from './hooks/useGameCardFallbackSize'
 
 type AppScreen = 'home' | 'playing'
 
@@ -38,11 +39,19 @@ export function App() {
   const motionRequestRef = useRef<Promise<void> | null>(null)
   const phoneLandscape = usePhoneLandscape()
   const gameCanvasRef = useRef<GameCanvasHandle>(null)
+  const gameSlotRef = useRef<HTMLDivElement>(null)
+  const gameCardRef = useRef<HTMLDivElement>(null)
   const motionActive = screen === 'playing'
     && motionStatus === 'granted'
     && !phoneLandscape
     && !gameOver
     && !settingsOpen
+
+  useGameCardFallbackSize({
+    enabled: screen === 'playing',
+    slotRef: gameSlotRef,
+    cardRef: gameCardRef,
+  })
 
   useDeviceShake({
     enabled: motionActive,
@@ -172,8 +181,8 @@ export function App() {
             onOpenSettings={() => setSettingsOpen(true)}
           />
         </div>
-        <div className="game-slot">
-          <div className="game-card">
+        <div ref={gameSlotRef} className="game-slot">
+          <div ref={gameCardRef} className="game-card">
             <div className="game-surface" inert={modalOpen} aria-hidden={modalOpen || undefined}>
               <GameCanvas
                 ref={gameCanvasRef}

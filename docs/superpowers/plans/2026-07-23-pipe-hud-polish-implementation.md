@@ -1018,7 +1018,24 @@ Keep the existing container-unit `.game-card` formula:
 }
 ```
 
-For the no-container-unit fallback, subtract `var(--hud-height)` and bottom padding from the viewport height rather than the old fixed `56px` HUD.
+Correction after implementation review: the no-container-unit fallback must
+derive its width from the measured `.game-slot` content box, not subtract the
+full HUD and padding after scaling the viewport. When `1cqw` is unsupported,
+`useGameCardFallbackSize` measures the slot and card borders and writes:
+
+```text
+min(
+  slot content width,
+  440px,
+  (slot content height - vertical card borders) * 420 / 640
+    + horizontal card borders
+)
+```
+
+The CSS fallback consumes `--game-card-fallback-width`. This preserves the
+inner canvas's `420:640` ratio and the border corrections while the playing
+grid remains responsible for subtracting the dynamic HUD and bottom safe-area
+padding exactly once.
 
 - [ ] **Step 5: Run metadata, style, component, and build checks**
 
