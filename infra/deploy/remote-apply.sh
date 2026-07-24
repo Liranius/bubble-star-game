@@ -1,0 +1,216 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+sha_pattern='^[0-9a-f]{40}$'
+[[ "${2:-}" =~ $sha_pattern ]] || {
+  echo "release SHA must be 40 lowercase hexadecimal characters" >&2
+  exit 1
+}
+
+archive=$1
+sha=$2
+app_root=${APP_ROOT:-/srv/example/your-game}
+production_url=${PRODUCTION_URL:-https://example.com/bubble-star-game/}
+curl_bin=${CURL_BIN:-curl}
+jq_bin=${JQ_BIN:-jq}
+releases="$app_root/releases"
+stage="$app_root/.incoming-$sha-$$"
+target="$releases/$sha"
+release_link="releases/$sha"
+
+cleanup_stage() {
+  rm -rf -- "$stage"
+}
+trap cleanup_stage EXIT
+
+[[ -f "$archive" ]] || {
+  echo "release archive does not exist: $archive" >&2
+  exit 1
+}
+
+tar -tzf "$archive" | while IFS= read -r entry; do
+  case "$entry" in
+    /*|../*|*/../*|*/..|*\\*)
+      echo "unsafe archive path: $entry" >&2
+      exit 1
+      ;;
+  esac
+done
+
+if tar -tvzf "$archive" |
+  awk '$1 ~ /^[lh]/ { found=1 } END { exit !found }'; then
+  echo "release archive may not contain links" >&2
+  exit 1
+fi
+
+mkdir -p "$releases"
+mkdir "$stage"
+tar --no-same-owner --no-same-permissions -xzf "$archive" -C "$stage"
+
+manifest="$stage/release-manifest.json"
+[[ -f "$manifest" && ! -L "$manifest" && -f "$stage/web/index.html" &&
+  ! -L "$stage/web/index.html" ]] || {
+  echo "release archive is missing required regular files" >&2
+  exit 1
+}
+
+[[ "$("$jq_bin" -er '.commitSha' "$manifest")" == "$sha" ]] || {
+  echo "release manifest SHA does not match requested release" >&2
+  exit 1
+}
+
+expected_paths="$stage/.expected-paths"
+"$jq_bin" -er '.files[] | [.path,.size,.sha256] | @tsv' "$manifest" |
+  while IFS=$'\t' read -r relative size digest; do
+    [[ -n "$relative" && "$relative" != /* && "$relative" != *\\* &&
+      "$relative" != ../* && "$relative" != */../* &&
+      "$relative" != */.. && "$relative" != *$'\n'* &&
+      "$relative" != *$'\r'* ]] || {
+      echo "unsafe manifest path: $relative" >&2
+      exit 1
+    }
+    [[ "$size" =~ ^(0|[1-9][0-9]*)$ &&
+      "$digest" =~ ^[0-9a-f]{64}$ ]] || {
+      echo "invalid manifest metadata for: $relative" >&2
+      exit 1
+    }
+    file="$stage/$relative"
+    [[ -f "$file" && ! -L "$file" ]] || {
+      echo "manifest entry is not a regular file: $relative" >&2
+      exit 1
+    }
+    [[ "$(wc -c < "$file" | tr -d ' ')" == "$size" ]] || {
+      echo "release file size mismatch: $relative" >&2
+      exit 1
+    }
+    [[ "$(sha256sum "$file" | awk '{print $1}')" == "$digest" ]] || {
+      echo "release file digest mismatch: $relative" >&2
+      exit 1
+    }
+    printf '%s\n' "$relative"
+  done |
+  sort > "$expected_paths"
+
+if find "$stage" -type l -print -quit | grep -q .; then
+  echo "release stage may not contain symbolic links" >&2
+  exit 1
+fi
+
+find "$stage" -type f \
+  ! -name release-manifest.json \
+  ! -name .expected-paths \
+  ! -name .actual-paths \
+  -printf '%P\n' |
+  sort > "$stage/.actual-paths"
+
+if ! diff -u "$expected_paths" "$stage/.actual-paths"; then
+  echo "release file set does not match manifest" >&2
+  exit 1
+fi
+rm "$expected_paths" "$stage/.actual-paths"
+
+if [[ -e "$target" || -L "$target" ]]; then
+  [[ -d "$target" && ! -L "$target" &&
+    -f "$target/release-manifest.json" &&
+    ! -L "$target/release-manifest.json" &&
+    -z "$(diff -qr "$stage" "$target")" ]] || {
+    echo "existing release conflicts with verified archive: $sha" >&2
+    exit 1
+  }
+  rm -rf -- "$stage"
+else
+  mv -T "$stage" "$target"
+fi
+
+atomic_link() {
+  local link_name=$1
+  local target_name=$2
+  local temporary="$app_root/.${link_name##*/}.tmp.$$"
+
+  rm -f -- "$temporary"
+  ln -s "$target_name" "$temporary"
+  if ! mv -Tf "$temporary" "$link_name"; then
+    rm -f -- "$temporary"
+    return 1
+  fi
+}
+
+probe() {
+  local html
+  html=$("$curl_bin" -fsS --max-time 15 "$production_url")
+  grep -Fq '/bubble-star-game/assets/' <<<"$html"
+}
+
+installed_release_exists() {
+  local link_target=$1
+  local release_sha=${link_target#releases/}
+
+  [[ "$link_target" == "releases/$release_sha" &&
+    "$release_sha" =~ $sha_pattern &&
+    -d "$app_root/$link_target" &&
+    ! -L "$app_root/$link_target" ]]
+}
+
+cleanup_old_releases() {
+  local current_target previous_target name
+  local third_kept=0
+  declare -A preserve=()
+
+  current_target=$(readlink "$app_root/current" 2>/dev/null || true)
+  previous_target=$(readlink "$app_root/previous" 2>/dev/null || true)
+  if installed_release_exists "$current_target"; then
+    preserve["${current_target#releases/}"]=1
+  fi
+  if installed_release_exists "$previous_target"; then
+    preserve["${previous_target#releases/}"]=1
+  fi
+
+  while IFS= read -r name; do
+    [[ "$name" =~ $sha_pattern ]] || continue
+    if [[ -n "${preserve[$name]:-}" ]]; then
+      continue
+    fi
+    if ((third_kept == 0)); then
+      preserve["$name"]=1
+      third_kept=1
+      continue
+    fi
+    rm -rf -- "$releases/$name"
+  done < <(
+    find "$releases" -mindepth 1 -maxdepth 1 -type d \
+      -printf '%T@ %f\n' |
+      sort -k1,1nr -k2,2r |
+      awk '{print $2}'
+  )
+}
+
+old_current=$(readlink "$app_root/current" 2>/dev/null || true)
+
+if [[ "$old_current" == "$release_link" ]]; then
+  if ! probe; then
+    echo "production probe failed for current release: $sha" >&2
+    exit 1
+  fi
+  cleanup_old_releases
+  exit 0
+fi
+
+if installed_release_exists "$old_current"; then
+  atomic_link "$app_root/previous" "$old_current"
+fi
+atomic_link "$app_root/current" "$release_link"
+
+if ! probe; then
+  echo "production probe failed for release: $sha" >&2
+  if installed_release_exists "$old_current"; then
+    atomic_link "$app_root/current" "$old_current"
+    if ! probe; then
+      echo "production probe also failed after rollback: $old_current" >&2
+    fi
+  else
+    rm -f -- "$app_root/current"
+  fi
+  exit 1
+fi
+
+cleanup_old_releases
