@@ -59,10 +59,49 @@ function parseAssetReference(value) {
   return pathname
 }
 
+function attributeValue(tag, name) {
+  return tag.match(new RegExp(`\\b${name}\\s*=\\s*"([^"]+)"`, 'i'))?.[1]
+}
+
+function executableStyleReferences(html) {
+  const references = []
+  for (const match of html.matchAll(/<script\b[^>]*>/gi)) {
+    const source = attributeValue(match[0], 'src')
+    if (source !== undefined) references.push(source)
+  }
+  for (const match of html.matchAll(/<link\b[^>]*>/gi)) {
+    const relationship = attributeValue(match[0], 'rel')
+    const href = attributeValue(match[0], 'href')
+    if (
+      href !== undefined
+      && relationship?.split(/\s+/).some(value => value.toLowerCase() === 'stylesheet')
+    ) {
+      references.push(href)
+    }
+  }
+  return references
+}
+
 export async function verifyWebBuild(rootInput = 'dist') {
   const root = resolve(rootInput)
   const rootPrefix = root.endsWith(sep) ? root : `${root}${sep}`
   const html = await readFile(resolve(root, 'index.html'), 'utf8')
+  for (const reference of executableStyleReferences(html)) {
+    let url
+    try {
+      url = new URL(reference, DEPLOYMENT_BASE)
+    } catch {
+      unsafeAssetReference(reference)
+    }
+    if (
+      url.origin === DEPLOYMENT_BASE.origin
+      && parseAssetReference(reference) === undefined
+    ) {
+      throw new Error(
+        `same-origin executable and stylesheet references must use the production asset prefix: ${JSON.stringify(reference)}`,
+      )
+    }
+  }
   const matches = [...new Map(
     [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
       .map(match => parseAssetReference(match[1]))

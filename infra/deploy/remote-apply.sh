@@ -92,6 +92,26 @@ manifest="$stage/release-manifest.json"
   exit 1
 }
 
+manifest_schema_query='
+  type == "object"
+  and (keys == ["commitSha","files","schemaVersion"])
+  and (.schemaVersion == 1)
+  and (.commitSha | (type == "string") and test("^[0-9a-f]{40}$"))
+  and (.files | type == "array")
+  and all(.files[];
+    (type == "object")
+    and (keys == ["path","sha256","size"])
+    and (.path | type == "string")
+    and (.size | (type == "number") and . >= 0
+      and . <= 9007199254740991 and floor == .)
+    and (.sha256 | (type == "string") and test("^[0-9a-f]{64}$"))
+  )
+'
+if ! "$jq_bin" -e "$manifest_schema_query" "$manifest" >/dev/null; then
+  echo "release manifest schema mismatch" >&2
+  exit 1
+fi
+
 [[ "$("$jq_bin" -er '.commitSha' "$manifest")" == "$sha" ]] || {
   echo "release manifest SHA does not match requested release" >&2
   exit 1

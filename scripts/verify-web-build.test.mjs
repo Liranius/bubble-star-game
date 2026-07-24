@@ -59,6 +59,22 @@ test('ignores query strings and fragments when resolving asset files', async () 
   })
 })
 
+test('rejects a same-origin executable outside the production asset prefix', async () => {
+  await withWebBuild({
+    html: [
+      '<script src="/bubble-star-game/assets/app.js"></script>',
+      '<link rel="stylesheet" href="/bubble-star-game/assets/app.css">',
+      '<script src="/assets/bad.js"></script>',
+    ].join(''),
+    files: ['assets/app.js', 'assets/app.css'],
+  }, async root => {
+    await assert.rejects(
+      verifyWebBuild(root),
+      /must use the production asset prefix/,
+    )
+  })
+})
+
 test('rejects two JavaScript assets when no CSS asset is referenced', async () => {
   await withWebBuild({
     html: [

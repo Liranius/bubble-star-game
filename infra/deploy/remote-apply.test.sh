@@ -43,6 +43,20 @@ assert_fails_with_message() {
     fail "$message (missing '$expected' in output: $output)"
 }
 
+schema_rejection_failures=0
+check_schema_rejection() {
+  local message=$1
+  shift
+  local output
+  if output=$("$@" 2>&1); then
+    echo "FAIL: $message (archive was accepted)" >&2
+    schema_rejection_failures=$((schema_rejection_failures + 1))
+  elif ! grep -Fq "release manifest schema mismatch" <<<"$output"; then
+    echo "FAIL: $message (missing schema diagnostic: $output)" >&2
+    schema_rejection_failures=$((schema_rejection_failures + 1))
+  fi
+}
+
 assert_no_stage() {
   local incoming
   incoming=$(find "$APP_ROOT" -maxdepth 1 -name '.incoming-*' -print -quit 2>/dev/null || true)
@@ -72,6 +86,8 @@ make_release() {
   local asset="console.log('$label');"
   local index_size asset_size index_digest asset_digest
   local nested_size nested_digest manifest_extra=
+  local schema_line='  "schemaVersion": 1,'
+  local asset_size_json
 
   rm -rf "$source"
   mkdir -p "$source/web/assets"
@@ -91,18 +107,28 @@ make_release() {
   asset_size=$(wc -c < "$source/web/assets/app.js" | tr -d ' ')
   index_digest=$(sha256sum "$source/web/index.html" | awk '{print $1}')
   asset_digest=$(sha256sum "$source/web/assets/app.js" | awk '{print $1}')
+  asset_size_json=$asset_size
+  case "$mode" in
+    invalid_schema)
+      schema_line='  "schemaVersion": 2,'
+      ;;
+    malformed_record)
+      asset_size_json="\"$asset_size\""
+      ;;
+  esac
   cat > "$source/release-manifest.json" <<EOF
 {
+$schema_line
   "commitSha": "$sha",
   "files": [
     {"path": "web/index.html", "size": $index_size, "sha256": "$index_digest"},
-    {"path": "web/assets/app.js", "size": $asset_size, "sha256": "$asset_digest"}$manifest_extra
+    {"path": "web/assets/app.js", "size": $asset_size_json, "sha256": "$asset_digest"}$manifest_extra
   ]
 }
 EOF
 
   case "$mode" in
-    valid|nested_manifest_listed) ;;
+    valid|nested_manifest_listed|invalid_schema|malformed_record) ;;
     tampered)
       printf '%s\n' "console.log('TAMPERED');" > "$source/web/assets/app.js"
       ;;
@@ -221,6 +247,8 @@ sha7=7777777777777777777777777777777777777777
 sha8=8888888888888888888888888888888888888888
 sha9=9999999999999999999999999999999999999999
 sha0=0000000000000000000000000000000000000000
+sha_d=dddddddddddddddddddddddddddddddddddddddd
+sha_e=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 
 archive1="$temporary/release-1.tar.gz"
 archive2="$temporary/release-2.tar.gz"
@@ -236,6 +264,8 @@ linked="$temporary/release-linked.tar.gz"
 nested_manifest_unlisted="$temporary/release-nested-manifest-unlisted.tar.gz"
 nested_manifest_listed="$temporary/release-nested-manifest-listed.tar.gz"
 special_node="$temporary/release-special-node.tar.gz"
+invalid_schema="$temporary/release-invalid-schema.tar.gz"
+malformed_record="$temporary/release-malformed-record.tar.gz"
 
 make_release "$sha1" first "$archive1"
 make_release "$sha2" second "$archive2"
@@ -254,6 +284,8 @@ make_release bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb nested-listed \
   "$nested_manifest_listed" nested_manifest_listed
 make_release cccccccccccccccccccccccccccccccccccccccc special-node \
   "$special_node"
+make_release "$sha_d" invalid-schema "$invalid_schema" invalid_schema
+make_release "$sha_e" malformed-record "$malformed_record" malformed_record
 append_special_entry "$special_node" 6 'web/runtime.fifo'
 
 fake_bin="$temporary/bin"
@@ -277,8 +309,47 @@ cat > "$fake_bin/jq" <<'EOF'
 const fs = require('node:fs');
 const args = process.argv.slice(2);
 const query = args.at(-2);
+const normalizedQuery = query.replace(/\s+/g, ' ').trim();
 const manifest = JSON.parse(fs.readFileSync(args.at(-1), 'utf8'));
-if (query === '.commitSha') {
+const schemaQuery = [
+  'type == "object"',
+  'and (keys == ["commitSha","files","schemaVersion"])',
+  'and (.schemaVersion == 1)',
+  'and (.commitSha | (type == "string") and test("^[0-9a-f]{40}$"))',
+  'and (.files | type == "array")',
+  'and all(.files[];',
+  '(type == "object")',
+  'and (keys == ["path","sha256","size"])',
+  'and (.path | type == "string")',
+  'and (.size | (type == "number") and . >= 0',
+  'and . <= 9007199254740991 and floor == .)',
+  'and (.sha256 | (type == "string") and test("^[0-9a-f]{64}$"))',
+  ')',
+].join(' ');
+if (normalizedQuery === schemaQuery) {
+  const exactKeys = (value, expected) => (
+    value !== null
+    && typeof value === 'object'
+    && !Array.isArray(value)
+    && JSON.stringify(Object.keys(value).sort()) === JSON.stringify(expected)
+  );
+  const valid = (
+    exactKeys(manifest, ['commitSha', 'files', 'schemaVersion'])
+    && manifest.schemaVersion === 1
+    && typeof manifest.commitSha === 'string'
+    && /^[0-9a-f]{40}$/.test(manifest.commitSha)
+    && Array.isArray(manifest.files)
+    && manifest.files.every(file => (
+      exactKeys(file, ['path', 'sha256', 'size'])
+      && typeof file.path === 'string'
+      && Number.isSafeInteger(file.size)
+      && file.size >= 0
+      && typeof file.sha256 === 'string'
+      && /^[0-9a-f]{64}$/.test(file.sha256)
+    ))
+  );
+  process.exit(valid ? 0 : 1);
+} else if (query === '.commitSha') {
   if (typeof manifest.commitSha !== 'string') process.exit(1);
   process.stdout.write(`${manifest.commitSha}\n`);
 } else if (query === '.files[] | [.path,.size,.sha256] | @tsv') {
@@ -379,6 +450,17 @@ assert_fails "short release SHA must be rejected" \
 assert_fails "uppercase release SHA must be rejected" \
   bash "$remote_apply" "$archive1" AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 [[ ! -e "$APP_ROOT" ]] || fail "invalid SHA touched APP_ROOT"
+
+main_root=$APP_ROOT
+export APP_ROOT="$temporary/invalid-schema"
+check_schema_rejection "invalid schemaVersion must be rejected" \
+  bash "$remote_apply" "$invalid_schema" "$sha_d"
+export APP_ROOT="$temporary/malformed-record"
+check_schema_rejection "malformed manifest record must be rejected" \
+  bash "$remote_apply" "$malformed_record" "$sha_e"
+export APP_ROOT=$main_root
+((schema_rejection_failures == 0)) ||
+  fail "$schema_rejection_failures manifest schema fixtures were not rejected"
 
 bash "$remote_apply" "$archive1" "$sha1"
 [[ -s "$APP_ROOT/.scratch-paths" ]] ||
