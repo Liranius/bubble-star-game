@@ -15,20 +15,30 @@ curl_bin=${CURL_BIN:-curl}
 diff_bin=${DIFF_BIN:-diff}
 find_bin=${FIND_BIN:-find}
 jq_bin=${JQ_BIN:-jq}
+ln_bin=${LN_BIN:-ln}
+mktemp_bin=${MKTEMP_BIN:-mktemp}
 mv_bin=${MV_BIN:-mv}
+rm_bin=${RM_BIN:-rm}
 releases="$app_root/releases"
 stage="$app_root/.incoming-$sha-$$"
 target="$releases/$sha"
 release_link="releases/$sha"
-expected_paths="$app_root/.expected-paths-$sha-$$"
-actual_paths="$app_root/.actual-paths-$sha-$$"
-release_scan="$app_root/.release-scan-$sha-$$"
+scratch=
+stage_created=0
+scratch_created=0
 
-cleanup_stage() {
-  rm -rf -- "$stage"
-  rm -f -- "$expected_paths" "$actual_paths" "$release_scan"
+cleanup_owned_paths() {
+  local status=$?
+  trap - EXIT
+  if ((stage_created)); then
+    "$rm_bin" -rf -- "$stage" >/dev/null 2>&1 || true
+  fi
+  if ((scratch_created)); then
+    "$rm_bin" -rf -- "$scratch" >/dev/null 2>&1 || true
+  fi
+  exit "$status"
 }
-trap cleanup_stage EXIT
+trap cleanup_owned_paths EXIT
 
 [[ -f "$archive" ]] || {
   echo "release archive does not exist: $archive" >&2
@@ -57,6 +67,22 @@ fi
 
 mkdir -p "$releases"
 mkdir "$stage"
+stage_created=1
+if ! scratch=$(
+  "$mktemp_bin" -d "$app_root/.remote-apply-$sha.scratch.XXXXXX"
+); then
+  echo "failed to create release verification scratch directory" >&2
+  exit 1
+fi
+[[ -d "$scratch" &&
+  "$scratch" == "$app_root/.remote-apply-$sha.scratch."* ]] || {
+  echo "invalid release verification scratch directory" >&2
+  exit 1
+}
+scratch_created=1
+expected_paths="$scratch/expected-paths"
+actual_paths="$scratch/actual-paths"
+release_scan="$scratch/release-scan"
 tar --no-same-owner --no-same-permissions -xzf "$archive" -C "$stage"
 
 manifest="$stage/release-manifest.json"
@@ -115,7 +141,6 @@ if ! "$diff_bin" -u "$expected_paths" "$actual_paths"; then
   echo "release file set does not match manifest" >&2
   exit 1
 fi
-rm "$expected_paths" "$actual_paths"
 
 if [[ -e "$target" || -L "$target" ]]; then
   [[ -d "$target" && ! -L "$target" &&
@@ -128,9 +153,11 @@ if [[ -e "$target" || -L "$target" ]]; then
     echo "existing release conflicts with verified archive: $sha" >&2
     exit 1
   fi
-  rm -rf -- "$stage"
+  "$rm_bin" -rf -- "$stage"
+  stage_created=0
 else
   "$mv_bin" -T "$stage" "$target"
+  stage_created=0
 fi
 
 atomic_link() {
@@ -138,12 +165,19 @@ atomic_link() {
   local target_name=$2
   local temporary="$app_root/.${link_name##*/}.tmp.$$"
 
-  rm -f -- "$temporary"
-  ln -s "$target_name" "$temporary"
-  if ! "$mv_bin" -Tf "$temporary" "$link_name"; then
-    rm -f -- "$temporary"
+  if ! "$rm_bin" -f -- "$temporary"; then
+    "$rm_bin" -f -- "$temporary" >/dev/null 2>&1 || true
     return 1
   fi
+  if ! "$ln_bin" -s "$target_name" "$temporary"; then
+    "$rm_bin" -f -- "$temporary" >/dev/null 2>&1 || true
+    return 1
+  fi
+  if ! "$mv_bin" -Tf "$temporary" "$link_name"; then
+    "$rm_bin" -f -- "$temporary" >/dev/null 2>&1 || true
+    return 1
+  fi
+  return 0
 }
 
 probe() {
@@ -196,7 +230,6 @@ cleanup_old_releases() {
     fi
     rm -rf -- "$releases/$name"
   done < "$release_scan"
-  rm -f -- "$release_scan"
 }
 
 old_current=$(readlink "$app_root/current" 2>/dev/null || true)

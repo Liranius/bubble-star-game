@@ -49,6 +49,19 @@ assert_no_stage() {
   [[ -z "$incoming" ]] || fail "incoming stage was not cleaned: $incoming"
 }
 
+assert_no_scratch() {
+  local scratch
+  [[ -f "$APP_ROOT/.scratch-paths" ]] || return 0
+  while IFS= read -r scratch; do
+    [[ ! -e "$scratch" ]] || fail "owned scratch was not cleaned: $scratch"
+  done < "$APP_ROOT/.scratch-paths"
+}
+
+assert_no_workdirs() {
+  assert_no_stage
+  assert_no_scratch
+}
+
 make_release() {
   local sha=$1
   local label=$2
@@ -309,15 +322,55 @@ if [[ "${FAIL_CURRENT_ROLLBACK:-}" == 1 &&
 fi
 exec /usr/bin/mv "$@"
 EOF
+cat > "$fake_bin/controlled-ln" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+destination=${!#}
+marker="$APP_ROOT/.current-ln-seen"
+if [[ "${FAIL_CURRENT_ROLLBACK_LN:-}" == 1 &&
+  "$destination" == "$APP_ROOT/.current.tmp."* ]]; then
+  if [[ -e "$marker" ]]; then
+    exit 1
+  fi
+  : > "$marker"
+fi
+exec /usr/bin/ln "$@"
+EOF
+cat > "$fake_bin/controlled-mktemp" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+scratch=$(/usr/bin/mktemp "$@")
+printf '%s\n' "$scratch" >> "$APP_ROOT/.scratch-paths"
+printf '%s\n' "$scratch"
+EOF
+cat > "$fake_bin/controlled-rm" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+target=${!#}
+if [[ "${FAIL_STAGE_CLEANUP:-}" == 1 &&
+  "$target" == "$APP_ROOT/.incoming-"* ]]; then
+  exit 1
+fi
+if [[ "${FAIL_SCRATCH_CLEANUP:-}" == 1 &&
+  "$target" == "$APP_ROOT/.remote-apply-"*.scratch.* ]]; then
+  exit 1
+fi
+exec /usr/bin/rm "$@"
+EOF
 chmod +x "$fake_bin/curl" "$fake_bin/jq" "$fake_bin/controlled-diff" \
-  "$fake_bin/controlled-find" "$fake_bin/controlled-mv"
+  "$fake_bin/controlled-find" "$fake_bin/controlled-mv" \
+  "$fake_bin/controlled-ln" "$fake_bin/controlled-mktemp" \
+  "$fake_bin/controlled-rm"
 
 export PATH="$fake_bin:$PATH"
 export CURL_BIN=curl
 export DIFF_BIN=controlled-diff
 export FIND_BIN=controlled-find
 export JQ_BIN=jq
+export LN_BIN=controlled-ln
+export MKTEMP_BIN=controlled-mktemp
 export MV_BIN=controlled-mv
+export RM_BIN=controlled-rm
 export PRODUCTION_URL=https://production.invalid/bubble-star-game/
 export APP_ROOT="$temporary/app"
 
@@ -328,6 +381,9 @@ assert_fails "uppercase release SHA must be rejected" \
 [[ ! -e "$APP_ROOT" ]] || fail "invalid SHA touched APP_ROOT"
 
 bash "$remote_apply" "$archive1" "$sha1"
+[[ -s "$APP_ROOT/.scratch-paths" ]] ||
+  fail "deployment did not create scratch through MKTEMP_BIN"
+assert_no_workdirs
 assert_eq "releases/$sha1" "$(readlink "$APP_ROOT/current")" \
   "first deployment did not create a relative current link"
 [[ -f "$APP_ROOT/current/web/index.html" ]] ||
@@ -347,13 +403,13 @@ assert_fails "an existing-release comparison error must reject the retry" \
 unset FAIL_DIFF_QR
 assert_eq "releases/$sha1" "$(readlink "$APP_ROOT/current")" \
   "comparison error changed current"
-assert_no_stage
+assert_no_workdirs
 
 assert_fails "same SHA with conflicting content must be rejected" \
   bash "$remote_apply" "$conflict1" "$sha1"
 assert_eq "releases/$sha1" "$(readlink "$APP_ROOT/current")" \
   "conflicting retry changed current"
-assert_no_stage
+assert_no_workdirs
 
 bash "$remote_apply" "$archive2" "$sha2"
 assert_eq "releases/$sha2" "$(readlink "$APP_ROOT/current")" \
@@ -368,7 +424,7 @@ assert_eq "releases/$sha2" "$(readlink "$APP_ROOT/current")" \
   "failed upgrade did not roll current back to the second release"
 [[ -f "$APP_ROOT/current/web/index.html" ]] ||
   fail "rolled-back current target is unavailable"
-assert_no_stage
+assert_no_workdirs
 unset FAIL_SHA
 
 main_root=$APP_ROOT
@@ -378,7 +434,7 @@ assert_fails "failed first deployment must return non-zero" \
   bash "$remote_apply" "$archive6" "$sha6"
 [[ ! -e "$APP_ROOT/current" && ! -L "$APP_ROOT/current" ]] ||
   fail "failed first deployment left a current link"
-assert_no_stage
+assert_no_workdirs
 unset FAIL_SHA
 export APP_ROOT=$main_root
 
@@ -406,6 +462,50 @@ assert_eq "releases/$sha2" "$(readlink "$APP_ROOT/current")" \
   "failed rollback switch unexpectedly reported the old release active"
 assert_eq 1 "$(wc -l < "$APP_ROOT/.curl-calls" | tr -d ' ')" \
   "failed rollback switch continued probing after relink failure"
+
+export APP_ROOT="$temporary/rollback-link-create-failure"
+bash "$remote_apply" "$archive1" "$sha1"
+: > "$APP_ROOT/.curl-calls"
+export FAIL_SHA=$sha2
+export FAIL_CURRENT_ROLLBACK_LN=1
+assert_fails_with_message "failed rollback link creation must be diagnosed" \
+  "rollback failed" \
+  bash "$remote_apply" "$archive2" "$sha2"
+unset FAIL_CURRENT_ROLLBACK_LN
+unset FAIL_SHA
+assert_eq "releases/$sha2" "$(readlink "$APP_ROOT/current")" \
+  "failed rollback link creation unexpectedly restored the old release"
+assert_eq 1 "$(wc -l < "$APP_ROOT/.curl-calls" | tr -d ' ')" \
+  "failed rollback link creation continued probing"
+
+export APP_ROOT="$temporary/cleanup-stage-failure"
+export FAIL_STAGE_CLEANUP=1
+assert_fails_with_message "cleanup failure must preserve the business error" \
+  "release file digest mismatch" \
+  bash "$remote_apply" "$tampered" "$sha7"
+unset FAIL_STAGE_CLEANUP
+assert_no_scratch
+incoming=$(find "$APP_ROOT" -maxdepth 1 -name '.incoming-*' -print -quit)
+[[ -n "$incoming" ]] ||
+  fail "stage cleanup failure injection did not retain the incoming stage"
+
+export APP_ROOT="$temporary/cleanup-success-status"
+export FAIL_SCRATCH_CLEANUP=1
+bash "$remote_apply" "$archive1" "$sha1" ||
+  fail "scratch cleanup failure changed a successful deployment status"
+unset FAIL_SCRATCH_CLEANUP
+scratch=$(tail -n 1 "$APP_ROOT/.scratch-paths")
+[[ -d "$scratch" ]] ||
+  fail "scratch cleanup failure injection did not retain the owned scratch"
+assert_no_stage
+
+export APP_ROOT="$temporary/cleanup-owned-only"
+mkdir -p "$APP_ROOT/.remote-apply-$sha1.scratch.foreign"
+printf '%s\n' keep > "$APP_ROOT/.remote-apply-$sha1.scratch.foreign/sentinel"
+bash "$remote_apply" "$archive1" "$sha1"
+[[ -f "$APP_ROOT/.remote-apply-$sha1.scratch.foreign/sentinel" ]] ||
+  fail "cleanup removed a scratch-like path it did not create"
+assert_no_workdirs
 
 export APP_ROOT=$main_root
 bash "$remote_apply" "$archive4" "$sha4"
@@ -463,7 +563,7 @@ assert_eq "$active_before" "$(readlink "$APP_ROOT/current")" \
   fail "tampered release was installed"
 [[ ! -e "$APP_ROOT/releases/$sha8" ]] ||
   fail "release with an unlisted file was installed"
-assert_no_stage
+assert_no_workdirs
 
 bash "$remote_apply" "$nested_manifest_listed" \
   bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

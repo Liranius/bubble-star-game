@@ -146,3 +146,48 @@ npm run test:release                             44 pass, 0 fail, 3 Windows skip
 The remediation commit is created with this report; its SHA is recorded in the
 final handoff because a commit cannot contain a stable reference to its own
 hash.
+
+## Follow-up Review Remediation (2026-07-24)
+
+This pass started from clean review-fix commit `c198aee`.
+
+### RED
+
+- With rollback link creation routed to an injected `LN_BIN`, the old
+  implementation ignored the injection and restored `current`; the regression
+  test failed because `rollback failed` was absent.
+- With an injected `MKTEMP_BIN`, the first deployment never called it; the
+  regression test failed because no exclusively created scratch directory was
+  recorded.
+
+### GREEN
+
+- `atomic_link` now explicitly checks removal of a stale temporary link,
+  creation through `LN_BIN` (default `ln`), and replacement through `MV_BIN`
+  (default `mv`). Every failure performs best-effort temporary-link cleanup
+  and returns non-zero. The rollback `ln` failure test confirms that `current`
+  remains on the failed new release, the diagnostic contains
+  `rollback failed`, and only the initial probe occurs.
+- Expected, actual, and retention scan lists now live in a unique sibling
+  directory created exclusively by `mktemp -d`; no predictable ordinary list
+  files are created directly under `APP_ROOT`.
+- Ownership flags ensure the EXIT trap touches only the incoming stage and
+  scratch directory successfully created by this process. A scratch-like
+  foreign directory is preserved by the lifecycle test.
+- EXIT cleanup captures the original status, attempts stage and scratch
+  cleanup independently, ignores cleanup errors, removes its own trap, and
+  exits with the original status. Tests cover normal incoming/scratch cleanup,
+  scratch cleanup after injected incoming cleanup failure, preservation of
+  the original digest error, and preservation of a successful deployment
+  status when scratch cleanup fails.
+
+### Fresh verification
+
+```text
+bash -n infra/deploy/remote-apply.sh             exit 0
+bash -n infra/deploy/remote-apply.test.sh        exit 0
+bash infra/deploy/remote-apply.test.sh           exit 0
+npm test                                         26/26 files, 223/223 tests
+npm run test:release                             44 pass, 0 fail, 3 Windows skips
+git diff --check                                 exit 0
+```
