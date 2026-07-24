@@ -31,6 +31,18 @@ assert_fails() {
   fi
 }
 
+assert_fails_with_message() {
+  local message=$1
+  local expected=$2
+  local output
+  shift 2
+  if output=$("$@" 2>&1); then
+    fail "$message"
+  fi
+  grep -Fq "$expected" <<<"$output" ||
+    fail "$message (missing '$expected' in output: $output)"
+}
+
 assert_no_stage() {
   local incoming
   incoming=$(find "$APP_ROOT" -maxdepth 1 -name '.incoming-*' -print -quit 2>/dev/null || true)
@@ -46,11 +58,21 @@ make_release() {
   local index='<html><script src="/bubble-star-game/assets/app.js"></script></html>'
   local asset="console.log('$label');"
   local index_size asset_size index_digest asset_digest
+  local nested_size nested_digest manifest_extra=
 
   rm -rf "$source"
   mkdir -p "$source/web/assets"
   printf '%s\n' "$index" > "$source/web/index.html"
   printf '%s\n' "$asset" > "$source/web/assets/app.js"
+
+  if [[ "$mode" == nested_manifest_listed ]]; then
+    mkdir -p "$source/web/nested"
+    printf '%s\n' 'listed nested manifest payload' > "$source/web/nested/release-manifest.json"
+    nested_size=$(wc -c < "$source/web/nested/release-manifest.json" | tr -d ' ')
+    nested_digest=$(sha256sum "$source/web/nested/release-manifest.json" | awk '{print $1}')
+    manifest_extra=",
+    {\"path\": \"web/nested/release-manifest.json\", \"size\": $nested_size, \"sha256\": \"$nested_digest\"}"
+  fi
 
   index_size=$(wc -c < "$source/web/index.html" | tr -d ' ')
   asset_size=$(wc -c < "$source/web/assets/app.js" | tr -d ' ')
@@ -61,18 +83,22 @@ make_release() {
   "commitSha": "$sha",
   "files": [
     {"path": "web/index.html", "size": $index_size, "sha256": "$index_digest"},
-    {"path": "web/assets/app.js", "size": $asset_size, "sha256": "$asset_digest"}
+    {"path": "web/assets/app.js", "size": $asset_size, "sha256": "$asset_digest"}$manifest_extra
   ]
 }
 EOF
 
   case "$mode" in
-    valid) ;;
+    valid|nested_manifest_listed) ;;
     tampered)
-      printf '%s\n' 'tampered after manifest generation' > "$source/web/assets/app.js"
+      printf '%s\n' "console.log('TAMPERED');" > "$source/web/assets/app.js"
       ;;
     extra)
       printf '%s\n' 'not listed in the manifest' > "$source/web/extra.txt"
+      ;;
+    nested_manifest_unlisted)
+      mkdir -p "$source/web/nested"
+      printf '%s\n' 'unlisted nested manifest payload' > "$source/web/nested/release-manifest.json"
       ;;
     *)
       fail "unknown release fixture mode: $mode"
@@ -124,6 +150,54 @@ fs.writeFileSync(archive, zlib.gzipSync(tar));
 NODE
 }
 
+append_special_entry() {
+  local archive=$1
+  local type=$2
+  local name=$3
+
+  node - "$archive" "$type" "$name" <<'NODE'
+const fs = require('node:fs');
+const zlib = require('node:zlib');
+
+const [, , archive, type, name] = process.argv;
+const tar = zlib.gunzipSync(fs.readFileSync(archive));
+let contentEnd = tar.length;
+while (
+  contentEnd >= 512 &&
+  tar.subarray(contentEnd - 512, contentEnd).every((byte) => byte === 0)
+) {
+  contentEnd -= 512;
+}
+
+const header = Buffer.alloc(512);
+function field(offset, length, value) {
+  Buffer.from(value).copy(header, offset, 0, length);
+}
+function octal(offset, length, value) {
+  field(offset, length, value.toString(8).padStart(length - 1, '0') + '\0');
+}
+field(0, 100, name);
+octal(100, 8, 0o644);
+octal(108, 8, 0);
+octal(116, 8, 0);
+octal(124, 12, 0);
+octal(136, 12, 0);
+header.fill(0x20, 148, 156);
+field(156, 1, type);
+field(257, 6, 'ustar\0');
+field(263, 2, '00');
+const checksum = header.reduce((sum, byte) => sum + byte, 0);
+field(148, 8, checksum.toString(8).padStart(6, '0') + '\0 ');
+
+const updated = Buffer.concat([
+  tar.subarray(0, contentEnd),
+  header,
+  Buffer.alloc(1024),
+]);
+fs.writeFileSync(archive, zlib.gzipSync(updated));
+NODE
+}
+
 sha1=1111111111111111111111111111111111111111
 sha2=2222222222222222222222222222222222222222
 sha3=3333333333333333333333333333333333333333
@@ -146,6 +220,9 @@ tampered="$temporary/release-tampered.tar.gz"
 extra="$temporary/release-extra.tar.gz"
 unsafe="$temporary/release-unsafe.tar.gz"
 linked="$temporary/release-linked.tar.gz"
+nested_manifest_unlisted="$temporary/release-nested-manifest-unlisted.tar.gz"
+nested_manifest_listed="$temporary/release-nested-manifest-listed.tar.gz"
+special_node="$temporary/release-special-node.tar.gz"
 
 make_release "$sha1" first "$archive1"
 make_release "$sha2" second "$archive2"
@@ -158,15 +235,26 @@ make_release "$sha7" tampered "$tampered" tampered
 make_release "$sha8" extra "$extra" extra
 make_raw_archive "$unsafe" 0 '../escaped.txt' escaped
 make_raw_archive "$linked" 2 'web/index.html' '../../outside'
+make_release aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa nested-unlisted \
+  "$nested_manifest_unlisted" nested_manifest_unlisted
+make_release bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb nested-listed \
+  "$nested_manifest_listed" nested_manifest_listed
+make_release cccccccccccccccccccccccccccccccccccccccc special-node \
+  "$special_node"
+append_special_entry "$special_node" 6 'web/runtime.fifo'
 
 fake_bin="$temporary/bin"
 mkdir -p "$fake_bin"
 cat > "$fake_bin/curl" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+printf 'call\n' >> "$APP_ROOT/.curl-calls"
 target=$(readlink "$APP_ROOT/current")
 sha=${target##*/}
 if [[ "$sha" == "${FAIL_SHA:-}" ]]; then
+  exit 22
+fi
+if [[ "${FAIL_ALL_PROBES:-}" == 1 ]]; then
   exit 22
 fi
 cat "$APP_ROOT/current/web/index.html"
@@ -190,11 +278,46 @@ if (query === '.commitSha') {
   process.exit(2);
 }
 EOF
-chmod +x "$fake_bin/curl" "$fake_bin/jq"
+cat > "$fake_bin/controlled-diff" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${FAIL_DIFF_QR:-}" == 1 && "${1:-}" == -qr ]]; then
+  exit 2
+fi
+exec /usr/bin/diff "$@"
+EOF
+cat > "$fake_bin/controlled-find" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${FAIL_RETENTION_FIND:-}" == 1 &&
+  "${1:-}" == "$APP_ROOT/releases" && " $* " == *" -mindepth "* ]]; then
+  exit 2
+fi
+exec /usr/bin/find "$@"
+EOF
+cat > "$fake_bin/controlled-mv" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+destination=${!#}
+marker="$APP_ROOT/.current-move-seen"
+if [[ "${FAIL_CURRENT_ROLLBACK:-}" == 1 &&
+  "$destination" == "$APP_ROOT/current" ]]; then
+  if [[ -e "$marker" ]]; then
+    exit 1
+  fi
+  : > "$marker"
+fi
+exec /usr/bin/mv "$@"
+EOF
+chmod +x "$fake_bin/curl" "$fake_bin/jq" "$fake_bin/controlled-diff" \
+  "$fake_bin/controlled-find" "$fake_bin/controlled-mv"
 
 export PATH="$fake_bin:$PATH"
 export CURL_BIN=curl
+export DIFF_BIN=controlled-diff
+export FIND_BIN=controlled-find
 export JQ_BIN=jq
+export MV_BIN=controlled-mv
 export PRODUCTION_URL=https://production.invalid/bubble-star-game/
 export APP_ROOT="$temporary/app"
 
@@ -217,6 +340,14 @@ assert_eq "releases/$sha1" "$(readlink "$APP_ROOT/current")" \
   "idempotent retry changed current"
 [[ ! -e "$APP_ROOT/previous" ]] ||
   fail "idempotent retry unexpectedly created previous"
+
+export FAIL_DIFF_QR=1
+assert_fails "an existing-release comparison error must reject the retry" \
+  bash "$remote_apply" "$archive1" "$sha1"
+unset FAIL_DIFF_QR
+assert_eq "releases/$sha1" "$(readlink "$APP_ROOT/current")" \
+  "comparison error changed current"
+assert_no_stage
 
 assert_fails "same SHA with conflicting content must be rejected" \
   bash "$remote_apply" "$conflict1" "$sha1"
@@ -251,24 +382,81 @@ assert_no_stage
 unset FAIL_SHA
 export APP_ROOT=$main_root
 
+export APP_ROOT="$temporary/rollback-probe-failure"
+bash "$remote_apply" "$archive1" "$sha1"
+export FAIL_ALL_PROBES=1
+assert_fails_with_message "failed probe after rollback must be diagnosed" \
+  "production probe also failed after rollback" \
+  bash "$remote_apply" "$archive2" "$sha2"
+unset FAIL_ALL_PROBES
+assert_eq "releases/$sha1" "$(readlink "$APP_ROOT/current")" \
+  "failed rollback probe did not leave the old release active"
+
+export APP_ROOT="$temporary/rollback-link-failure"
+bash "$remote_apply" "$archive1" "$sha1"
+: > "$APP_ROOT/.curl-calls"
+export FAIL_SHA=$sha2
+export FAIL_CURRENT_ROLLBACK=1
+assert_fails_with_message "failed rollback switch must be diagnosed" \
+  "rollback failed" \
+  bash "$remote_apply" "$archive2" "$sha2"
+unset FAIL_CURRENT_ROLLBACK
+unset FAIL_SHA
+assert_eq "releases/$sha2" "$(readlink "$APP_ROOT/current")" \
+  "failed rollback switch unexpectedly reported the old release active"
+assert_eq 1 "$(wc -l < "$APP_ROOT/.curl-calls" | tr -d ' ')" \
+  "failed rollback switch continued probing after relink failure"
+
+export APP_ROOT=$main_root
 bash "$remote_apply" "$archive4" "$sha4"
+mkdir -p "$APP_ROOT/releases/not-a-release"
+printf '%s\n' keep > "$APP_ROOT/releases/not-a-release/sentinel"
 bash "$remote_apply" "$archive5" "$sha5"
-release_count=$(find "$APP_ROOT/releases" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')
-assert_eq 3 "$release_count" "successful cleanup did not retain exactly three releases"
+release_set=$(
+  find "$APP_ROOT/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' |
+    grep -E '^[0-9a-f]{40}$' |
+    sort
+)
+expected_release_set=$(printf '%s\n' "$sha3" "$sha4" "$sha5" | sort)
+assert_eq "$expected_release_set" "$release_set" \
+  "successful cleanup retained the wrong release set"
 assert_eq "releases/$sha5" "$(readlink "$APP_ROOT/current")" \
   "retention changed current"
 assert_eq "releases/$sha4" "$(readlink "$APP_ROOT/previous")" \
   "retention changed previous"
+[[ -f "$APP_ROOT/current/web/index.html" &&
+  -f "$APP_ROOT/previous/web/index.html" ]] ||
+  fail "retention left current or previous dangling"
+[[ -f "$APP_ROOT/releases/not-a-release/sentinel" ]] ||
+  fail "retention deleted a non-SHA directory"
+
+export FAIL_RETENTION_FIND=1
+assert_fails "retention scan failure must fail deployment" \
+  bash "$remote_apply" "$archive6" "$sha6"
+unset FAIL_RETENTION_FIND
+for retained in "$sha3" "$sha4" "$sha5"; do
+  [[ -d "$APP_ROOT/releases/$retained" ]] ||
+    fail "retention scan failure deleted release $retained"
+done
+[[ -f "$APP_ROOT/releases/not-a-release/sentinel" ]] ||
+  fail "retention scan failure deleted a non-SHA directory"
 
 active_before=$(readlink "$APP_ROOT/current")
 assert_fails "archive traversal path must be rejected" \
   bash "$remote_apply" "$unsafe" "$sha9"
 assert_fails "archive links must be rejected" \
   bash "$remote_apply" "$linked" "$sha0"
+assert_fails_with_message "archive special nodes must be rejected" \
+  "release archive may contain only regular files and directories" \
+  bash "$remote_apply" "$special_node" \
+  cccccccccccccccccccccccccccccccccccccccc
 assert_fails "content that does not match its digest must be rejected" \
   bash "$remote_apply" "$tampered" "$sha7"
 assert_fails "unlisted archive files must be rejected" \
   bash "$remote_apply" "$extra" "$sha8"
+assert_fails "unlisted nested manifest names must be rejected" \
+  bash "$remote_apply" "$nested_manifest_unlisted" \
+  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 assert_eq "$active_before" "$(readlink "$APP_ROOT/current")" \
   "rejected archive changed current"
 [[ ! -e "$APP_ROOT/releases/$sha7" ]] ||
@@ -276,5 +464,10 @@ assert_eq "$active_before" "$(readlink "$APP_ROOT/current")" \
 [[ ! -e "$APP_ROOT/releases/$sha8" ]] ||
   fail "release with an unlisted file was installed"
 assert_no_stage
+
+bash "$remote_apply" "$nested_manifest_listed" \
+  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+[[ -f "$APP_ROOT/current/web/nested/release-manifest.json" ]] ||
+  fail "listed nested manifest name was not deployed"
 
 echo "remote-apply lifecycle and security tests passed"

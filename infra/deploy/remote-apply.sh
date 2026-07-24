@@ -12,14 +12,21 @@ sha=$2
 app_root=${APP_ROOT:-/srv/example/your-game}
 production_url=${PRODUCTION_URL:-https://example.com/bubble-star-game/}
 curl_bin=${CURL_BIN:-curl}
+diff_bin=${DIFF_BIN:-diff}
+find_bin=${FIND_BIN:-find}
 jq_bin=${JQ_BIN:-jq}
+mv_bin=${MV_BIN:-mv}
 releases="$app_root/releases"
 stage="$app_root/.incoming-$sha-$$"
 target="$releases/$sha"
 release_link="releases/$sha"
+expected_paths="$app_root/.expected-paths-$sha-$$"
+actual_paths="$app_root/.actual-paths-$sha-$$"
+release_scan="$app_root/.release-scan-$sha-$$"
 
 cleanup_stage() {
   rm -rf -- "$stage"
+  rm -f -- "$expected_paths" "$actual_paths" "$release_scan"
 }
 trap cleanup_stage EXIT
 
@@ -42,6 +49,11 @@ if tar -tvzf "$archive" |
   echo "release archive may not contain links" >&2
   exit 1
 fi
+if tar -tvzf "$archive" |
+  awk '$1 !~ /^[-d]/ { found=1 } END { exit !found }'; then
+  echo "release archive may contain only regular files and directories" >&2
+  exit 1
+fi
 
 mkdir -p "$releases"
 mkdir "$stage"
@@ -59,7 +71,6 @@ manifest="$stage/release-manifest.json"
   exit 1
 }
 
-expected_paths="$stage/.expected-paths"
 "$jq_bin" -er '.files[] | [.path,.size,.sha256] | @tsv' "$manifest" |
   while IFS=$'\t' read -r relative size digest; do
     [[ -n "$relative" && "$relative" != /* && "$relative" != *\\* &&
@@ -91,35 +102,35 @@ expected_paths="$stage/.expected-paths"
   done |
   sort > "$expected_paths"
 
-if find "$stage" -type l -print -quit | grep -q .; then
-  echo "release stage may not contain symbolic links" >&2
+if "$find_bin" "$stage" ! -type f ! -type d -print -quit | grep -q .; then
+  echo "release stage may contain only regular files and directories" >&2
   exit 1
 fi
 
-find "$stage" -type f \
-  ! -name release-manifest.json \
-  ! -name .expected-paths \
-  ! -name .actual-paths \
-  -printf '%P\n' |
-  sort > "$stage/.actual-paths"
+"$find_bin" "$stage" -type f -printf '%P\n' |
+  awk '$0 != "release-manifest.json"' |
+  sort > "$actual_paths"
 
-if ! diff -u "$expected_paths" "$stage/.actual-paths"; then
+if ! "$diff_bin" -u "$expected_paths" "$actual_paths"; then
   echo "release file set does not match manifest" >&2
   exit 1
 fi
-rm "$expected_paths" "$stage/.actual-paths"
+rm "$expected_paths" "$actual_paths"
 
 if [[ -e "$target" || -L "$target" ]]; then
   [[ -d "$target" && ! -L "$target" &&
     -f "$target/release-manifest.json" &&
-    ! -L "$target/release-manifest.json" &&
-    -z "$(diff -qr "$stage" "$target")" ]] || {
+    ! -L "$target/release-manifest.json" ]] || {
     echo "existing release conflicts with verified archive: $sha" >&2
     exit 1
   }
+  if ! "$diff_bin" -qr "$stage" "$target" >/dev/null; then
+    echo "existing release conflicts with verified archive: $sha" >&2
+    exit 1
+  fi
   rm -rf -- "$stage"
 else
-  mv -T "$stage" "$target"
+  "$mv_bin" -T "$stage" "$target"
 fi
 
 atomic_link() {
@@ -129,7 +140,7 @@ atomic_link() {
 
   rm -f -- "$temporary"
   ln -s "$target_name" "$temporary"
-  if ! mv -Tf "$temporary" "$link_name"; then
+  if ! "$mv_bin" -Tf "$temporary" "$link_name"; then
     rm -f -- "$temporary"
     return 1
   fi
@@ -165,6 +176,14 @@ cleanup_old_releases() {
     preserve["${previous_target#releases/}"]=1
   fi
 
+  if ! "$find_bin" "$releases" -mindepth 1 -maxdepth 1 -type d \
+    -printf '%T@ %f\n' |
+    sort -k1,1nr -k2,2r |
+    awk '{print $2}' > "$release_scan"; then
+    echo "failed to scan installed releases for retention" >&2
+    return 1
+  fi
+
   while IFS= read -r name; do
     [[ "$name" =~ $sha_pattern ]] || continue
     if [[ -n "${preserve[$name]:-}" ]]; then
@@ -176,12 +195,8 @@ cleanup_old_releases() {
       continue
     fi
     rm -rf -- "$releases/$name"
-  done < <(
-    find "$releases" -mindepth 1 -maxdepth 1 -type d \
-      -printf '%T@ %f\n' |
-      sort -k1,1nr -k2,2r |
-      awk '{print $2}'
-  )
+  done < "$release_scan"
+  rm -f -- "$release_scan"
 }
 
 old_current=$(readlink "$app_root/current" 2>/dev/null || true)
@@ -203,7 +218,10 @@ atomic_link "$app_root/current" "$release_link"
 if ! probe; then
   echo "production probe failed for release: $sha" >&2
   if installed_release_exists "$old_current"; then
-    atomic_link "$app_root/current" "$old_current"
+    if ! atomic_link "$app_root/current" "$old_current"; then
+      echo "rollback failed: could not restore current to $old_current" >&2
+      exit 1
+    fi
     if ! probe; then
       echo "production probe also failed after rollback: $old_current" >&2
     fi
