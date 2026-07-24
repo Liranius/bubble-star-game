@@ -21,6 +21,14 @@ function requireText(source, expected, label) {
   if (!source.includes(expected)) throw new Error(`missing ${label}`)
 }
 
+function withoutCommentLines(source) {
+  return source
+    .split('\n')
+    .filter((line) => !/^\s*#/.test(line))
+    .map((line) => line.replace(/\s+#.*$/, ''))
+    .join('\n')
+}
+
 function locationBody(source, signature) {
   const start = source.indexOf(signature)
   if (start === -1) throw new Error(`missing Nginx location: ${signature}`)
@@ -37,6 +45,8 @@ const [nginx, bootstrap, deploy] = await Promise.all([
   readRequired('../infra/deploy/server-bootstrap.sh', 'server bootstrap'),
   readRequired('../infra/deploy/deploy.sh', 'runner deploy script'),
 ])
+const bootstrapExecutable = withoutCommentLines(bootstrap)
+const deployExecutable = withoutCommentLines(deploy)
 
 const requirements = [
   [nginx, 'location ^~ /bubble-star-game/assets/', 'immutable asset location'],
@@ -60,34 +70,95 @@ const requirements = [
     'referrer policy',
   ],
   [
-    bootstrap,
+    bootstrapExecutable,
     'DEPLOY_USER must name an existing user',
     'explicit deploy user',
   ],
-  [bootstrap, 'nginx -t', 'Nginx validation'],
-  [bootstrap, 'id -u', 'root UID validation'],
-  [bootstrap, 'VERSION_ID', 'Debian version validation'],
-  [bootstrap, 'apt-get install', 'dependency installation'],
-  [bootstrap, 'jq', 'manifest parser dependency'],
-  [bootstrap, 'curl', 'HTTP probe dependency'],
-  [bootstrap, 'coreutils', 'checksum dependency'],
-  [bootstrap, '/srv/example/your-game/releases', 'release directory'],
-  [bootstrap, '/etc/nginx/snippets/example-game.conf', 'snippet install'],
-  [bootstrap, 'include /etc/nginx/snippets/apps/*.conf;', 'wildcard reminder'],
-  [deploy, 'DEPLOY_HOST', 'deploy host input'],
-  [deploy, 'DEPLOY_USER', 'deploy user input'],
-  [deploy, 'DEPLOY_SSH_KEY', 'SSH key secret boundary'],
-  [deploy, 'DEPLOY_KNOWN_HOSTS', 'known-hosts secret boundary'],
-  [deploy, '^[0-9a-f]{40}$', 'canonical release SHA'],
-  [deploy, 'BatchMode=yes', 'non-interactive SSH'],
-  [deploy, 'IdentitiesOnly=yes', 'explicit SSH identity'],
-  [deploy, 'StrictHostKeyChecking=yes', 'strict SSH host checking'],
-  [deploy, 'infra/deploy/remote-apply.sh', 'remote activation upload'],
-  [deploy, 'scripts/verify-release.mjs', 'release verification'],
-  [deploy, 'mktemp -d', 'unique remote upload directory'],
-  [deploy, 'trap cleanup EXIT', 'deployment cleanup trap'],
-  [deploy, 'scp', 'release upload'],
-  [deploy, 'rm -rf --', 'remote temporary cleanup'],
+  [bootstrapExecutable, 'nginx -t', 'Nginx validation'],
+  [bootstrapExecutable, 'id -u', 'root UID validation'],
+  [bootstrapExecutable, 'VERSION_ID', 'Debian version validation'],
+  [bootstrapExecutable, 'apt-get install', 'dependency installation'],
+  [bootstrapExecutable, 'jq', 'manifest parser dependency'],
+  [bootstrapExecutable, 'curl', 'HTTP probe dependency'],
+  [bootstrapExecutable, 'coreutils', 'checksum dependency'],
+  [bootstrapExecutable, '/srv/example/your-game/releases', 'release directory'],
+  [
+    bootstrapExecutable,
+    '/etc/nginx/snippets/example-game.conf',
+    'snippet install',
+  ],
+  [
+    bootstrapExecutable,
+    'include /etc/nginx/snippets/apps/*.conf;',
+    'wildcard reminder',
+  ],
+  [
+    bootstrapExecutable,
+    'trap cleanup_nginx_backup EXIT',
+    'Nginx backup cleanup trap',
+  ],
+  [bootstrapExecutable, 'local status=$?', 'cleanup status preservation'],
+  [bootstrapExecutable, 'trap - EXIT', 'cleanup trap recursion guard'],
+  [
+    bootstrapExecutable,
+    'rm -f -- "$nginx_backup" >/dev/null 2>&1 || true',
+    'best-effort Nginx backup cleanup',
+  ],
+  [deployExecutable, ': "${DEPLOY_HOST:?', 'deploy host requirement'],
+  [deployExecutable, ': "${DEPLOY_USER:?', 'deploy user requirement'],
+  [
+    deployExecutable,
+    ': "${DEPLOY_IDENTITY_FILE:?',
+    'SSH identity file requirement',
+  ],
+  [
+    deployExecutable,
+    ': "${DEPLOY_KNOWN_HOSTS_FILE:?',
+    'known-hosts file requirement',
+  ],
+  [
+    deployExecutable,
+    'validate_ssh_file "$DEPLOY_IDENTITY_FILE"',
+    'SSH identity file validation',
+  ],
+  [
+    deployExecutable,
+    'validate_ssh_file "$DEPLOY_KNOWN_HOSTS_FILE"',
+    'known-hosts file validation',
+  ],
+  [deployExecutable, 'stat -c \'%a\'', 'SSH file mode validation'],
+  [deployExecutable, '^[0-9a-f]{40}$', 'canonical release SHA'],
+  [deployExecutable, 'BatchMode=yes', 'non-interactive SSH'],
+  [deployExecutable, 'IdentitiesOnly=yes', 'explicit SSH identity'],
+  [deployExecutable, 'StrictHostKeyChecking=yes', 'strict SSH host checking'],
+  [
+    deployExecutable,
+    '-i "$DEPLOY_IDENTITY_FILE"',
+    'explicit SSH identity option',
+  ],
+  [deployExecutable, '-F /dev/null', 'isolated SSH configuration'],
+  [
+    deployExecutable,
+    '-o "UserKnownHostsFile=$DEPLOY_KNOWN_HOSTS_FILE"',
+    'explicit known-hosts option',
+  ],
+  [
+    deployExecutable,
+    '-o GlobalKnownHostsFile=/dev/null',
+    'isolated global known-hosts configuration',
+  ],
+  [
+    deployExecutable,
+    'infra/deploy/remote-apply.sh',
+    'remote activation upload',
+  ],
+  [deployExecutable, 'scripts/verify-release.mjs', 'release verification'],
+  [deployExecutable, 'mktemp -d', 'unique remote upload directory'],
+  [deployExecutable, 'trap cleanup EXIT', 'deployment cleanup trap'],
+  [deployExecutable, 'tail -n 1', 'banner-safe remote path extraction'],
+  [deployExecutable, 'remote_dir=$remote_candidate', 'validated remote path'],
+  [deployExecutable, 'scp', 'release upload'],
+  [deployExecutable, 'rm -rf --', 'remote temporary cleanup'],
 ]
 
 for (const [source, expected, label] of requirements) {
@@ -135,13 +206,14 @@ if (!infraOnly) {
     readRequired('../.github/workflows/ci.yml', 'CI workflow'),
     readRequired('../.github/workflows/deploy.yml', 'deploy workflow'),
   ])
+  const deployWorkflowExecutable = withoutCommentLines(deployWorkflow)
   for (const secret of [
     'DEPLOY_HOST',
     'DEPLOY_USER',
     'DEPLOY_SSH_KEY',
     'DEPLOY_KNOWN_HOSTS',
   ]) {
-    if (!deployWorkflow.includes(`secrets.${secret}`)) {
+    if (!deployWorkflowExecutable.includes(`secrets.${secret}`)) {
       throw new Error(`deploy workflow is missing secret: ${secret}`)
     }
   }

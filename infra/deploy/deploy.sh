@@ -20,6 +20,8 @@ sha=$2
 
 : "${DEPLOY_HOST:?DEPLOY_HOST is required}"
 : "${DEPLOY_USER:?DEPLOY_USER is required}"
+: "${DEPLOY_IDENTITY_FILE:?DEPLOY_IDENTITY_FILE is required}"
+: "${DEPLOY_KNOWN_HOSTS_FILE:?DEPLOY_KNOWN_HOSTS_FILE is required}"
 [[ "$DEPLOY_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || {
   echo "DEPLOY_HOST contains unsupported characters" >&2
   exit 1
@@ -29,9 +31,25 @@ sha=$2
   exit 1
 }
 
-# DEPLOY_SSH_KEY and DEPLOY_KNOWN_HOSTS are consumed by the workflow's SSH
-# setup. Keeping secret material out of this process also keeps it out of the
-# release archive.
+validate_ssh_file() {
+  local path=$1
+  local label=$2
+  local mode
+
+  [[ -f "$path" && ! -L "$path" ]] || {
+    echo "$label must be an existing regular non-symlink file" >&2
+    exit 1
+  }
+  mode=$(stat -c '%a' -- "$path")
+  [[ "$mode" == 600 ]] || {
+    echo "$label must have mode 0600" >&2
+    exit 1
+  }
+}
+
+validate_ssh_file "$DEPLOY_IDENTITY_FILE" DEPLOY_IDENTITY_FILE
+validate_ssh_file "$DEPLOY_KNOWN_HOSTS_FILE" DEPLOY_KNOWN_HOSTS_FILE
+
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo_root=$(cd "$script_dir/../.." && pwd)
 remote_apply="$repo_root/infra/deploy/remote-apply.sh"
@@ -39,9 +57,13 @@ remote="${DEPLOY_USER}@${DEPLOY_HOST}"
 archive=
 remote_dir=
 ssh_options=(
+  -F /dev/null
+  -i "$DEPLOY_IDENTITY_FILE"
   -o BatchMode=yes
   -o IdentitiesOnly=yes
   -o StrictHostKeyChecking=yes
+  -o "UserKnownHostsFile=$DEPLOY_KNOWN_HOSTS_FILE"
+  -o GlobalKnownHostsFile=/dev/null
   -o ConnectTimeout=15
 )
 
@@ -62,10 +84,11 @@ node "$repo_root/scripts/verify-release.mjs" "$release_directory" "$sha"
 archive=$(mktemp "${RUNNER_TEMP:-/tmp}/bubble-star-game-$sha.XXXXXX.tar.gz")
 tar -C "$release_directory" -czf "$archive" .
 
-remote_candidate=$(
+remote_output=$(
   ssh "${ssh_options[@]}" "$remote" \
     "mktemp -d '/tmp/bubble-star-game-$sha.XXXXXX'"
 )
+remote_candidate=$(printf '%s\n' "$remote_output" | tail -n 1)
 [[ "$remote_candidate" =~ ^/tmp/bubble-star-game-"$sha"\.[A-Za-z0-9]+$ ]] || {
   echo "remote host returned an invalid upload directory" >&2
   exit 1

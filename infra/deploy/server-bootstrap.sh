@@ -50,6 +50,16 @@ chown -R "$DEPLOY_USER:$deploy_group" "$app_root"
 
 install -d -o root -g root -m 0755 /etc/nginx/snippets/apps
 nginx_backup=
+cleanup_nginx_backup() {
+  local status=$?
+  trap - EXIT
+  if [[ -n "$nginx_backup" ]]; then
+    rm -f -- "$nginx_backup" >/dev/null 2>&1 || true
+  fi
+  exit "$status"
+}
+trap cleanup_nginx_backup EXIT
+
 if [[ -e "$nginx_target" ]]; then
   nginx_backup=$(mktemp)
   cp --preserve=mode,ownership "$nginx_target" "$nginx_backup"
@@ -63,11 +73,9 @@ if ! nginx -t; then
   else
     rm -f -- "$nginx_target"
   fi
-  [[ -z "$nginx_backup" ]] || rm -f -- "$nginx_backup"
   echo "Nginx rejected the Bubble Star Game snippet; previous state restored" >&2
   exit 1
 fi
-[[ -z "$nginx_backup" ]] || rm -f -- "$nginx_backup"
 
 echo "Bootstrap complete. Ensure the existing HTTPS server block contains:"
 echo "  include /etc/nginx/snippets/apps/*.conf;"
