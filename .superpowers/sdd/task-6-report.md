@@ -30,6 +30,26 @@ The new assertions cover:
 `npm run verify:deploy` then exited 1 with
 `missing deployment file: CI workflow`.
 
+## Review hardening RED
+
+The review follow-up first strengthened only `scripts/verify-deploy.mjs`.
+Named workflow steps must now appear exactly once and are checked within their
+own step blocks. The deploy job is extracted from the exact `jobs.deploy` line
+to the next same-indentation job (or EOF), and its unique job-level `if` must
+contain all four trust gates. Checkout, artifact download, secret preflight,
+release upload, and release gates are likewise enforced in their local blocks,
+so unrelated text elsewhere in a workflow cannot satisfy those contracts.
+
+With the workflows otherwise unchanged, `npm run verify:deploy` exited 1 with:
+
+```text
+Error: missing release upload contract include-hidden-files: true
+```
+
+This is required because `upload-artifact@v7` excludes hidden files and files
+under hidden directories by default, while the release root is
+`.artifacts/release`.
+
 ## GREEN implementation
 
 ### CI
@@ -44,7 +64,9 @@ The new assertions cover:
   remote lifecycle/security test.
 - Only a same-repository `main` push builds a release with
   `RELEASE_SHA=${{ github.sha }}`, verifies it, and uploads
-  `bubble-star-game-release-${{ github.sha }}` for seven days.
+  `bubble-star-game-release-${{ github.sha }}` for seven days. The upload
+  explicitly sets `include-hidden-files: true` so the `.artifacts` release
+  directory is not omitted.
 
 ### Deploy
 
@@ -65,16 +87,19 @@ The new assertions cover:
 
 The verifier strips full-line and trailing YAML comments before checking these
 contracts. It also requires exact trigger/concurrency/permission blocks,
-rejects job-level permission overrides, and checks the same-repository main
-push gate separately on both release build and upload steps.
+rejects job-level permission overrides, requires a unique deploy job condition,
+and checks the same-repository main-push gate separately on both release build
+and upload steps. Named checkout, download, preflight, upload, SSH setup,
+runtime deploy, and cleanup steps must be unique and satisfy their contracts
+locally.
 
 ## Fresh verification
 
 ```text
 npm run verify:deploy                              exit 0
 node scripts/verify-deploy.mjs --infra-only        exit 0
-bash -n deploy/bootstrap/remote/test scripts       exit 0
-bash infra/deploy/remote-apply.test.sh             exit 0
+Git Bash -n deploy/bootstrap/remote scripts        exit 0
+Git Bash infra/deploy/remote-apply.test.sh          exit 0
 npm test                                          26/26 files, 223/223 tests
 npm run test:release                              44 pass, 0 fail, 3 Windows skips
 npm run build                                     exit 0

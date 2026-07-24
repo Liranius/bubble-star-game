@@ -48,12 +48,63 @@ function topLevelYamlBlock(source, key) {
   return match[0].trimEnd()
 }
 
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function workflowJob(source, name) {
+  const matches = [
+    ...source.matchAll(new RegExp(`^  ${escapeRegExp(name)}:\\s*$`, 'gm')),
+  ]
+  if (matches.length !== 1) {
+    throw new Error(`workflow job must appear exactly once: ${name}`)
+  }
+  const start = matches[0].index
+  const afterMarker = start + matches[0][0].length
+  const next = source.slice(afterMarker).match(/^  [A-Za-z0-9_-]+:\s*$/m)
+  return source.slice(
+    start,
+    next?.index === undefined ? source.length : afterMarker + next.index,
+  )
+}
+
+function yamlPropertyBlock(source, indentation, key) {
+  const prefix = ' '.repeat(indentation)
+  const matches = [
+    ...source.matchAll(
+      new RegExp(`^${prefix}${escapeRegExp(key)}:.*$`, 'gm'),
+    ),
+  ]
+  if (matches.length !== 1) {
+    throw new Error(`YAML property must appear exactly once: ${key}`)
+  }
+  const start = matches[0].index
+  const afterMarker = start + matches[0][0].length
+  const next = source
+    .slice(afterMarker)
+    .match(new RegExp(`^${prefix}[A-Za-z0-9_-]+:`, 'm'))
+  return source.slice(
+    start,
+    next?.index === undefined ? source.length : afterMarker + next.index,
+  )
+}
+
 function namedWorkflowStep(source, name) {
-  const marker = `      - name: ${name}`
-  const start = source.indexOf(marker)
-  if (start === -1) throw new Error(`missing workflow step: ${name}`)
-  const next = source.indexOf('\n      - name:', start + marker.length)
-  return source.slice(start, next === -1 ? source.length : next)
+  const matches = [
+    ...source.matchAll(
+      new RegExp(`^      - name: ${escapeRegExp(name)}\\s*$`, 'gm'),
+    ),
+  ]
+  if (matches.length !== 1) {
+    throw new Error(`workflow step must appear exactly once: ${name}`)
+  }
+  const start = matches[0].index
+  const afterMarker = start + matches[0][0].length
+  const next = source.slice(afterMarker).match(/^      - /m)
+  return source.slice(
+    start,
+    next?.index === undefined ? source.length : afterMarker + next.index,
+  )
 }
 
 const [nginx, bootstrap, deploy] = await Promise.all([
@@ -402,6 +453,19 @@ if (!infraOnly) {
   ) {
     throw new Error('deploy concurrency must serialize without cancellation')
   }
+  const deployJob = workflowJob(
+    topLevelYamlBlock(deployWorkflowExecutable, 'jobs'),
+    'deploy',
+  )
+  const deployJobCondition = yamlPropertyBlock(deployJob, 4, 'if')
+  for (const gate of [
+    "github.event.workflow_run.conclusion == 'success'",
+    "github.event.workflow_run.event == 'push'",
+    "github.event.workflow_run.head_branch == 'main'",
+    'github.event.workflow_run.head_repository.full_name == github.repository',
+  ]) {
+    requireText(deployJobCondition, gate, `deploy job gate ${gate}`)
+  }
   for (const stepName of [
     'Build verified release',
     'Upload verified release',
@@ -414,6 +478,17 @@ if (!infraOnly) {
     ]) {
       requireText(releaseStep, gate, `${stepName} gate ${gate}`)
     }
+  }
+  const uploadStep = namedWorkflowStep(ciExecutable, 'Upload verified release')
+  for (const expected of [
+    'actions/upload-artifact@v7',
+    'name: bubble-star-game-release-${{ github.sha }}',
+    'path: .artifacts/release',
+    'if-no-files-found: error',
+    'retention-days: 7',
+    'include-hidden-files: true',
+  ]) {
+    requireText(uploadStep, expected, `release upload contract ${expected}`)
   }
 
   for (const secret of [
@@ -436,7 +511,36 @@ if (!infraOnly) {
     'DEPLOY_SSH_KEY',
     'DEPLOY_KNOWN_HOSTS',
   ]) {
-    requireText(preflight, `secrets.${secret}`, `preflight secret ${secret}`)
+    requireText(
+      preflight,
+      `${secret}: \${{ secrets.${secret} }}`,
+      `preflight secret environment ${secret}`,
+    )
+  }
+  for (const expected of ['${!variable:-}', 'missing=1', 'exit "$missing"']) {
+    requireText(preflight, expected, `preflight failure contract ${expected}`)
+  }
+  const checkoutStep = namedWorkflowStep(
+    deployWorkflowExecutable,
+    'Check out verified commit',
+  )
+  for (const expected of [
+    'actions/checkout@v6',
+    'ref: ${{ github.event.workflow_run.head_sha }}',
+  ]) {
+    requireText(checkoutStep, expected, `verified checkout contract ${expected}`)
+  }
+  const downloadStep = namedWorkflowStep(
+    deployWorkflowExecutable,
+    'Download verified release',
+  )
+  for (const expected of [
+    'actions/download-artifact@v8',
+    'name: bubble-star-game-release-${{ github.event.workflow_run.head_sha }}',
+    'run-id: ${{ github.event.workflow_run.id }}',
+    'github-token: ${{ github.token }}',
+  ]) {
+    requireText(downloadStep, expected, `artifact download contract ${expected}`)
   }
   const sshSetup = namedWorkflowStep(
     deployWorkflowExecutable,
