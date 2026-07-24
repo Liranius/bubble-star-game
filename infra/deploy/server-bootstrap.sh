@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+app_root=/srv/example/your-game
+releases=/srv/example/your-game/releases
+nginx_target=/etc/nginx/snippets/example-game.conf
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+repo_root=$(cd "$script_dir/../.." && pwd)
+
+if [[ "$(id -u)" -ne 0 ]]; then
+  echo "server-bootstrap.sh must run as root" >&2
+  exit 1
+fi
+
+: "${DEPLOY_USER:?DEPLOY_USER must name an existing user}"
+id "$DEPLOY_USER" >/dev/null 2>&1 || {
+  echo "DEPLOY_USER must name an existing user" >&2
+  exit 1
+}
+[[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*[$]?$ ]] || {
+  echo "DEPLOY_USER has an unsupported account name" >&2
+  exit 1
+}
+
+# shellcheck disable=SC1091
+source /etc/os-release
+[[ "${ID:-}" == debian && "${VERSION_ID:-}" == 12 ]] || {
+  echo "Debian 12 is required" >&2
+  exit 1
+}
+
+packages=(nginx jq curl tar coreutils)
+missing_packages=()
+for package in "${packages[@]}"; do
+  if ! dpkg-query -W -f='${Status}' "$package" 2>/dev/null |
+    grep -Fq 'install ok installed'; then
+    missing_packages+=("$package")
+  fi
+done
+if ((${#missing_packages[@]})); then
+  apt-get update
+  apt-get install -y --no-install-recommends "${missing_packages[@]}"
+fi
+
+deploy_group=$(id -gn "$DEPLOY_USER")
+install -d -o "$DEPLOY_USER" -g "$deploy_group" -m 0755 "$app_root"
+install -d -o "$DEPLOY_USER" -g "$deploy_group" -m 0755 \
+  "$releases"
+chown -R "$DEPLOY_USER:$deploy_group" "$app_root"
+
+install -d -o root -g root -m 0755 /etc/nginx/snippets/apps
+nginx_backup=
+if [[ -e "$nginx_target" ]]; then
+  nginx_backup=$(mktemp)
+  cp --preserve=mode,ownership "$nginx_target" "$nginx_backup"
+fi
+install -o root -g root -m 0644 \
+  "$repo_root/infra/nginx/bubble-star-game.conf" "$nginx_target"
+
+if ! nginx -t; then
+  if [[ -n "$nginx_backup" ]]; then
+    cp --preserve=mode,ownership "$nginx_backup" "$nginx_target"
+  else
+    rm -f -- "$nginx_target"
+  fi
+  [[ -z "$nginx_backup" ]] || rm -f -- "$nginx_backup"
+  echo "Nginx rejected the Bubble Star Game snippet; previous state restored" >&2
+  exit 1
+fi
+[[ -z "$nginx_backup" ]] || rm -f -- "$nginx_backup"
+
+echo "Bootstrap complete. Ensure the existing HTTPS server block contains:"
+echo "  include /etc/nginx/snippets/apps/*.conf;"

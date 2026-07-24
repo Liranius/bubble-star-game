@@ -9,6 +9,7 @@
     "build": "tsc -b && vite build",
     "verify:web-build": "node scripts/verify-web-build.mjs dist",
     "build:release": "node scripts/build-release.mjs",
+    "verify:deploy": "node scripts/verify-deploy.mjs",
     "test": "vitest run src tests",
     "test:release": "node --test scripts/release-manifest.test.mjs scripts/verify-web-build.test.mjs",
     "test:watch": "vitest src tests"
