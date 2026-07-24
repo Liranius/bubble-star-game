@@ -11,6 +11,16 @@ to:
 No browser acceptance defect required a product, build, workflow, or
 infrastructure change. The temporary CDP helper was removed after use.
 
+## Review correction
+
+The review follow-up aligned the development instructions with
+`vite.config.ts`: normal Vite serve uses the root base `/`, while production
+build, preview, and deployment use `/bubble-star-game/`. It also labels the
+fixed public URL as planned until the first successful deployment, consistent
+with the remaining external gates. Two task-created ignored Chrome log files
+were audited as ordinary non-link files inside this worktree's
+`.superpowers/sdd` directory and removed non-recursively.
+
 ## README coverage
 
 The README now documents:

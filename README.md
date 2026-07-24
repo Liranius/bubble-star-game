@@ -9,7 +9,7 @@ The first-visit marker, settings, and high score are stored in browser
 origin, but they are not synced to an account or shared between development
 and production origins. Clearing site data removes them.
 
-Play the production build at:
+The planned, fixed production URL (after the first successful deployment) is:
 [https://example.com/bubble-star-game/](https://example.com/bubble-star-game/)
 
 ## Local development
@@ -32,8 +32,9 @@ For the repository's configured LAN address (`127.0.0.1:5173`), run:
 npm run dev:lan
 ```
 
-The application base is `/bubble-star-game/`, including in development. Open
-the URL printed by Vite with that path appended.
+`npm run dev` and `npm run dev:lan` use Vite's root base `/`; open the root URL
+printed by Vite. Production builds, Vite preview, and the deployed site use
+the `/bubble-star-game/` base.
 
 Run the source tests and create a production build:
 
