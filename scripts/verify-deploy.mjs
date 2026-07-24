@@ -40,6 +40,22 @@ function locationBody(source, signature) {
   return source.slice(bodyStart + 1, bodyEnd)
 }
 
+function topLevelYamlBlock(source, key) {
+  const match = source.match(
+    new RegExp(`^${key}:\\n(?:^[ \\t].*(?:\\n|$))*`, 'm'),
+  )
+  if (!match) throw new Error(`missing top-level YAML block: ${key}`)
+  return match[0].trimEnd()
+}
+
+function namedWorkflowStep(source, name) {
+  const marker = `      - name: ${name}`
+  const start = source.indexOf(marker)
+  if (start === -1) throw new Error(`missing workflow step: ${name}`)
+  const next = source.indexOf('\n      - name:', start + marker.length)
+  return source.slice(start, next === -1 ? source.length : next)
+}
+
 const [nginx, bootstrap, deploy] = await Promise.all([
   readRequired('../infra/nginx/bubble-star-game.conf', 'Nginx snippet'),
   readRequired('../infra/deploy/server-bootstrap.sh', 'server bootstrap'),
@@ -206,7 +222,200 @@ if (!infraOnly) {
     readRequired('../.github/workflows/ci.yml', 'CI workflow'),
     readRequired('../.github/workflows/deploy.yml', 'deploy workflow'),
   ])
+  const ciExecutable = withoutCommentLines(ci)
   const deployWorkflowExecutable = withoutCommentLines(deployWorkflow)
+  const workflowRequirements = [
+    [ciExecutable, 'branches: [main]', 'main CI trigger'],
+    [ciExecutable, 'pull_request:', 'pull request CI trigger'],
+    [ciExecutable, 'group: ci-${{ github.ref }}', 'CI concurrency group'],
+    [ciExecutable, 'cancel-in-progress: true', 'stale CI cancellation'],
+    [ciExecutable, 'actions/checkout@v6', 'CI checkout action'],
+    [ciExecutable, 'actions/setup-node@v6', 'CI Node setup action'],
+    [ciExecutable, 'node-version: 24.17.0', 'pinned Node version'],
+    [ciExecutable, 'cache: npm', 'npm cache'],
+    [ciExecutable, 'npm ci', 'frozen dependency install'],
+    [ciExecutable, 'npm test', 'Vitest verification'],
+    [ciExecutable, 'npm run test:release', 'release test verification'],
+    [ciExecutable, 'npm run build', 'production build'],
+    [ciExecutable, 'npm run verify:web-build', 'web build verification'],
+    [ciExecutable, 'npm run verify:deploy', 'deployment verification'],
+    [ciExecutable, 'bash -n infra/deploy/deploy.sh', 'deploy shell syntax'],
+    [
+      ciExecutable,
+      'bash -n infra/deploy/server-bootstrap.sh',
+      'bootstrap shell syntax',
+    ],
+    [
+      ciExecutable,
+      'bash -n infra/deploy/remote-apply.sh',
+      'remote shell syntax',
+    ],
+    [
+      ciExecutable,
+      'bash infra/deploy/remote-apply.test.sh',
+      'remote lifecycle test',
+    ],
+    [
+      ciExecutable,
+      "github.event_name == 'push'",
+      'push-only release gate',
+    ],
+    [
+      ciExecutable,
+      "github.ref == 'refs/heads/main'",
+      'main-only release gate',
+    ],
+    [
+      ciExecutable,
+      'github.event.repository.full_name == github.repository',
+      'same-repository release gate',
+    ],
+    [ciExecutable, 'RELEASE_SHA: ${{ github.sha }}', 'release SHA input'],
+    [ciExecutable, 'npm run build:release', 'release build'],
+    [
+      ciExecutable,
+      'node scripts/verify-release.mjs .artifacts/release "$RELEASE_SHA"',
+      'built release verification',
+    ],
+    [ciExecutable, 'actions/upload-artifact@v7', 'release upload'],
+    [
+      ciExecutable,
+      'name: bubble-star-game-release-${{ github.sha }}',
+      'exact release artifact name',
+    ],
+    [ciExecutable, 'path: .artifacts/release', 'release artifact path'],
+    [ciExecutable, 'retention-days: 7', 'bounded artifact retention'],
+    [
+      deployWorkflowExecutable,
+      'workflows: [CI]',
+      'CI workflow_run source',
+    ],
+    [
+      deployWorkflowExecutable,
+      'types: [completed]',
+      'completed workflow trigger',
+    ],
+    [
+      deployWorkflowExecutable,
+      "github.event.workflow_run.conclusion == 'success'",
+      'successful CI gate',
+    ],
+    [
+      deployWorkflowExecutable,
+      "github.event.workflow_run.event == 'push'",
+      'push gate',
+    ],
+    [
+      deployWorkflowExecutable,
+      "github.event.workflow_run.head_branch == 'main'",
+      'main gate',
+    ],
+    [
+      deployWorkflowExecutable,
+      'github.event.workflow_run.head_repository.full_name == github.repository',
+      'same repository gate',
+    ],
+    [
+      deployWorkflowExecutable,
+      'group: production',
+      'production concurrency group',
+    ],
+    [
+      deployWorkflowExecutable,
+      'cancel-in-progress: false',
+      'non-cancelling production concurrency',
+    ],
+    [deployWorkflowExecutable, 'actions/checkout@v6', 'verified checkout'],
+    [
+      deployWorkflowExecutable,
+      'ref: ${{ github.event.workflow_run.head_sha }}',
+      'verified commit checkout',
+    ],
+    [
+      deployWorkflowExecutable,
+      'actions/download-artifact@v8',
+      'artifact download',
+    ],
+    [
+      deployWorkflowExecutable,
+      'name: bubble-star-game-release-${{ github.event.workflow_run.head_sha }}',
+      'exact downloaded artifact name',
+    ],
+    [
+      deployWorkflowExecutable,
+      'run-id: ${{ github.event.workflow_run.id }}',
+      'exact CI run',
+    ],
+    [
+      deployWorkflowExecutable,
+      'github-token: ${{ github.token }}',
+      'artifact API token',
+    ],
+  ]
+  for (const [source, expected, label] of workflowRequirements) {
+    requireText(source, expected, label)
+  }
+
+  if (
+    topLevelYamlBlock(ciExecutable, 'on') !==
+    'on:\n  push:\n    branches: [main]\n  pull_request:'
+  ) {
+    throw new Error('CI triggers must be exactly main push and pull_request')
+  }
+  if (
+    topLevelYamlBlock(deployWorkflowExecutable, 'on') !==
+    'on:\n  workflow_run:\n    workflows: [CI]\n    types: [completed]'
+  ) {
+    throw new Error('deploy trigger must be only completed CI workflow_run')
+  }
+  if (
+    topLevelYamlBlock(ciExecutable, 'permissions') !==
+    'permissions:\n  contents: read'
+  ) {
+    throw new Error('CI permissions must be exactly contents: read')
+  }
+  if (
+    topLevelYamlBlock(deployWorkflowExecutable, 'permissions') !==
+    'permissions:\n  contents: read\n  actions: read'
+  ) {
+    throw new Error(
+      'deploy permissions must be exactly contents: read and actions: read',
+    )
+  }
+  for (const [source, label] of [
+    [ciExecutable, 'CI'],
+    [deployWorkflowExecutable, 'deploy'],
+  ]) {
+    if ((source.match(/^\s*permissions:/gm) ?? []).length !== 1) {
+      throw new Error(`${label} workflow may not override job permissions`)
+    }
+  }
+  if (
+    topLevelYamlBlock(ciExecutable, 'concurrency') !==
+    'concurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true'
+  ) {
+    throw new Error('CI concurrency must cancel stale work for the same ref')
+  }
+  if (
+    topLevelYamlBlock(deployWorkflowExecutable, 'concurrency') !==
+    'concurrency:\n  group: production\n  cancel-in-progress: false'
+  ) {
+    throw new Error('deploy concurrency must serialize without cancellation')
+  }
+  for (const stepName of [
+    'Build verified release',
+    'Upload verified release',
+  ]) {
+    const releaseStep = namedWorkflowStep(ciExecutable, stepName)
+    for (const gate of [
+      "github.event_name == 'push'",
+      "github.ref == 'refs/heads/main'",
+      'github.event.repository.full_name == github.repository',
+    ]) {
+      requireText(releaseStep, gate, `${stepName} gate ${gate}`)
+    }
+  }
+
   for (const secret of [
     'DEPLOY_HOST',
     'DEPLOY_USER',
@@ -215,6 +424,70 @@ if (!infraOnly) {
   ]) {
     if (!deployWorkflowExecutable.includes(`secrets.${secret}`)) {
       throw new Error(`deploy workflow is missing secret: ${secret}`)
+    }
+  }
+  const preflight = namedWorkflowStep(
+    deployWorkflowExecutable,
+    'Validate deployment secrets',
+  )
+  for (const secret of [
+    'DEPLOY_HOST',
+    'DEPLOY_USER',
+    'DEPLOY_SSH_KEY',
+    'DEPLOY_KNOWN_HOSTS',
+  ]) {
+    requireText(preflight, `secrets.${secret}`, `preflight secret ${secret}`)
+  }
+  const sshSetup = namedWorkflowStep(
+    deployWorkflowExecutable,
+    'Configure SSH credentials',
+  )
+  for (const expected of [
+    'secrets.DEPLOY_SSH_KEY',
+    'secrets.DEPLOY_KNOWN_HOSTS',
+    '$RUNNER_TEMP/bubble-star-game-deploy-key',
+    '$RUNNER_TEMP/bubble-star-game-known-hosts',
+    'chmod 600',
+    'identity_file=',
+    'known_hosts_file=',
+  ]) {
+    requireText(sshSetup, expected, `SSH setup contract ${expected}`)
+  }
+  const deployStep = namedWorkflowStep(
+    deployWorkflowExecutable,
+    'Deploy verified release',
+  )
+  for (const expected of [
+    'DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}',
+    'DEPLOY_USER: ${{ secrets.DEPLOY_USER }}',
+    'DEPLOY_IDENTITY_FILE: ${{ steps.ssh.outputs.identity_file }}',
+    'DEPLOY_KNOWN_HOSTS_FILE: ${{ steps.ssh.outputs.known_hosts_file }}',
+    'bash infra/deploy/deploy.sh',
+    '.artifacts/download',
+    '"${{ github.event.workflow_run.head_sha }}"',
+  ]) {
+    requireText(deployStep, expected, `runtime deploy contract ${expected}`)
+  }
+  for (const rawSecret of ['DEPLOY_SSH_KEY', 'DEPLOY_KNOWN_HOSTS']) {
+    if (deployStep.includes(`secrets.${rawSecret}`)) {
+      throw new Error(`deploy step may not receive raw secret: ${rawSecret}`)
+    }
+  }
+  const cleanupStep = namedWorkflowStep(
+    deployWorkflowExecutable,
+    'Remove SSH credentials',
+  )
+  for (const expected of [
+    'if: always()',
+    '$RUNNER_TEMP/bubble-star-game-deploy-key',
+    '$RUNNER_TEMP/bubble-star-game-known-hosts',
+  ]) {
+    requireText(cleanupStep, expected, `SSH cleanup contract ${expected}`)
+  }
+
+  for (const forbidden of ['ssh-keyscan', 'StrictHostKeyChecking=no']) {
+    if (`${ciExecutable}\n${deployWorkflowExecutable}`.includes(forbidden)) {
+      throw new Error(`forbidden workflow SSH behavior: ${forbidden}`)
     }
   }
   if (ci.length === 0 || deployWorkflow.length === 0) {

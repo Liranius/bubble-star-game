@@ -1,0 +1,96 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out verified commit
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Download verified release
+        uses: actions/download-artifact@v8
+        with:
+          name: bubble-star-game-release-${{ github.event.workflow_run.head_sha }}
+          path: .artifacts/download
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Validate deployment secrets
+        shell: bash
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          missing=0
+          for variable in \
+            DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [[ -z "${!variable:-}" ]]; then
+              echo "::error title=Missing deployment secret::$variable is empty"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Configure SSH credentials
+        id: ssh
+        shell: bash
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          identity_file="$RUNNER_TEMP/bubble-star-game-deploy-key"
+          known_hosts_file="$RUNNER_TEMP/bubble-star-game-known-hosts"
+          rm -f -- "$identity_file" "$known_hosts_file"
+          install -m 600 /dev/null "$identity_file"
+          install -m 600 /dev/null "$known_hosts_file"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$identity_file"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known_hosts_file"
+          chmod 600 "$identity_file" "$known_hosts_file"
+          [[ -f "$identity_file" && ! -L "$identity_file" ]]
+          [[ -f "$known_hosts_file" && ! -L "$known_hosts_file" ]]
+          [[ "$(stat -c '%a' "$identity_file")" == 600 ]]
+          [[ "$(stat -c '%a' "$known_hosts_file")" == 600 ]]
+          echo "identity_file=$identity_file" >> "$GITHUB_OUTPUT"
+          echo "known_hosts_file=$known_hosts_file" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy verified release
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_IDENTITY_FILE: ${{ steps.ssh.outputs.identity_file }}
+          DEPLOY_KNOWN_HOSTS_FILE: ${{ steps.ssh.outputs.known_hosts_file }}
+        run: >-
+          bash infra/deploy/deploy.sh
+          .artifacts/download
+          "${{ github.event.workflow_run.head_sha }}"
+
+      - name: Remove SSH credentials
+        if: always()
+        shell: bash
+        run: >-
+          rm -f --
+          "$RUNNER_TEMP/bubble-star-game-deploy-key"
+          "$RUNNER_TEMP/bubble-star-game-known-hosts"
