@@ -16,7 +16,14 @@ describe('index metadata', () => {
     expect(themeColor?.getAttribute('content')).toBe('#eef3ff')
   })
 
-  it('declares an inline favicon', () => {
-    expect(indexHtml).toContain('<link rel="icon" href="data:,">')
+  it('declares base-aware PWA icons', () => {
+    const document = new DOMParser().parseFromString(indexHtml, 'text/html')
+    Object.defineProperty(document, 'defaultView', { value: window })
+    expect(document.querySelector('link[rel="icon"][type="image/svg+xml"]'))
+      .toHaveAttribute('href', '%BASE_URL%pwa-icon.svg')
+    expect(document.querySelector('link[rel="icon"][sizes="48x48"]'))
+      .toHaveAttribute('href', '%BASE_URL%favicon.ico')
+    expect(document.querySelector('link[rel="apple-touch-icon"]'))
+      .toHaveAttribute('href', '%BASE_URL%apple-touch-icon-180x180.png')
   })
 })
