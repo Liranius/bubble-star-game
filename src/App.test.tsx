@@ -13,6 +13,11 @@ const swapCurrentAndNext = vi.hoisted(() => vi.fn(() => true))
 const shake = vi.hoisted(() => vi.fn(() => true))
 const motionPermission = vi.hoisted(() => vi.fn())
 const canvasDrop = vi.hoisted(() => vi.fn())
+const pwaUpdate = vi.hoisted(() => ({
+  updateAvailable: false,
+  applyUpdate: vi.fn<() => Promise<void>>(),
+  dismissUpdate: vi.fn(),
+}))
 const shakeOptions = vi.hoisted(() => [] as Array<{
   enabled: boolean
   onShake: (command: { direction: -1 | 1; strength: number }) => void
@@ -21,6 +26,10 @@ const shakeOptions = vi.hoisted(() => [] as Array<{
 
 vi.mock('./hooks/usePhoneLandscape', () => ({
   usePhoneLandscape: () => phoneLandscape.value,
+}))
+
+vi.mock('./hooks/usePwaUpdate', () => ({
+  usePwaUpdate: () => pwaUpdate,
 }))
 
 vi.mock('./hooks/useDeviceShake', async (importOriginal) => ({
@@ -93,6 +102,10 @@ describe('App', () => {
     shakeOptions.length = 0
     motionPermission.mockReset()
     motionPermission.mockResolvedValue('granted')
+    pwaUpdate.updateAvailable = false
+    pwaUpdate.applyUpdate.mockReset()
+    pwaUpdate.applyUpdate.mockResolvedValue()
+    pwaUpdate.dismissUpdate.mockReset()
   })
 
   afterEach(() => {
@@ -110,6 +123,72 @@ describe('App', () => {
 
     await screen.findByLabelText('气泡星星游戏区域')
     expect(localStorage.getItem(HAS_STARTED_KEY)).toBe('1')
+  })
+
+  it('offers an update on the first-visit home screen', () => {
+    pwaUpdate.updateAvailable = true
+    render(<App />)
+    expect(screen.getByRole('dialog', { name: '发现新版本' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '气泡星星', hidden: true }).closest('[inert]'))
+      .not.toBeNull()
+  })
+
+  it('waits until game over before offering an update to a returning player', () => {
+    localStorage.setItem(HAS_STARTED_KEY, '1')
+    pwaUpdate.updateAvailable = true
+    render(<App />)
+    expect(screen.queryByRole('dialog', { name: '发现新版本' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'test game over' }))
+
+    expect(screen.getByRole('dialog', { name: '发现新版本' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: '游戏结束' })).not.toBeInTheDocument()
+    expect(canvasProps.at(-1)?.paused).toBe(true)
+  })
+
+  it('restores game over after choosing later', () => {
+    localStorage.setItem(HAS_STARTED_KEY, '1')
+    pwaUpdate.updateAvailable = true
+    pwaUpdate.dismissUpdate.mockImplementation(() => {
+      pwaUpdate.updateAvailable = false
+    })
+    const view = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'test game over' }))
+    fireEvent.click(screen.getByRole('button', { name: '稍后' }))
+    view.rerender(<App />)
+
+    expect(pwaUpdate.dismissUpdate).toHaveBeenCalledOnce()
+    expect(screen.getByRole('dialog', { name: '游戏结束' })).toBeInTheDocument()
+  })
+
+  it('defers an arriving update while settings are open', () => {
+    const view = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: '设置' }))
+    pwaUpdate.updateAvailable = true
+    view.rerender(<App />)
+    expect(screen.getByRole('dialog', { name: '设置' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: '发现新版本' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '关闭设置' }))
+    expect(screen.getByRole('dialog', { name: '发现新版本' })).toBeInTheDocument()
+  })
+
+  it('defers an update while the phone landscape gate is active', () => {
+    pwaUpdate.updateAvailable = true
+    phoneLandscape.value = true
+    const view = render(<App />)
+    expect(screen.queryByRole('dialog', { name: '发现新版本' })).not.toBeInTheDocument()
+
+    phoneLandscape.value = false
+    view.rerender(<App />)
+    expect(screen.getByRole('dialog', { name: '发现新版本' })).toBeInTheDocument()
+  })
+
+  it('applies an accepted update', () => {
+    pwaUpdate.updateAvailable = true
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: '立即更新' }))
+    expect(pwaUpdate.applyUpdate).toHaveBeenCalledOnce()
   })
 
   it('waits for motion permission requested synchronously from a new player start gesture', async () => {

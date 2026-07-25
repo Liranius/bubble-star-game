@@ -5,6 +5,7 @@ import { GameOverDialog } from './components/GameOverDialog'
 import { IntroScreen } from './components/IntroScreen'
 import { OrientationGate } from './components/OrientationGate'
 import { SettingsDialog } from './components/SettingsDialog'
+import { UpdateDialog } from './components/UpdateDialog'
 import type { NextStarUpdateReason } from './game/BubbleStarGame'
 import { readGameSettings, writeGameSettings, type GameSettings } from './game/gameSettings'
 import { readHighScore, recordHighScore, writeHighScore } from './game/scoreStorage'
@@ -17,6 +18,7 @@ import {
   type MotionPermissionStatus,
 } from './hooks/useDeviceShake'
 import { useGameCardFallbackSize } from './hooks/useGameCardFallbackSize'
+import { usePwaUpdate } from './hooks/usePwaUpdate'
 
 type AppScreen = 'home' | 'playing'
 
@@ -38,6 +40,11 @@ export function App() {
   const motionStatusRef = useRef<MotionPermissionStatus>('idle')
   const motionRequestRef = useRef<Promise<void> | null>(null)
   const phoneLandscape = usePhoneLandscape()
+  const {
+    updateAvailable,
+    applyUpdate,
+    dismissUpdate,
+  } = usePwaUpdate()
   const gameCanvasRef = useRef<GameCanvasHandle>(null)
   const gameSlotRef = useRef<HTMLDivElement>(null)
   const gameCardRef = useRef<HTMLDivElement>(null)
@@ -135,14 +142,18 @@ export function App() {
     writeGameSettings(nextSettings)
   }
 
-  const modalOpen = gameOver || settingsOpen
+  const updateDialogOpen = updateAvailable
+    && !phoneLandscape
+    && !settingsOpen
+    && (screen === 'home' || gameOver)
+  const modalOpen = gameOver || settingsOpen || updateDialogOpen
 
   if (screen === 'home') {
     return (
       <main className="page-shell page-shell--intro">
         <div
-          inert={phoneLandscape || settingsOpen || undefined}
-          aria-hidden={phoneLandscape || settingsOpen || undefined}
+          inert={phoneLandscape || settingsOpen || updateDialogOpen || undefined}
+          aria-hidden={phoneLandscape || settingsOpen || updateDialogOpen || undefined}
         >
           <IntroScreen
             highScore={highScore}
@@ -157,6 +168,13 @@ export function App() {
             focusEnabled={!phoneLandscape}
             onChange={handleSettingsChange}
             onClose={() => setSettingsOpen(false)}
+          />
+        )}
+        {updateDialogOpen && (
+          <UpdateDialog
+            focusEnabled={!phoneLandscape}
+            onUpdate={() => void applyUpdate()}
+            onDismiss={dismissUpdate}
           />
         )}
         {phoneLandscape && <OrientationGate />}
@@ -189,14 +207,14 @@ export function App() {
                 restartKey={restartKey}
                 muted={!settings.soundEnabled}
                 previewEnabled={settings.showNext}
-                paused={phoneLandscape || settingsOpen}
+                paused={phoneLandscape || settingsOpen || updateDialogOpen}
                 beforeFirstDrop={ensureMotionPermission}
                 onScore={handleScore}
                 onNextStar={handleNextStar}
                 onGameOver={handleGameOver}
               />
             </div>
-            {gameOver && (
+            {gameOver && !updateDialogOpen && (
               <GameOverDialog
                 score={score}
                 highScore={highScore}
@@ -213,6 +231,13 @@ export function App() {
           focusEnabled={!phoneLandscape}
           onChange={handleSettingsChange}
           onClose={() => setSettingsOpen(false)}
+        />
+      )}
+      {updateDialogOpen && (
+        <UpdateDialog
+          focusEnabled={!phoneLandscape}
+          onUpdate={() => void applyUpdate()}
+          onDismiss={dismissUpdate}
         />
       )}
       {phoneLandscape && <OrientationGate />}
