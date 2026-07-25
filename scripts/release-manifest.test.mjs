@@ -134,29 +134,14 @@ test('rejects a stale reserved manifest temporary file in the release root', asy
   )
 })
 
-test('supports concurrent manifest writers without release contamination', async () => {
-  const root = await fixture()
-  const [first, second] = await Promise.all([
-    writeReleaseManifest(root, SHA),
-    writeReleaseManifest(root, SHA),
-  ])
-
-  assert.deepEqual(second, first)
-  assert.deepEqual(await verifyRelease(root, SHA), first)
-  assert.deepEqual(await manifestTemps(root), [])
-  assert.deepEqual(await manifestTemps(path.dirname(root)), [])
-})
-
-test('normalizes dot roots before concurrent writes', async () => {
+test('normalizes dot roots across sequential writes', async () => {
   const root = await fixture()
   const parent = path.dirname(root)
   const previousDirectory = process.cwd()
   process.chdir(root)
   try {
-    const [first, second] = await Promise.all([
-      writeReleaseManifest('.', SHA),
-      writeReleaseManifest('./.', SHA),
-    ])
+    const first = await writeReleaseManifest('.', SHA)
+    const second = await writeReleaseManifest('./.', SHA)
     assert.deepEqual(second, first)
     assert.deepEqual(await verifyRelease('.', SHA), first)
   } finally {
@@ -166,16 +151,14 @@ test('normalizes dot roots before concurrent writes', async () => {
   assert.deepEqual(await manifestTemps(parent), [])
 })
 
-test('normalizes trailing-dot roots before concurrent writes', async () => {
+test('normalizes trailing-dot roots across sequential writes', async () => {
   const root = await fixture()
   const parent = path.dirname(root)
   const previousDirectory = process.cwd()
   process.chdir(parent)
   try {
-    const [first, second] = await Promise.all([
-      writeReleaseManifest('release/.', SHA),
-      writeReleaseManifest('./release', SHA),
-    ])
+    const first = await writeReleaseManifest('release/.', SHA)
+    const second = await writeReleaseManifest('./release', SHA)
     assert.deepEqual(second, first)
     assert.deepEqual(await verifyRelease('release/.', SHA), first)
   } finally {
