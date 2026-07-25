@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import styles from './styles.css?raw'
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -34,7 +34,28 @@ const optionalRule = (selector: string, source = styles): string => {
 
 const compact = (value: string): string => value.replace(/\s+/g, ' ').trim()
 
+const mountStyles = (markup: string): void => {
+  const style = document.createElement('style')
+  style.dataset.testStyles = 'true'
+  style.textContent = styles
+  document.head.append(style)
+  document.body.innerHTML = markup
+}
+
+afterEach(() => {
+  document.head.querySelectorAll('[data-test-styles="true"]').forEach((style) => style.remove())
+  document.body.replaceChildren()
+})
+
 describe('playing layout styles', () => {
+  it('keeps the HUD grid item out of the canvas hit-testing stack', () => {
+    mountStyles('<div class="hud-region"></div>')
+    const hudRegion = document.querySelector<HTMLElement>('.hud-region')
+
+    expect(hudRegion).not.toBeNull()
+    expect(getComputedStyle(hudRegion!).zIndex).toBe('auto')
+  })
+
   it('overrides the body and playing shell with the dynamic visible viewport', () => {
     const body = compact(rule('body'))
     const dynamicBody = compact(optionalRule(

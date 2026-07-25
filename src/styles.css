@@ -205,7 +205,6 @@ button:focus-visible {
 }
 
 .hud-region {
-  z-index: 2;
   min-width: 0;
   min-height: 0;
 }
