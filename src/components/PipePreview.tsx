@@ -15,7 +15,7 @@ export const PIPE_PREVIEW_DIAMETERS: Record<StarTier, number> = {
 
 const PIPE_PREVIEW_OFFSETS: Record<StarTier, number> = {
   1: PIPE_PREVIEW_DIAMETERS[1] / 3,
-  2: PIPE_PREVIEW_DIAMETERS[2] / 3,
+  2: PIPE_PREVIEW_DIAMETERS[2] / 2,
   3: PIPE_PREVIEW_DIAMETERS[3] / 2,
 }
 

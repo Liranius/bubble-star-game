@@ -60,7 +60,7 @@ afterEach(() => {
 describe('PipePreview', () => {
   it.each([
     [1, 48, 16],
-    [2, 76, 76 / 3],
+    [2, 76, 38],
     [3, 108, 54],
   ] as const)(
     'maps tier %s to gameplay diameter %spx and offset %spx',
