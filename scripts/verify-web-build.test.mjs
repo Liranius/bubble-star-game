@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -68,6 +68,19 @@ const validServiceWorker = `self.__WB_MANIFEST = [
   "maskable-icon-512x512.png"
 ]`
 
+const requiredPrecacheReferences = [
+  'index.html',
+  'assets/app.js',
+  'assets/app.css',
+  'favicon.ico',
+  'pwa-icon.svg',
+  'pwa-64x64.png',
+  'apple-touch-icon-180x180.png',
+  'pwa-192x192.png',
+  'pwa-512x512.png',
+  'maskable-icon-512x512.png',
+]
+
 async function withWebBuild({
   html,
   files = [],
@@ -76,6 +89,7 @@ async function withWebBuild({
   manifest = validManifest,
   serviceWorker = validServiceWorker,
   omitPwaFiles = [],
+  indexType = 'file',
 }, run) {
   const parent = await mkdtemp(join(tmpdir(), 'verify-web-build-'))
   const root = join(parent, 'dist')
@@ -103,7 +117,11 @@ async function withWebBuild({
           : relative
       await writeFile(join(root, relative), contents)
     }
-    await writeFile(join(root, 'index.html'), html)
+    if (indexType === 'directory') {
+      await mkdir(join(root, 'index.html'))
+    } else {
+      await writeFile(join(root, 'index.html'), html)
+    }
     await run(root)
   } finally {
     await rm(parent, { recursive: true, force: true })
@@ -120,6 +138,73 @@ test('accepts a real JavaScript and CSS asset pair', async () => {
   }, async root => {
     assert.equal(await verifyWebBuild(root), 2)
   })
+})
+
+test('does not accept data attributes as PWA HTML links', async () => {
+  await withWebBuild({
+    html: validHead
+      .replaceAll(' rel=', ' data-rel=')
+      .replaceAll(' href=', ' data-href=')
+      + [
+        '<script src="/bubble-star-game/assets/app.js"></script>',
+        '<link rel="stylesheet" href="/bubble-star-game/assets/app.css">',
+      ].join(''),
+    files: ['assets/app.js', 'assets/app.css'],
+  }, async root => {
+    await assert.rejects(verifyWebBuild(root), /manifest link must use/)
+  })
+})
+
+test('does not accept data attributes as executable or style references', async () => {
+  await withWebBuild({
+    html: validHead + [
+      '<script data-src="/bubble-star-game/assets/app.js"></script>',
+      '<link data-rel="stylesheet" data-href="/bubble-star-game/assets/app.css">',
+    ].join(''),
+    files: ['assets/app.js', 'assets/app.css'],
+  }, async root => {
+    await assert.rejects(
+      verifyWebBuild(root),
+      /must reference both JavaScript and CSS/,
+    )
+  })
+})
+
+test('rejects an index HTML path that is a directory', async () => {
+  await withWebBuild({
+    html: '',
+    indexType: 'directory',
+  }, async root => {
+    await assert.rejects(
+      verifyWebBuild(root),
+      /index\.html must be a regular file inside the web build root/,
+    )
+  })
+})
+
+test('rejects an index HTML symlink that escapes the build root', async t => {
+  const parent = await mkdtemp(join(tmpdir(), 'verify-web-build-index-link-'))
+  const root = join(parent, 'dist')
+  const outside = join(parent, 'outside.html')
+  await mkdir(root)
+  await writeFile(outside, validHead)
+  try {
+    try {
+      await symlink(outside, join(root, 'index.html'))
+    } catch (error) {
+      if (error.code === 'EPERM' || error.code === 'EACCES') {
+        t.skip('Windows does not permit creating symbolic links in this environment')
+        return
+      }
+      throw error
+    }
+    await assert.rejects(
+      verifyWebBuild(root),
+      /index\.html must be a regular file inside the web build root/,
+    )
+  } finally {
+    await rm(parent, { recursive: true, force: true })
+  }
 })
 
 test('ignores query strings and fragments when resolving asset files', async () => {
@@ -433,6 +518,62 @@ test('does not accept a decoy precache manifest before the real one', async t =>
   }
 })
 
+test('does not accept a regular expression as a precache manifest', async t => {
+  const decoy = JSON.stringify(requiredPrecacheReferences)
+  for (const source of [
+    `/precacheAndRoute(${decoy})/`,
+    `const decoy = /precacheAndRoute(${decoy})/`,
+    `function decoy(){ return /precacheAndRoute(${decoy})/ }`,
+  ]) {
+    await t.test(source.slice(0, 24), async () => {
+      await withWebBuild({
+        html: validHead + [
+          '<script src="/bubble-star-game/assets/app.js"></script>',
+          '<link rel="stylesheet" href="/bubble-star-game/assets/app.css">',
+        ].join(''),
+        files: ['assets/app.js', 'assets/app.css'],
+        serviceWorker: `${source}\nprecacheAndRoute(["index.html"])`,
+      }, async root => {
+        await assert.rejects(
+          verifyWebBuild(root),
+          /service worker does not precache assets\/app\.js/,
+        )
+      })
+    })
+  }
+})
+
+test('rejects ambiguous service worker precache objects', async t => {
+  const duplicateProperties = requiredPrecacheReferences
+    .map(reference => `url:${JSON.stringify(reference)}`)
+    .join(',')
+  const spreadOverrides = requiredPrecacheReferences
+    .map(reference => (
+      `{url:${JSON.stringify(reference)},...{url:"index.html"}}`
+    ))
+    .join(',')
+  for (const entries of [
+    `{${duplicateProperties}}`,
+    spreadOverrides,
+  ]) {
+    await t.test(entries.slice(0, 32), async () => {
+      await withWebBuild({
+        html: validHead + [
+          '<script src="/bubble-star-game/assets/app.js"></script>',
+          '<link rel="stylesheet" href="/bubble-star-game/assets/app.css">',
+        ].join(''),
+        files: ['assets/app.js', 'assets/app.css'],
+        serviceWorker: `precacheAndRoute([${entries}])`,
+      }, async root => {
+        await assert.rejects(
+          verifyWebBuild(root),
+          /ambiguous service worker precache entry/,
+        )
+      })
+    })
+  }
+})
+
 test('does not accept nested metadata as precache entries', async t => {
   const nestedReferences = [
     'assets/app.js',
@@ -581,6 +722,35 @@ test('does not accept PWA HTML links inside an unclosed comment', async () => {
   })
 })
 
+test('does not accept PWA HTML links inside inactive elements', async t => {
+  for (const element of [
+    'template',
+    'textarea',
+    'title',
+    'xmp',
+    'iframe',
+    'noembed',
+    'noframes',
+    'plaintext',
+  ]) {
+    await t.test(element, async () => {
+      const inactive = element === 'plaintext'
+        ? `<plaintext>${validHead}`
+        : `<${element}>${validHead}</${element}>`
+      await withWebBuild({
+        html: [
+          '<script src="/bubble-star-game/assets/app.js"></script>',
+          '<link rel="stylesheet" href="/bubble-star-game/assets/app.css">',
+          inactive,
+        ].join(''),
+        files: ['assets/app.js', 'assets/app.css'],
+      }, async root => {
+        await assert.rejects(verifyWebBuild(root), /manifest link must use/)
+      })
+    })
+  }
+})
+
 test('rejects an orientation-locked manifest', async () => {
   await withWebBuild({
     html: validHead + [
@@ -661,27 +831,37 @@ test('rejects a manifest icon URL outside the deployment prefix', async () => {
   })
 })
 
-test('rejects a drive-qualified manifest icon path inside the URL prefix', async () => {
-  await withWebBuild({
-    html: validHead + [
-      '<script src="/bubble-star-game/assets/app.js"></script>',
-      '<link rel="stylesheet" href="/bubble-star-game/assets/app.css">',
-    ].join(''),
-    files: ['assets/app.js', 'assets/app.css'],
-    manifest: {
-      ...validManifest,
-      icons: validManifest.icons.map((icon, index) => (
-        index === 0
-          ? { ...icon, src: '/bubble-star-game/C:/outside.png' }
-          : icon
-      )),
-    },
-  }, async root => {
-    await assert.rejects(
-      verifyWebBuild(root),
-      /PWA file resolves outside web build root/,
-    )
-  })
+test('rejects drive-qualified manifest icon syntax cross-platform', async t => {
+  for (const value of [
+    '/bubble-star-game/C:/outside.png',
+    '/bubble-star-game/C:\\outside.png',
+    '/bubble-star-game/C%3A/outside.png',
+  ]) {
+    await t.test(value, async () => {
+      await withWebBuild({
+        html: validHead + [
+          '<script src="/bubble-star-game/assets/app.js"></script>',
+          '<link rel="stylesheet" href="/bubble-star-game/assets/app.css">',
+        ].join(''),
+        files: [
+          'assets/app.js',
+          'assets/app.css',
+          'C%3A/outside.png',
+        ],
+        manifest: {
+          ...validManifest,
+          icons: validManifest.icons.map((icon, index) => (
+            index === 0 ? { ...icon, src: value } : icon
+          )),
+        },
+      }, async root => {
+        await assert.rejects(
+          verifyWebBuild(root),
+          /unsafe asset reference/,
+        )
+      })
+    })
+  }
 })
 
 test('rejects a manifest icon path that is not a regular file', async () => {

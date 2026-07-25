@@ -58,6 +58,7 @@ function assertSafePathSyntax(value, original) {
   if (
     value.includes('\\')
     || value.includes('\0')
+    || /(?:^|\/)[a-z]:(?:[\\/]|$)/i.test(value)
     || value.split('/').some(segment => segment === '.' || segment === '..')
   ) {
     unsafeAssetReference(original)
@@ -135,7 +136,14 @@ function parseManifestIconReference(value) {
 }
 
 function attributeValue(tag, name) {
-  return tag.match(new RegExp(`\\b${name}\\s*=\\s*"([^"]+)"`, 'i'))?.[1]
+  for (const match of tag.matchAll(
+    /\s+([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g,
+  )) {
+    if (match[1].toLowerCase() === name.toLowerCase()) {
+      return match[2] ?? match[3] ?? match[4] ?? ''
+    }
+  }
+  return undefined
 }
 
 function linkReferences(html) {
@@ -179,8 +187,40 @@ function findRawTextClosing(lowerHtml, name, start) {
   return -1
 }
 
+function findTemplateClosing(lowerHtml, start) {
+  let depth = 1
+  let searchFrom = start
+  while (searchFrom < lowerHtml.length) {
+    const opening = lowerHtml.indexOf('<template', searchFrom)
+    const closing = lowerHtml.indexOf('</template', searchFrom)
+    if (closing === -1) return -1
+    if (opening !== -1 && opening < closing) {
+      const following = lowerHtml[opening + '<template'.length]
+      if (following === undefined || /[\s/>]/.test(following)) depth += 1
+      searchFrom = opening + '<template'.length
+    } else {
+      const following = lowerHtml[closing + '</template'.length]
+      if (following === undefined || /[\s/>]/.test(following)) {
+        depth -= 1
+        if (depth === 0) return closing
+      }
+      searchFrom = closing + '</template'.length
+    }
+  }
+  return -1
+}
+
 function activeHtmlTags(html) {
   const lowerHtml = html.toLowerCase()
+  const inactiveElements = new Set([
+    'template',
+    'textarea',
+    'title',
+    'xmp',
+    'iframe',
+    'noembed',
+    'noframes',
+  ])
   let active = ''
   let index = 0
   while (index < html.length) {
@@ -204,9 +244,16 @@ function activeHtmlTags(html) {
 
     const closingTag = nameMatch[1] === '/'
     const name = nameMatch[2].toLowerCase()
-    if (!closingTag) active += tag
-    if (!closingTag && (name === 'script' || name === 'style')) {
-      const closingStart = findRawTextClosing(lowerHtml, name, end + 1)
+    if (!closingTag && name === 'plaintext') break
+    const inactive = !closingTag && inactiveElements.has(name)
+    if (!closingTag && !inactive) active += tag
+    if (
+      !closingTag
+      && (name === 'script' || name === 'style' || inactive)
+    ) {
+      const closingStart = name === 'template'
+        ? findTemplateClosing(lowerHtml, end + 1)
+        : findRawTextClosing(lowerHtml, name, end + 1)
       if (closingStart === -1) break
       const closingEnd = findTagEnd(html, closingStart + name.length + 2)
       if (closingEnd === -1) break
@@ -232,6 +279,17 @@ function executableStyleReferences(html) {
       && relationship?.split(/\s+/).some(value => value.toLowerCase() === 'stylesheet')
     ) {
       references.push(href)
+    }
+  }
+  return references
+}
+
+function htmlAssetReferences(html) {
+  const references = []
+  for (const match of html.matchAll(/<[a-z][\w-]*\b[^>]*>/gi)) {
+    for (const name of ['src', 'href']) {
+      const value = attributeValue(match[0], name)
+      if (value !== undefined) references.push(value)
     }
   }
   return references
@@ -342,6 +400,53 @@ function skipQuotedJavaScript(source, start) {
   return source.length
 }
 
+function canStartRegularExpression(source, start) {
+  let previous = start - 1
+  while (previous >= 0 && /\s/.test(source[previous])) previous -= 1
+  if (previous < 0 || /[([{=,:;!?&|}]/.test(source[previous])) return true
+  const keyword = source.slice(0, previous + 1).match(/([a-z_$][\w$]*)$/i)?.[1]
+  return new Set([
+    'await',
+    'case',
+    'delete',
+    'do',
+    'else',
+    'in',
+    'instanceof',
+    'new',
+    'of',
+    'return',
+    'throw',
+    'typeof',
+    'void',
+    'yield',
+  ]).has(keyword)
+}
+
+function skipRegularExpression(source, start) {
+  let escaped = false
+  let characterClass = false
+  for (let index = start + 1; index < source.length; index += 1) {
+    const character = source[index]
+    if (escaped) {
+      escaped = false
+    } else if (character === '\\') {
+      escaped = true
+    } else if (character === '[') {
+      characterClass = true
+    } else if (character === ']' && characterClass) {
+      characterClass = false
+    } else if (character === '/' && !characterClass) {
+      let end = index + 1
+      while (/[a-z]/i.test(source[end] ?? '')) end += 1
+      return end
+    } else if (character === '\n' || character === '\r') {
+      return index
+    }
+  }
+  return source.length
+}
+
 function skipJavaScriptWhitespace(source, start) {
   let index = start
   while (/\s/.test(source[index] ?? '')) index += 1
@@ -367,6 +472,13 @@ function findPrecacheArrayStart(serviceWorker) {
       || serviceWorker[index] === '`'
     ) {
       index = skipQuotedJavaScript(serviceWorker, index)
+      continue
+    }
+    if (
+      serviceWorker[index] === '/'
+      && canStartRegularExpression(serviceWorker, index)
+    ) {
+      index = skipRegularExpression(serviceWorker, index)
       continue
     }
 
@@ -495,33 +607,63 @@ function splitTopLevel(source) {
   return segments.filter(Boolean)
 }
 
-function isReferenceLiteral(value, reference) {
+function referenceLiteralValue(value) {
   const literal = value.trim()
-  return (
-    literal === JSON.stringify(reference)
-    || literal === `'${reference}'`
-  )
-}
-
-function hasPrecacheReference(precacheManifest, reference) {
-  const source = withoutJavaScriptComments(precacheManifest).trim()
-  if (!source.startsWith('[') || !source.endsWith(']')) return false
-  const entries = splitTopLevel(source.slice(1, -1))
-  for (const entry of entries) {
-    if (isReferenceLiteral(entry, reference)) return true
-    if (!entry.startsWith('{') || !entry.endsWith('}')) continue
-    for (const property of splitTopLevel(entry.slice(1, -1))) {
-      const match = property.match(/^(?:url|"url"|'url')\s*:\s*([\s\S]+)$/)
-      if (match && isReferenceLiteral(match[1], reference)) return true
+  if (literal.startsWith('"') && literal.endsWith('"')) {
+    try {
+      const parsed = JSON.parse(literal)
+      return typeof parsed === 'string' ? parsed : undefined
+    } catch {
+      return undefined
     }
   }
-  return false
+  if (literal.startsWith('\'') && literal.endsWith('\'')) {
+    return literal.slice(1, -1)
+  }
+  return undefined
+}
+
+function precacheReferences(precacheManifest) {
+  const references = new Set()
+  const source = withoutJavaScriptComments(precacheManifest).trim()
+  if (!source.startsWith('[') || !source.endsWith(']')) return references
+  const entries = splitTopLevel(source.slice(1, -1))
+  for (const entry of entries) {
+    const direct = referenceLiteralValue(entry)
+    if (direct !== undefined) {
+      references.add(direct)
+      continue
+    }
+    if (!entry.startsWith('{') || !entry.endsWith('}')) continue
+    const properties = splitTopLevel(entry.slice(1, -1))
+    if (properties.some(property => property.startsWith('...'))) {
+      throw new Error('ambiguous service worker precache entry: object spread')
+    }
+    const urlProperties = []
+    for (const property of properties) {
+      const match = property.match(/^(?:url|"url"|'url')\s*:\s*([\s\S]+)$/)
+      if (match) urlProperties.push(match[1])
+    }
+    if (urlProperties.length > 1) {
+      throw new Error('ambiguous service worker precache entry: duplicate url')
+    }
+    if (urlProperties.length === 1) {
+      const url = referenceLiteralValue(urlProperties[0])
+      if (url !== undefined) references.add(url)
+    }
+  }
+  return references
 }
 
 export async function verifyWebBuild(rootInput = 'dist') {
   const root = resolve(rootInput)
   const rootPrefix = root.endsWith(sep) ? root : `${root}${sep}`
-  const html = await readFile(resolve(root, 'index.html'), 'utf8')
+  const indexPath = await assertRegularFile(
+    root,
+    'index.html',
+    'index.html must be a regular file inside the web build root',
+  )
+  const html = await readFile(indexPath, 'utf8')
   const activeHtml = activeHtmlTags(html)
   for (const reference of executableStyleReferences(activeHtml)) {
     let url
@@ -540,8 +682,8 @@ export async function verifyWebBuild(rootInput = 'dist') {
     }
   }
   const matches = [...new Map(
-    [...activeHtml.matchAll(/(?:src|href)="([^"]+)"/g)]
-      .map(match => parseAssetReference(match[1]))
+    htmlAssetReferences(activeHtml)
+      .map(reference => parseAssetReference(reference))
       .filter(Boolean)
       .map(pathname => [pathname, pathname]),
   ).values()]
@@ -579,6 +721,7 @@ export async function verifyWebBuild(rootInput = 'dist') {
 
   const serviceWorker = await readFile(pwaFiles.get('sw.js'), 'utf8')
   const precacheManifest = precacheManifestSource(serviceWorker)
+  const serviceWorkerReferences = precacheReferences(precacheManifest)
   const requiredPrecacheReferences = new Set([
     'index.html',
     ...matches.map(pathname => pathname.slice(DEPLOYMENT_PREFIX.length)),
@@ -589,7 +732,7 @@ export async function verifyWebBuild(rootInput = 'dist') {
     'apple-touch-icon-180x180.png',
   ])
   for (const reference of requiredPrecacheReferences) {
-    if (!hasPrecacheReference(precacheManifest, reference)) {
+    if (!serviceWorkerReferences.has(reference)) {
       throw new Error(`service worker does not precache ${reference}`)
     }
   }
