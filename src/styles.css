@@ -479,6 +479,33 @@ button:focus-visible {
   gap: 8px;
 }
 
+.update-overlay {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  background: rgb(40 51 95 / 76%);
+}
+
+.update-dialog {
+  width: min(100%, 330px);
+}
+
+.update-dialog p {
+  margin: -6px 0 20px;
+  color: var(--deep-green);
+  font-weight: 700;
+}
+
+.update-dialog__actions {
+  grid-template-columns: 1fr 1fr;
+}
+
+.update-dialog__actions button:last-child {
+  color: var(--deep-green);
+  background: var(--cream);
+  box-shadow: 0 6px 0 rgb(40 51 95 / 16%);
+}
+
 .settings-overlay {
   position: fixed;
   z-index: 10;
