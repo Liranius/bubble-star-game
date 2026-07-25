@@ -17,13 +17,14 @@
 - Start the pipe stem at drawable viewport `y=0`; a cutout may cover the stem, but the complete outlet must remain below the top safe area.
 - Use a `16px` visible stem when `safe-area-inset-top` is zero; do not detect Android or iOS through the user agent.
 - Preserve preview ball sizes, reveal ratios, the `0.5s` linear animation, swap behavior, score placement, settings behavior, and game physics.
+- Prefer computed-style and parsed-DOM assertions; retain one narrow source contract only for the iPhone safe-area `@supports` branch that jsdom cannot activate.
 - Do not add dependencies, PWA metadata, game rules, or automatic deployment.
 - Preserve user-owned changes in `.gitignore`, `docs/debian-github-actions-deployment-standard.md`, and the untracked `resume` item.
 
 ## File Structure
 
 - `src/styles.css`: owns the root backdrop, dynamic viewport layout, HUD stacking, and safe-area-driven pipe geometry.
-- `src/styles.test.ts`: provides CSS contract tests for hit testing, backdrop ownership, viewport sizing, and pipe geometry.
+- `src/styles.test.ts`: mounts the real stylesheet in jsdom for computed-style tests and retains one narrow source contract for the unsupported safe-area environment branch.
 - `index.html`: declares `viewport-fit=cover` and the background-matching browser theme color.
 - `src/indexMetadata.test.ts`: locks the mobile viewport and theme metadata.
 
@@ -40,17 +41,40 @@
 - Preserves: local `z-index` values on the score, pipe parts, preview ball, swap target, and settings button.
 - Produces: `.hud-region` with size constraints but no stacking level.
 
-- [ ] **Step 1: Write the failing HUD hit-testing contract**
+- [ ] **Step 1: Add the real-stylesheet fixture and failing HUD behavior test**
 
-Add this test inside `describe('playing layout styles', ...)` in `src/styles.test.ts`:
+Update the Vitest import in `src/styles.test.ts`:
+
+```ts
+import { afterEach, describe, expect, it } from 'vitest'
+```
+
+Add this fixture below `compact`:
+
+```ts
+const mountStyles = (markup: string): void => {
+  const style = document.createElement('style')
+  style.dataset.testStyles = 'true'
+  style.textContent = styles
+  document.head.append(style)
+  document.body.innerHTML = markup
+}
+
+afterEach(() => {
+  document.head.querySelectorAll('[data-test-styles="true"]').forEach((style) => style.remove())
+  document.body.replaceChildren()
+})
+```
+
+Add this test inside `describe('playing layout styles', ...)`:
 
 ```ts
 it('keeps the HUD grid item out of the canvas hit-testing stack', () => {
-  const hudRegion = compact(rule('.hud-region'))
+  mountStyles('<div class="hud-region"></div>')
+  const hudRegion = document.querySelector<HTMLElement>('.hud-region')
 
-  expect(hudRegion).toContain('min-width: 0')
-  expect(hudRegion).toContain('min-height: 0')
-  expect(hudRegion).not.toMatch(/(?:^|;)\s*z-index\s*:/)
+  expect(hudRegion).not.toBeNull()
+  expect(getComputedStyle(hudRegion!).zIndex).toBe('auto')
 })
 ```
 
@@ -111,67 +135,92 @@ git commit -m "fix: restore Safari canvas hit testing"
 - Produces: `<meta name="theme-color" content="#eef3ff">`.
 - Preserves: `--pipe-mouth-bottom`, `--hud-height`, and all consumers of those two variables.
 
-- [ ] **Step 1: Write the failing root-backdrop contract**
+- [ ] **Step 1: Write the failing computed root-backdrop behavior test**
 
 Add this test inside `describe('playing layout styles', ...)` in `src/styles.test.ts`:
 
 ```ts
 it('paints the viewport canvas from one root backdrop', () => {
-  const root = compact(rule(':root'))
-  const body = compact(rule('body'))
-  const reactRoot = compact(rule('body > #root'))
+  mountStyles('<div id="root"></div>')
+  const rootStyle = getComputedStyle(document.documentElement)
+  const bodyStyle = getComputedStyle(document.body)
+  const reactRoot = document.querySelector<HTMLElement>('#root')
 
-  expect(root).toContain('--page-background:')
-  expect(root).toContain('background: var(--page-background)')
-  expect(body).toContain('background: transparent')
-  expect(reactRoot).toContain('background: transparent')
+  expect(rootStyle.getPropertyValue('--page-background')).toContain('radial-gradient')
+  expect(rootStyle.background).toBe('var(--page-background)')
+  expect(bodyStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+  expect(reactRoot).not.toBeNull()
+  expect(getComputedStyle(reactRoot!).backgroundColor).toBe('rgba(0, 0, 0, 0)')
 })
 ```
 
-- [ ] **Step 2: Replace the pipe geometry contract with the adaptive expectations**
+- [ ] **Step 2: Replace the old pipe test with a computed zero-safe-area test and one narrow safe-area contract**
 
-Replace the existing `provides compact pipe geometry before gated safe-area enhancement` test in `src/styles.test.ts` with:
+Replace the existing `provides compact pipe geometry before gated safe-area enhancement` test in `src/styles.test.ts` with these two tests:
 
 ```ts
-it('uses a short stem at zero safe area and extends it below cutouts', () => {
-  const playing = compact(rule('.page-shell--playing'))
+it('uses a short pipe stem when the computed top safe area is zero', () => {
+  mountStyles(`
+    <main class="page-shell page-shell--playing">
+      <div class="app-shell">
+        <div class="hud-region">
+          <div class="game-hud">
+            <div class="pipe-preview">
+              <span class="pipe-preview__stem"></span>
+              <span class="pipe-preview__mouth"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  `)
+  const playing = document.querySelector<HTMLElement>('.page-shell--playing')
+  const pipe = document.querySelector<HTMLElement>('.pipe-preview')
+  const stem = document.querySelector<HTMLElement>('.pipe-preview__stem')
+  const mouth = document.querySelector<HTMLElement>('.pipe-preview__mouth')
+
+  expect(playing).not.toBeNull()
+  expect(pipe).not.toBeNull()
+  expect(stem).not.toBeNull()
+  expect(mouth).not.toBeNull()
+
+  const playingStyle = getComputedStyle(playing!)
+  expect(playingStyle.getPropertyValue('--safe-top').trim()).toBe('0px')
+  expect(playingStyle.getPropertyValue('--pipe-visible-stem').trim()).toBe('16px')
+  expect(playingStyle.getPropertyValue('--pipe-mouth-top').trim())
+    .toBe('var(--pipe-visible-stem)')
+  expect(getComputedStyle(pipe!).inset).toBe('0 auto auto 50%')
+  expect(getComputedStyle(stem!).top).toBe('0px')
+  expect(getComputedStyle(mouth!).top).toBe('var(--pipe-mouth-top)')
+  expect(getComputedStyle(mouth!).width).toBe('124px')
+})
+
+it('extends the pipe outlet below a supported top safe area', () => {
   const safeAreaSupport = findBlock(
     styles,
     /@supports\s*\(\s*top\s*:\s*max\(\s*0px\s*,\s*env\(\s*safe-area-inset-top\s*,\s*0px\s*\)\s*\)\s*\)/,
   )
   const enhancedPlaying = compact(rule('.page-shell--playing', safeAreaSupport))
-  const pipe = compact(rule('.pipe-preview'))
-  const stem = compact(rule('.pipe-preview__stem'))
-  const mouth = compact(rule('.pipe-preview__mouth'))
 
-  expect(playing).toContain('--safe-top: 0px')
-  expect(playing).toContain('--pipe-visible-stem: 16px')
-  expect(playing).toContain('--pipe-mouth-top: var(--pipe-visible-stem)')
-  expect(playing).toContain('--pipe-mouth-bottom: calc(var(--pipe-mouth-top) + 19px)')
-  expect(playing).toContain('--hud-height: calc(var(--pipe-mouth-bottom) + 58px)')
-  expect(playing).not.toContain('env(')
   expect(enhancedPlaying).toContain('--safe-top: env(safe-area-inset-top, 0px)')
   expect(enhancedPlaying)
     .toContain('--pipe-mouth-top: calc(var(--safe-top) + var(--pipe-visible-stem))')
   expect(enhancedPlaying).toContain('--pipe-mouth-bottom: calc(var(--pipe-mouth-top) + 19px)')
   expect(enhancedPlaying).toContain('--hud-height: calc(var(--pipe-mouth-bottom) + 58px)')
-  expect(playing).toContain('padding: 0 16px 16px')
-  expect(pipe).toContain('inset: 0 auto auto 50%')
-  expect(stem).toContain('top: 0')
-  expect(mouth).toContain('top: var(--pipe-mouth-top)')
-  expect(mouth).toContain('width: 124px')
 })
 ```
 
 - [ ] **Step 3: Write the failing browser theme metadata contract**
 
-Add this test to `src/indexMetadata.test.ts`:
+Add this parsed-DOM test to `src/indexMetadata.test.ts`:
 
 ```ts
 it('matches browser chrome to the page background', () => {
-  expect(indexHtml).toContain(
-    '<meta name="theme-color" content="#eef3ff">',
-  )
+  const document = new DOMParser().parseFromString(indexHtml, 'text/html')
+  const themeColor = document.querySelector('meta[name="theme-color"]')
+
+  expect(themeColor).not.toBeNull()
+  expect(themeColor).toHaveAttribute('content', '#eef3ff')
 })
 ```
 
@@ -183,7 +232,7 @@ Run:
 npm exec -- vitest run src/styles.test.ts src/indexMetadata.test.ts
 ```
 
-Expected: FAIL because `--page-background`, the transparent content layers, `--pipe-visible-stem`, the new mouth formula, and `theme-color` do not exist yet.
+Expected: FAIL because the computed root backdrop, transparent content layers, short pipe variable, safe-area formula, and parsed `theme-color` element do not exist yet.
 
 - [ ] **Step 5: Move the decorative background to the root canvas**
 
