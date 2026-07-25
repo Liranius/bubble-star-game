@@ -743,3 +743,88 @@ Generate or swap until each tier appears and verify:
 - [ ] **Step 4: Stop the isolated development server**
 
 Stop only the Vite process serving port `5188`. Leave the unrelated process on port `5173` untouched.
+
+---
+
+### Task 8: Start each reveal animation before the first paint
+
+**Files:**
+- Modify: `src/components/PipePreview.test.tsx`
+- Modify: `src/components/PipePreview.tsx`
+
+**Interfaces:**
+- Replaces: passive-effect `lastSeenRevealId` / `animatingRevealId` coordination.
+- Produces: render-derived reveal state from `settledRevealId !== revealId`.
+- Preserves: no animation on initial mount, swap, preview re-enable, or reduced-motion replay.
+- Preserves: real preview diameters, exposure offsets, and the `0.5s` linear animation.
+
+- [ ] **Step 1: Write a failing first-commit regression test**
+
+Add a test wrapper to `src/components/PipePreview.test.tsx` that uses a layout effect
+to inspect the committed preview ball whenever `revealId` changes. Render reveal `1`,
+rerender reveal `2`, and assert that the layout observation for reveal `2` already
+contains `pipe-preview__ball--revealing`.
+
+The layout probe must run before `PipePreview`'s current passive reveal effect, so it
+captures the browser-visible commit boundary rather than RTL's final effect-flushed state.
+
+- [ ] **Step 2: Run the focused test and verify the regression fails**
+
+Run:
+
+```bash
+npm exec -- vitest run src/components/PipePreview.test.tsx
+```
+
+Expected: the new layout observation is `false`, while the existing post-effect reveal
+assertion remains green.
+
+- [ ] **Step 3: Derive the reveal class synchronously**
+
+In `src/components/PipePreview.tsx`:
+
+- remove `useRef`, `lastSeenRevealId`, and `animatingRevealId`;
+- initialize `settledRevealId` from the current `revealId`;
+- compute `revealing` directly when preview is visible, reduced motion is off, and
+  `settledRevealId !== revealId`;
+- mark the current reveal settled on animation end;
+- mark it settled while hidden or reduced motion is active;
+- mark it settled before invoking `onSwap`;
+- keep the media-query listener responsible only for updating `reducedMotion`.
+
+- [ ] **Step 4: Run focused and full automated verification**
+
+Run:
+
+```bash
+npm exec -- vitest run src/components/PipePreview.test.tsx
+npm test
+npm run build
+git diff --check
+```
+
+Expected:
+
+- the new first-commit regression test PASS;
+- all existing animation, swap, hidden-preview, and reduced-motion tests PASS;
+- all Vitest suites PASS;
+- TypeScript and Vite production build complete successfully;
+- `git diff --check` prints no whitespace errors.
+
+- [ ] **Step 5: Commit the animation timing fix**
+
+```bash
+git add src/components/PipePreview.test.tsx src/components/PipePreview.tsx
+git commit -m "fix: start pipe reveal before paint"
+```
+
+- [ ] **Step 6: Re-check on a real mobile browser**
+
+Reuse `http://127.0.0.1:5188/` and verify:
+
+```text
+[ ] Each generated ball starts inside the opaque pipe and descends without flashing at rest.
+[ ] The 0.5s linear motion is unchanged.
+[ ] Swapping does not animate.
+[ ] Drag, release, settings, and modal coverage remain functional.
+```
