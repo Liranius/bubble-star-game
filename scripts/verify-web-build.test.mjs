@@ -518,14 +518,16 @@ test('does not accept a decoy precache manifest before the real one', async t =>
   }
 })
 
-test('does not accept a regular expression as a precache manifest', async t => {
+test('does not accept a valid regular expression as a precache manifest', async t => {
   const decoy = JSON.stringify(requiredPrecacheReferences)
+    .replaceAll('/', '\\/')
+    .replaceAll('-', '\\u002d')
   for (const source of [
-    `/precacheAndRoute(${decoy})/`,
-    `const decoy = /precacheAndRoute(${decoy})/`,
-    `function decoy(){ return /precacheAndRoute(${decoy})/ }`,
+    `const decoy = () => /precacheAndRoute(${decoy})/;`,
+    `if (ready) /precacheAndRoute(${decoy})/.test(text);`,
   ]) {
     await t.test(source.slice(0, 24), async () => {
+      assert.doesNotThrow(() => new Function(source))
       await withWebBuild({
         html: validHead + [
           '<script src="/bubble-star-game/assets/app.js"></script>',
@@ -547,6 +549,10 @@ test('rejects ambiguous service worker precache objects', async t => {
   const duplicateProperties = requiredPrecacheReferences
     .map(reference => `url:${JSON.stringify(reference)}`)
     .join(',')
+  const unambiguousReferences = requiredPrecacheReferences
+    .filter(reference => reference !== 'assets/app.js')
+    .map(JSON.stringify)
+    .join(',')
   const spreadOverrides = requiredPrecacheReferences
     .map(reference => (
       `{url:${JSON.stringify(reference)},...{url:"index.html"}}`
@@ -555,8 +561,11 @@ test('rejects ambiguous service worker precache objects', async t => {
   for (const entries of [
     `{${duplicateProperties}}`,
     spreadOverrides,
+    `${unambiguousReferences},{url:"assets/app.js",["url"]:"index.html"}`,
+    `${unambiguousReferences},{url:"assets/app.js",get url(){return "index.html"}}`,
   ]) {
     await t.test(entries.slice(0, 32), async () => {
+      assert.doesNotThrow(() => new Function(`return [${entries}]`))
       await withWebBuild({
         html: validHead + [
           '<script src="/bubble-star-game/assets/app.js"></script>',
@@ -751,6 +760,26 @@ test('does not accept PWA HTML links inside inactive elements', async t => {
   }
 })
 
+test('does not close a template at comment or raw-text decoys', async t => {
+  for (const content of [
+    `<!-- </template> -->${validHead}`,
+    `<script>const decoy = "</template>"</script>${validHead}`,
+  ]) {
+    await t.test(content.slice(0, 24), async () => {
+      await withWebBuild({
+        html: [
+          '<script src="/bubble-star-game/assets/app.js"></script>',
+          '<link rel="stylesheet" href="/bubble-star-game/assets/app.css">',
+          `<template>${content}</template>`,
+        ].join(''),
+        files: ['assets/app.js', 'assets/app.css'],
+      }, async root => {
+        await assert.rejects(verifyWebBuild(root), /manifest link must use/)
+      })
+    })
+  }
+})
+
 test('rejects an orientation-locked manifest', async () => {
   await withWebBuild({
     html: validHead + [
@@ -836,6 +865,8 @@ test('rejects drive-qualified manifest icon syntax cross-platform', async t => {
     '/bubble-star-game/C:/outside.png',
     '/bubble-star-game/C:\\outside.png',
     '/bubble-star-game/C%3A/outside.png',
+    '/bubble-star-game/C:outside.png',
+    '/bubble-star-game/C%3Aoutside.png',
   ]) {
     await t.test(value, async () => {
       await withWebBuild({
@@ -847,6 +878,8 @@ test('rejects drive-qualified manifest icon syntax cross-platform', async t => {
           'assets/app.js',
           'assets/app.css',
           'C%3A/outside.png',
+          'C%3Aoutside.png',
+          ...(process.platform === 'win32' ? [] : ['C:outside.png']),
         ],
         manifest: {
           ...validManifest,

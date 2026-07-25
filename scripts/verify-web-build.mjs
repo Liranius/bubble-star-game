@@ -41,6 +41,15 @@ const REQUIRED_MANIFEST_ICONS = [
   ['512x512', 'any'],
   ['512x512', 'maskable'],
 ]
+const INACTIVE_HTML_ELEMENTS = new Set([
+  'textarea',
+  'title',
+  'xmp',
+  'iframe',
+  'noembed',
+  'noframes',
+])
+const REGEX_CONTROL_STATEMENTS = new Set(['if', 'for', 'while', 'with'])
 
 function unsafeAssetReference(value) {
   throw new Error(`unsafe asset reference: ${JSON.stringify(value)}`)
@@ -58,7 +67,7 @@ function assertSafePathSyntax(value, original) {
   if (
     value.includes('\\')
     || value.includes('\0')
-    || /(?:^|\/)[a-z]:(?:[\\/]|$)/i.test(value)
+    || /(?:^|\/)[a-z]:/i.test(value)
     || value.split('/').some(segment => segment === '.' || segment === '..')
   ) {
     unsafeAssetReference(original)
@@ -187,40 +196,58 @@ function findRawTextClosing(lowerHtml, name, start) {
   return -1
 }
 
-function findTemplateClosing(lowerHtml, start) {
+function findTemplateClosing(html, lowerHtml, start) {
   let depth = 1
-  let searchFrom = start
-  while (searchFrom < lowerHtml.length) {
-    const opening = lowerHtml.indexOf('<template', searchFrom)
-    const closing = lowerHtml.indexOf('</template', searchFrom)
-    if (closing === -1) return -1
-    if (opening !== -1 && opening < closing) {
-      const following = lowerHtml[opening + '<template'.length]
-      if (following === undefined || /[\s/>]/.test(following)) depth += 1
-      searchFrom = opening + '<template'.length
-    } else {
-      const following = lowerHtml[closing + '</template'.length]
-      if (following === undefined || /[\s/>]/.test(following)) {
-        depth -= 1
-        if (depth === 0) return closing
-      }
-      searchFrom = closing + '</template'.length
+  let index = start
+  while (index < lowerHtml.length) {
+    const tagStart = lowerHtml.indexOf('<', index)
+    if (tagStart === -1) return -1
+    if (lowerHtml.startsWith('<!--', tagStart)) {
+      const commentEnd = lowerHtml.indexOf('-->', tagStart + 4)
+      if (commentEnd === -1) return -1
+      index = commentEnd + 3
+      continue
     }
+
+    const end = findTagEnd(html, tagStart + 1)
+    if (end === -1) return -1
+    const nameMatch = html
+      .slice(tagStart + 1, end)
+      .match(/^\s*(\/?)\s*([a-z][\w-]*)/i)
+    if (!nameMatch) {
+      index = end + 1
+      continue
+    }
+
+    const closingTag = nameMatch[1] === '/'
+    const name = nameMatch[2].toLowerCase()
+    if (name === 'template') {
+      depth += closingTag ? -1 : 1
+      if (depth === 0) return tagStart
+    } else if (!closingTag && name === 'plaintext') {
+      return -1
+    } else if (!closingTag && INACTIVE_HTML_ELEMENTS.has(name)) {
+      const closingStart = findRawTextClosing(lowerHtml, name, end + 1)
+      if (closingStart === -1) return -1
+      const closingEnd = findTagEnd(html, closingStart + name.length + 2)
+      if (closingEnd === -1) return -1
+      index = closingEnd + 1
+      continue
+    } else if (!closingTag && (name === 'script' || name === 'style')) {
+      const closingStart = findRawTextClosing(lowerHtml, name, end + 1)
+      if (closingStart === -1) return -1
+      const closingEnd = findTagEnd(html, closingStart + name.length + 2)
+      if (closingEnd === -1) return -1
+      index = closingEnd + 1
+      continue
+    }
+    index = end + 1
   }
   return -1
 }
 
 function activeHtmlTags(html) {
   const lowerHtml = html.toLowerCase()
-  const inactiveElements = new Set([
-    'template',
-    'textarea',
-    'title',
-    'xmp',
-    'iframe',
-    'noembed',
-    'noframes',
-  ])
   let active = ''
   let index = 0
   while (index < html.length) {
@@ -245,14 +272,17 @@ function activeHtmlTags(html) {
     const closingTag = nameMatch[1] === '/'
     const name = nameMatch[2].toLowerCase()
     if (!closingTag && name === 'plaintext') break
-    const inactive = !closingTag && inactiveElements.has(name)
+    const inactive = !closingTag && (
+      name === 'template'
+      || INACTIVE_HTML_ELEMENTS.has(name)
+    )
     if (!closingTag && !inactive) active += tag
     if (
       !closingTag
       && (name === 'script' || name === 'style' || inactive)
     ) {
       const closingStart = name === 'template'
-        ? findTemplateClosing(lowerHtml, end + 1)
+        ? findTemplateClosing(html, lowerHtml, end + 1)
         : findRawTextClosing(lowerHtml, name, end + 1)
       if (closingStart === -1) break
       const closingEnd = findTagEnd(html, closingStart + name.length + 2)
@@ -404,6 +434,24 @@ function canStartRegularExpression(source, start) {
   let previous = start - 1
   while (previous >= 0 && /\s/.test(source[previous])) previous -= 1
   if (previous < 0 || /[([{=,:;!?&|}]/.test(source[previous])) return true
+  if (source[previous] === '>' && source[previous - 1] === '=') return true
+  if (source[previous] === ')') {
+    let depth = 1
+    for (let index = previous - 1; index >= 0; index -= 1) {
+      if (source[index] === ')') {
+        depth += 1
+      } else if (source[index] === '(') {
+        depth -= 1
+        if (depth === 0) {
+          const keyword = source
+            .slice(0, index)
+            .match(/([a-z_$][\w$]*)\s*$/i)?.[1]
+          if (REGEX_CONTROL_STATEMENTS.has(keyword)) return true
+          break
+        }
+      }
+    }
+  }
   const keyword = source.slice(0, previous + 1).match(/([a-z_$][\w$]*)$/i)?.[1]
   return new Set([
     'await',
@@ -639,8 +687,14 @@ function precacheReferences(precacheManifest) {
     if (properties.some(property => property.startsWith('...'))) {
       throw new Error('ambiguous service worker precache entry: object spread')
     }
+    if (properties.some(property => property.startsWith('['))) {
+      throw new Error('ambiguous service worker precache entry: computed property')
+    }
     const urlProperties = []
     for (const property of properties) {
+      if (/^(?:get|set)\s+(?:url|"url"|'url')\s*\(/.test(property)) {
+        throw new Error('ambiguous service worker precache entry: url accessor')
+      }
       const match = property.match(/^(?:url|"url"|'url')\s*:\s*([\s\S]+)$/)
       if (match) urlProperties.push(match[1])
     }
