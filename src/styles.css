@@ -480,6 +480,9 @@ button:focus-visible {
 }
 
 .settings-overlay {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
   background: rgb(40 51 95 / 76%);
 }
 

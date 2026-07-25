@@ -56,6 +56,31 @@ describe('playing layout styles', () => {
     expect(getComputedStyle(hudRegion!).zIndex).toBe('auto')
   })
 
+  it('places the settings modal above the HUD and below orientation guidance', () => {
+    mountStyles(`
+      <div class="game-over-overlay settings-overlay"></div>
+      <button class="pipe-preview__swap" type="button"></button>
+      <div class="orientation-gate"></div>
+    `)
+    const overlay = document.querySelector<HTMLElement>('.settings-overlay')
+    const hudAction = document.querySelector<HTMLElement>('.pipe-preview__swap')
+    const orientationGate = document.querySelector<HTMLElement>('.orientation-gate')
+
+    expect(overlay).not.toBeNull()
+    expect(hudAction).not.toBeNull()
+    expect(orientationGate).not.toBeNull()
+
+    const overlayStyle = getComputedStyle(overlay!)
+    const overlayLevel = Number(overlayStyle.zIndex)
+    const hudLevel = Number(getComputedStyle(hudAction!).zIndex)
+    const orientationLevel = Number(getComputedStyle(orientationGate!).zIndex)
+
+    expect(overlayStyle.position).toBe('fixed')
+    expect(overlayStyle.inset).toBe('0px')
+    expect(overlayLevel).toBeGreaterThan(hudLevel)
+    expect(orientationLevel).toBeGreaterThan(overlayLevel)
+  })
+
   it('paints the viewport canvas from one root backdrop', () => {
     mountStyles('<div id="root"></div>')
     const rootStyle = getComputedStyle(document.documentElement)
