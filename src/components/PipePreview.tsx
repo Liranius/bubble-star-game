@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import {
   getStarColor,
   getStarName,
@@ -43,8 +43,7 @@ export function PipePreview({
   revealId,
   onSwap,
 }: PipePreviewProps) {
-  const lastSeenRevealId = useRef(revealId)
-  const [animatingRevealId, setAnimatingRevealId] = useState<number | null>(null)
+  const [settledRevealId, setSettledRevealId] = useState(revealId)
   const [reducedMotion, setReducedMotion] = useState(initiallyPrefersReducedMotion)
 
   useEffect(() => {
@@ -59,11 +58,9 @@ export function PipePreview({
 
     const handleChange = (event: MediaQueryListEvent) => {
       setReducedMotion(event.matches)
-      if (event.matches) setAnimatingRevealId(null)
     }
 
     setReducedMotion(mediaQuery.matches)
-    if (mediaQuery.matches) setAnimatingRevealId(null)
     if (typeof mediaQuery.addEventListener === 'function') {
       mediaQuery.addEventListener('change', handleChange)
       return () => mediaQuery.removeEventListener('change', handleChange)
@@ -74,16 +71,14 @@ export function PipePreview({
   }, [])
 
   useEffect(() => {
-    const isNewReveal = revealId !== lastSeenRevealId.current
-    lastSeenRevealId.current = revealId
     if (!showNext || reducedMotion) {
-      setAnimatingRevealId(null)
-    } else if (isNewReveal) {
-      setAnimatingRevealId(revealId)
+      setSettledRevealId(revealId)
     }
   }, [reducedMotion, revealId, showNext])
 
-  const revealing = showNext && animatingRevealId === revealId
+  const revealing = showNext
+    && !reducedMotion
+    && settledRevealId !== revealId
   const color = getStarColor(nextStar.color)
   const style = {
     '--preview-ball-size': `${PIPE_PREVIEW_DIAMETERS[nextStar.tier]}px`,
@@ -102,7 +97,7 @@ export function PipePreview({
       <span
         key={revealId}
         className={`pipe-preview__ball${revealing ? ' pipe-preview__ball--revealing' : ''}`}
-        onAnimationEnd={() => setAnimatingRevealId(null)}
+        onAnimationEnd={() => setSettledRevealId(revealId)}
         data-tier={nextStar.tier}
         data-reveal-id={revealId}
         style={style}
@@ -115,7 +110,7 @@ export function PipePreview({
           type="button"
           aria-label={`交换当前星星与待命星星：${getStarName(nextStar)}`}
           onClick={() => {
-            setAnimatingRevealId(null)
+            setSettledRevealId(revealId)
             onSwap()
           }}
         />

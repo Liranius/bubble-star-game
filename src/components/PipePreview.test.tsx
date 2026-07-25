@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useLayoutEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   PIPE_PREVIEW_DIAMETERS,
@@ -58,6 +59,46 @@ afterEach(() => {
 })
 
 describe('PipePreview', () => {
+  it('commits a new reveal with its animation class before passive effects', () => {
+    const layoutObservations: Array<{ revealId: number; revealing: boolean }> = []
+    const onLayout = vi.fn((revealId: number, revealing: boolean) => {
+      layoutObservations.push({ revealId, revealing })
+    })
+
+    function RevealCommitProbe({ revealId }: { revealId: number }) {
+      useLayoutEffect(() => {
+        const ball = document.querySelector<HTMLElement>(
+          `[data-reveal-id="${revealId}"]`,
+        )
+        onLayout(
+          revealId,
+          ball?.classList.contains('pipe-preview__ball--revealing') ?? false,
+        )
+      }, [revealId])
+
+      return (
+        <PipePreview
+          nextStar={{ color: 'sky', tier: 2 }}
+          showNext
+          revealId={revealId}
+          onSwap={vi.fn()}
+        />
+      )
+    }
+
+    const view = render(<RevealCommitProbe revealId={1} />)
+    expect(layoutObservations.at(-1)).toEqual({
+      revealId: 1,
+      revealing: false,
+    })
+
+    view.rerender(<RevealCommitProbe revealId={2} />)
+    expect(layoutObservations.at(-1)).toEqual({
+      revealId: 2,
+      revealing: true,
+    })
+  })
+
   it.each([
     [1, 48, 16],
     [2, 76, 38],
