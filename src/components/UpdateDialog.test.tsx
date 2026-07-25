@@ -51,4 +51,17 @@ describe('UpdateDialog', () => {
     view.rerender(<UpdateDialog {...props} focusEnabled={false} />)
     expect(update).not.toHaveFocus()
   })
+
+  it('restores focus when unmounted', () => {
+    const previousFocus = document.createElement('button')
+    document.body.append(previousFocus)
+    previousFocus.focus()
+
+    const view = render(<UpdateDialog {...createProps()} />)
+    expect(screen.getByRole('button', { name: '立即更新' })).toHaveFocus()
+
+    view.unmount()
+    expect(previousFocus).toHaveFocus()
+    previousFocus.remove()
+  })
 })
