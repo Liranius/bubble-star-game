@@ -18,7 +18,9 @@
 - Use a `16px` visible stem when `safe-area-inset-top` is zero; do not detect Android or iOS through the user agent.
 - Accept that iOS 26.5 ordinary Safari keeps the physical cutout area outside the drawable viewport; do not use negative coordinates, game-shell oversizing, or PWA mode to bypass it.
 - Use a `35 × 35px` settings button, `20 × 20px` icon, existing `14px` radius, and `0 4px 0 #d99c3f` shadow; keep the button bottom aligned with the pipe outlet.
-- Preserve preview ball sizes, reveal ratios, the `0.5s` linear animation, swap behavior, score placement, settings behavior, and game physics.
+- Use `position: fixed; inset: 0; z-index: 10` for `.settings-overlay`, above HUD level `6` and below `.orientation-gate` level `20`; do not restore a stacking level on `.hud-region`.
+- Keep tier-one preview exposure at two thirds; expose tier two and tier three by one half using offsets `16px`, `38px`, and `54px` for tiers one through three.
+- Preserve preview ball sizes, tier-one and tier-three exposure, the `0.5s` linear animation, swap behavior, score placement, settings behavior, and game physics; change only tier-two exposure to one half.
 - Prefer computed-style and parsed-DOM assertions; retain one narrow source contract only for the iPhone safe-area `@supports` branch that jsdom cannot activate.
 - Do not add dependencies, PWA metadata, game rules, or automatic deployment.
 - Preserve user-owned changes in `.gitignore`, `docs/debian-github-actions-deployment-standard.md`, and the untracked `resume` item.
@@ -29,6 +31,8 @@
 - `src/styles.test.ts`: mounts the real stylesheet in jsdom for computed-style tests and retains one narrow source contract for the unsupported safe-area environment branch.
 - `index.html`: declares `viewport-fit=cover` and the background-matching browser theme color.
 - `src/indexMetadata.test.ts`: locks the mobile viewport and theme metadata.
+- `src/components/PipePreview.tsx`: maps gameplay diameters to pipe-preview exposure offsets.
+- `src/components/PipePreview.test.tsx`: verifies real preview diameters, offsets, accessibility, swapping, and reveal animation behavior.
 
 ---
 
@@ -525,3 +529,217 @@ On an Android phone, open the LAN URL and verify:
 - [ ] **Step 4: Stop the isolated development server**
 
 Stop only the Vite process serving port `5188`. Leave the unrelated process already using port `5173` untouched.
+
+---
+
+### Task 5: Raise the settings modal above the HUD without restoring the Safari regression
+
+**Files:**
+- Modify: `src/styles.test.ts`
+- Modify: `src/styles.css`
+
+**Interfaces:**
+- Consumes: local HUD levels through `.pipe-preview__swap` at `z-index: 6`.
+- Produces: `.settings-overlay` as a fixed viewport layer at `z-index: 10`.
+- Preserves: `.orientation-gate` at `z-index: 20` and `.hud-region` without a `z-index`.
+
+- [ ] **Step 1: Write the failing computed stacking-order test**
+
+Add this test inside `describe('playing layout styles', ...)` in `src/styles.test.ts`:
+
+```ts
+it('places the settings modal above the HUD and below orientation guidance', () => {
+  mountStyles(`
+    <div class="game-over-overlay settings-overlay"></div>
+    <button class="pipe-preview__swap" type="button"></button>
+    <div class="orientation-gate"></div>
+  `)
+  const overlay = document.querySelector<HTMLElement>('.settings-overlay')
+  const hudAction = document.querySelector<HTMLElement>('.pipe-preview__swap')
+  const orientationGate = document.querySelector<HTMLElement>('.orientation-gate')
+
+  expect(overlay).not.toBeNull()
+  expect(hudAction).not.toBeNull()
+  expect(orientationGate).not.toBeNull()
+
+  const overlayStyle = getComputedStyle(overlay!)
+  const overlayLevel = Number(overlayStyle.zIndex)
+  const hudLevel = Number(getComputedStyle(hudAction!).zIndex)
+  const orientationLevel = Number(getComputedStyle(orientationGate!).zIndex)
+
+  expect(overlayStyle.position).toBe('fixed')
+  expect(overlayStyle.inset).toBe('0px')
+  expect(overlayLevel).toBeGreaterThan(hudLevel)
+  expect(orientationLevel).toBeGreaterThan(overlayLevel)
+})
+```
+
+- [ ] **Step 2: Run the focused suite and verify the stacking test fails**
+
+Run:
+
+```bash
+npm exec -- vitest run src/styles.test.ts
+```
+
+Expected: FAIL because `.settings-overlay` currently computes to `position: absolute; z-index: 2`, below the HUD action at `z-index: 6`.
+
+- [ ] **Step 3: Establish the settings-only modal layer**
+
+Replace the `.settings-overlay` rule in `src/styles.css` with:
+
+```css
+.settings-overlay {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  background: rgb(40 51 95 / 76%);
+}
+```
+
+Do not modify `.game-over-overlay`, `.hud-region`, `.pipe-preview__swap`, `.orientation-gate`, Pointer Events, or dialog markup.
+
+- [ ] **Step 4: Run focused and full automated verification**
+
+Run:
+
+```bash
+npm exec -- vitest run src/styles.test.ts
+npm test
+npm run build
+git diff --check
+```
+
+Expected:
+
+- `src/styles.test.ts` PASS;
+- all Vitest suites PASS;
+- TypeScript and Vite production build complete successfully;
+- `git diff --check` prints no whitespace errors.
+
+- [ ] **Step 5: Commit the modal stacking fix**
+
+```bash
+git add src/styles.test.ts src/styles.css
+git commit -m "fix: cover game HUD with settings modal"
+```
+
+---
+
+### Task 6: Expose half of tier-two preview bubbles
+
+**Files:**
+- Modify: `src/components/PipePreview.test.tsx`
+- Modify: `src/components/PipePreview.tsx`
+
+**Interfaces:**
+- Consumes: `PIPE_PREVIEW_DIAMETERS` values `48px`, `76px`, and `108px`.
+- Changes: tier-two `--preview-ball-offset` from `76 / 3` to `76 / 2 = 38px`.
+- Preserves: tier-one offset `16px`, tier-three offset `54px`, real diameters, reveal IDs, animation, hidden state, and swap action.
+
+- [ ] **Step 1: Write the failing tier-two exposure expectation**
+
+In the existing table inside `src/components/PipePreview.test.tsx`, replace only the tier-two row:
+
+```ts
+it.each([
+  [1, 48, 16],
+  [2, 76, 38],
+  [3, 108, 54],
+] as const)(
+```
+
+- [ ] **Step 2: Run the focused suite and verify the tier-two row fails**
+
+Run:
+
+```bash
+npm exec -- vitest run src/components/PipePreview.test.tsx
+```
+
+Expected: FAIL for tier two because the component still produces `--preview-ball-offset: 25.333333333333332px` instead of `38px`.
+
+- [ ] **Step 3: Change only the tier-two offset calculation**
+
+Replace `PIPE_PREVIEW_OFFSETS` in `src/components/PipePreview.tsx` with:
+
+```ts
+const PIPE_PREVIEW_OFFSETS: Record<StarTier, number> = {
+  1: PIPE_PREVIEW_DIAMETERS[1] / 3,
+  2: PIPE_PREVIEW_DIAMETERS[2] / 2,
+  3: PIPE_PREVIEW_DIAMETERS[3] / 2,
+}
+```
+
+- [ ] **Step 4: Run focused and full automated verification**
+
+Run:
+
+```bash
+npm exec -- vitest run src/components/PipePreview.test.tsx
+npm test
+npm run build
+git diff --check
+```
+
+Expected:
+
+- `src/components/PipePreview.test.tsx` PASS;
+- all Vitest suites PASS;
+- TypeScript and Vite production build complete successfully;
+- `git diff --check` prints no whitespace errors.
+
+- [ ] **Step 5: Commit the tier-two preview change**
+
+```bash
+git add src/components/PipePreview.test.tsx src/components/PipePreview.tsx
+git commit -m "fix: expose half of tier two preview"
+```
+
+---
+
+### Task 7: Re-verify modal coverage and preview exposure
+
+**Files:**
+- Verify only: `src/styles.css`
+- Verify only: `src/components/PipePreview.tsx`
+
+**Interfaces:**
+- Consumes: the Task 5 and Task 6 commits.
+- Produces: device-level acceptance evidence; no source changes.
+
+- [ ] **Step 1: Reuse the isolated LAN development server**
+
+Open:
+
+```text
+http://127.0.0.1:5188/
+```
+
+Expected: the server returns HTTP 200 and Vite hot reload serves the Task 5 and Task 6 changes.
+
+- [ ] **Step 2: Verify settings coverage on iOS Safari and Android Chrome**
+
+On both devices, open settings and verify:
+
+```text
+[ ] The dimmed backdrop covers the score, pipe body, preview bubble, and settings button.
+[ ] The settings dialog remains interactive and closes normally.
+[ ] Drag and release remain functional after closing settings.
+[ ] If the phone is rotated to landscape, orientation guidance remains above the settings modal.
+```
+
+- [ ] **Step 3: Verify all three preview exposure ratios**
+
+Generate or swap until each tier appears and verify:
+
+```text
+[ ] Tier one exposes two thirds of its 48px bubble.
+[ ] Tier two exposes one half of its 76px bubble.
+[ ] Tier three exposes one half of its 108px bubble.
+[ ] The 0.5s linear reveal and no-animation swap behavior remain unchanged.
+```
+
+- [ ] **Step 4: Stop the isolated development server**
+
+Stop only the Vite process serving port `5188`. Leave the unrelated process on port `5173` untouched.
