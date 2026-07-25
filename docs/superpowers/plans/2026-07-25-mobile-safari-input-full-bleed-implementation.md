@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Restore iOS Safari canvas input while extending the page background and pipe to the drawable top and bottom edges, with a shorter pipe stem on zero-safe-area devices.
+**Goal:** Restore iOS Safari canvas input, extend the page background and pipe to the drawable edges, and keep a compact settings control fully visible beside the short pipe.
 
-**Architecture:** Keep canvas input and game sizing unchanged. Remove the HUD grid item's unnecessary stacking level, move the decorative backdrop to the root canvas, and derive pipe geometry from `env(safe-area-inset-top)` so the same CSS handles notched iPhones and Android browsers without user-agent detection.
+**Architecture:** Keep canvas input and game sizing unchanged. Remove the HUD grid item's unnecessary stacking level, move the decorative backdrop to the root canvas, and derive pipe geometry from `env(safe-area-inset-top)` so the same CSS handles notched iPhones and Android browsers without user-agent detection. Size the settings control against the short-stem-plus-outlet height instead of lengthening the Android pipe.
 
 **Tech Stack:** React, TypeScript, CSS, HTML metadata, Vitest, Vite.
 
@@ -16,6 +16,8 @@
 - Treat Safari's own status and address bars as browser-controlled; `theme-color` is best-effort color integration, not a pixel-perfect browser-chrome guarantee.
 - Start the pipe stem at drawable viewport `y=0`; a cutout may cover the stem, but the complete outlet must remain below the top safe area.
 - Use a `16px` visible stem when `safe-area-inset-top` is zero; do not detect Android or iOS through the user agent.
+- Accept that iOS 26.5 ordinary Safari keeps the physical cutout area outside the drawable viewport; do not use negative coordinates, game-shell oversizing, or PWA mode to bypass it.
+- Use a `35 × 35px` settings button, `20 × 20px` icon, existing `14px` radius, and `0 4px 0 #d99c3f` shadow; keep the button bottom aligned with the pipe outlet.
 - Preserve preview ball sizes, reveal ratios, the `0.5s` linear animation, swap behavior, score placement, settings behavior, and game physics.
 - Prefer computed-style and parsed-DOM assertions; retain one narrow source contract only for the iPhone safe-area `@supports` branch that jsdom cannot activate.
 - Do not add dependencies, PWA metadata, game rules, or automatic deployment.
@@ -349,35 +351,160 @@ git commit -m "fix: extend mobile backdrop to viewport edges"
 
 ---
 
-### Task 3: Verify browser behavior without changing game geometry
+### Task 3: Keep the compact settings control inside the safe layout
+
+**Files:**
+- Modify: `src/styles.test.ts`
+- Modify: `src/styles.css`
+
+**Interfaces:**
+- Consumes: `--pipe-visible-stem: 16px`, the `19px` pipe outlet, and `--pipe-mouth-bottom` from Task 2.
+- Produces: `.hud-settings-button` at `35 × 35px` with a `20 × 20px` icon.
+- Preserves: `top: calc(var(--pipe-mouth-bottom) - <button-height>)`, so the button bottom remains aligned with the pipe outlet.
+
+- [ ] **Step 1: Write the failing computed-geometry behavior test**
+
+Replace the existing `binds the settings action below the safe cutout` test in `src/styles.test.ts` with this self-contained computed-style test:
+
+```ts
+it('keeps the compact settings action inside a zero-safe-area viewport', () => {
+  mountStyles(`
+    <main class="page-shell page-shell--playing">
+      <div class="game-hud">
+        <span class="pipe-preview__mouth"></span>
+        <button class="hud-settings-button" type="button">
+          <svg aria-hidden="true"></svg>
+        </button>
+      </div>
+    </main>
+  `)
+  const playing = document.querySelector<HTMLElement>('.page-shell--playing')
+  const mouth = document.querySelector<HTMLElement>('.pipe-preview__mouth')
+  const button = document.querySelector<HTMLElement>('.hud-settings-button')
+  const icon = document.querySelector<SVGElement>('.hud-settings-button svg')
+
+  expect(playing).not.toBeNull()
+  expect(mouth).not.toBeNull()
+  expect(button).not.toBeNull()
+  expect(icon).not.toBeNull()
+
+  const playingStyle = getComputedStyle(playing!)
+  const mouthStyle = getComputedStyle(mouth!)
+  const buttonStyle = getComputedStyle(button!)
+  const iconStyle = getComputedStyle(icon!)
+  const stemHeight = Number.parseFloat(
+    playingStyle.getPropertyValue('--pipe-visible-stem'),
+  )
+  const buttonTopAtZeroSafeArea = stemHeight
+    + Number.parseFloat(mouthStyle.height)
+    - Number.parseFloat(buttonStyle.height)
+
+  expect(buttonTopAtZeroSafeArea).toBeGreaterThanOrEqual(0)
+  expect(buttonStyle.top).toBe('calc(var(--pipe-mouth-bottom) - 35px)')
+  expect(buttonStyle.width).toBe('35px')
+  expect(buttonStyle.height).toBe('35px')
+  expect(buttonStyle.borderRadius).toBe('14px')
+  expect(buttonStyle.boxShadow).toBe('0 4px 0 #d99c3f')
+  expect(iconStyle.width).toBe('20px')
+  expect(iconStyle.height).toBe('20px')
+})
+```
+
+- [ ] **Step 2: Run the focused suite and verify the geometry test fails**
+
+Run:
+
+```bash
+npm exec -- vitest run src/styles.test.ts
+```
+
+Expected: FAIL because the current `42px` button yields `16 + 19 - 42 = -7`, and its size, shadow, and icon still use the old values.
+
+- [ ] **Step 3: Implement the approved compact settings button**
+
+Replace the size-dependent declarations in `.hud-settings-button` in `src/styles.css`:
+
+```css
+.hud-settings-button {
+  position: absolute;
+  z-index: 5;
+  top: calc(var(--pipe-mouth-bottom) - 35px);
+  right: 0;
+  display: grid;
+  width: 35px;
+  height: 35px;
+  padding: 0;
+  place-items: center;
+  color: #31572c;
+  border: 3px solid rgb(255 255 255 / 75%);
+  border-radius: 14px;
+  background: linear-gradient(145deg, #ffe57f, #ffc94f);
+  box-shadow: 0 4px 0 #d99c3f;
+}
+
+.hud-settings-button svg {
+  width: 20px;
+  height: 20px;
+}
+```
+
+Do not change `--pipe-visible-stem`, pipe outlet geometry, the settings click handler, or the HUD stacking fix.
+
+- [ ] **Step 4: Run focused and full automated verification**
+
+Run:
+
+```bash
+npm exec -- vitest run src/styles.test.ts
+npm test
+npm run build
+git diff --check
+```
+
+Expected:
+
+- `src/styles.test.ts` PASS;
+- all Vitest suites PASS;
+- TypeScript and Vite production build complete successfully;
+- `git diff --check` prints no whitespace errors.
+
+- [ ] **Step 5: Commit the settings geometry fix**
+
+```bash
+git add src/styles.test.ts src/styles.css
+git commit -m "fix: keep mobile settings control in bounds"
+```
+
+---
+
+### Task 4: Re-verify browser behavior and accepted platform limits
 
 **Files:**
 - Verify only: `src/styles.css`
 - Verify only: `index.html`
 
 **Interfaces:**
-- Consumes: the Task 1 and Task 2 commits.
+- Consumes: the Task 1 through Task 3 commits.
 - Produces: device-level acceptance evidence; no source changes.
 
-- [ ] **Step 1: Start the existing LAN development server**
+- [ ] **Step 1: Start or reuse the isolated LAN development server**
 
-Run:
+Run from the isolated worktree when a server is not already listening:
 
 ```bash
-npm run dev:lan
+node node_modules/vite/bin/vite.js --host=127.0.0.1 --port=5188 --strictPort
 ```
 
-Expected: Vite listens on `http://127.0.0.1:5173/`.
+Expected: Vite listens on `http://127.0.0.1:5188/`.
 
 - [ ] **Step 2: Check iOS 26.5 Safari in both toolbar states**
 
 On the real iPhone, open the LAN URL in an ordinary Safari tab and verify:
 
 ```text
-[ ] Page top has no white or mismatched strip below the cutout.
-[ ] Page bottom has no obvious mismatched seam behind the translucent address bar.
-[ ] Pipe stem begins at the drawable top and may pass behind the cutout.
-[ ] Pipe outlet, preview ball, score, and settings button remain complete.
+[ ] The known physical-top safe-area gap remains accepted as Safari-controlled.
+[ ] The pipe begins at Safari's drawable top; no negative-coordinate workaround is present.
+[ ] Pipe outlet, preview ball, score, and the 35px settings button are complete.
 [ ] Dragging moves the aiming star and releasing drops it.
 [ ] Tapping the pipe swaps stars; tapping settings opens the dialog.
 [ ] The checks remain true with the Safari address bar expanded and collapsed.
@@ -388,13 +515,13 @@ On the real iPhone, open the LAN URL in an ordinary Safari tab and verify:
 On an Android phone, open the LAN URL and verify:
 
 ```text
-[ ] A short, recognizable pipe stem appears below the browser-controlled top edge.
-[ ] Pipe outlet and preview ball remain complete.
+[ ] The 16px short pipe stem remains recognizable below the browser-controlled top edge.
+[ ] Pipe outlet, preview ball, and the 35px settings button are complete.
 [ ] There is no vertical page scrollbar.
 [ ] The game canvas remains at 420:640.
 [ ] Drag, release, swap, and settings controls all work.
 ```
 
-- [ ] **Step 4: Stop the development server and record any browser-only limitation**
+- [ ] **Step 4: Stop the isolated development server**
 
-Stop Vite with `Ctrl+C`. If Safari still colors part of its own opaque browser chrome differently while the page canvas itself is full, record it as browser-controlled behavior rather than expanding the game shell or changing input coordinates.
+Stop only the Vite process serving port `5188`. Leave the unrelated process already using port `5173` untouched.
