@@ -163,12 +163,46 @@ describe('playing layout styles', () => {
     expect(focus).toContain('outline:')
   })
 
-  it('binds the settings action below the safe cutout', () => {
-    const button = compact(rule('.hud-settings-button'))
+  it('keeps the compact settings action inside a zero-safe-area viewport', () => {
+    mountStyles(`
+      <main class="page-shell page-shell--playing">
+        <div class="game-hud">
+          <span class="pipe-preview__mouth"></span>
+          <button class="hud-settings-button" type="button">
+            <svg aria-hidden="true"></svg>
+          </button>
+        </div>
+      </main>
+    `)
+    const playing = document.querySelector<HTMLElement>('.page-shell--playing')
+    const mouth = document.querySelector<HTMLElement>('.pipe-preview__mouth')
+    const button = document.querySelector<HTMLElement>('.hud-settings-button')
+    const icon = document.querySelector<SVGElement>('.hud-settings-button svg')
 
-    expect(button).toContain('top: calc(var(--pipe-mouth-bottom) - 42px)')
-    expect(button).toContain('width: 42px')
-    expect(button).toContain('height: 42px')
+    expect(playing).not.toBeNull()
+    expect(mouth).not.toBeNull()
+    expect(button).not.toBeNull()
+    expect(icon).not.toBeNull()
+
+    const playingStyle = getComputedStyle(playing!)
+    const mouthStyle = getComputedStyle(mouth!)
+    const buttonStyle = getComputedStyle(button!)
+    const iconStyle = getComputedStyle(icon!)
+    const stemHeight = Number.parseFloat(
+      playingStyle.getPropertyValue('--pipe-visible-stem'),
+    )
+    const buttonTopAtZeroSafeArea = stemHeight
+      + Number.parseFloat(mouthStyle.height)
+      - Number.parseFloat(buttonStyle.height)
+
+    expect(buttonTopAtZeroSafeArea).toBeGreaterThanOrEqual(0)
+    expect(buttonStyle.top).toBe('calc(var(--pipe-mouth-bottom) - 35px)')
+    expect(buttonStyle.width).toBe('35px')
+    expect(buttonStyle.height).toBe('35px')
+    expect(buttonStyle.borderRadius).toBe('14px')
+    expect(buttonStyle.boxShadow).toBe('0 4px 0 #d99c3f')
+    expect(iconStyle.width).toBe('20px')
+    expect(iconStyle.height).toBe('20px')
   })
 
   it('binds the remaining-height grid to the size container and canvas ratio', () => {

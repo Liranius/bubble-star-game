@@ -347,23 +347,23 @@ button:focus-visible {
 .hud-settings-button {
   position: absolute;
   z-index: 5;
-  top: calc(var(--pipe-mouth-bottom) - 42px);
+  top: calc(var(--pipe-mouth-bottom) - 35px);
   right: 0;
   display: grid;
-  width: 42px;
-  height: 42px;
+  width: 35px;
+  height: 35px;
   padding: 0;
   place-items: center;
   color: #31572c;
   border: 3px solid rgb(255 255 255 / 75%);
   border-radius: 14px;
   background: linear-gradient(145deg, #ffe57f, #ffc94f);
-  box-shadow: 0 5px 0 #d99c3f;
+  box-shadow: 0 4px 0 #d99c3f;
 }
 
 .hud-settings-button svg {
-  width: 25px;
-  height: 25px;
+  width: 20px;
+  height: 20px;
 }
 
 .pipe-preview__swap,

@@ -79,17 +79,6 @@ describe('pipe preview styling', () => {
 })
 
 describe('responsive interface polish', () => {
-  it('keeps a safe-aligned 42px HUD settings action with a 25px icon', () => {
-    const button = compact(rule('.hud-settings-button'))
-    const icon = compact(rule('.hud-settings-button svg'))
-
-    expect(button).toContain('top: calc(var(--pipe-mouth-bottom) - 42px)')
-    expect(button).toContain('width: 42px')
-    expect(button).toContain('height: 42px')
-    expect(icon).toContain('width: 25px')
-    expect(icon).toContain('height: 25px')
-  })
-
   it('keeps one compact settings action and 20px SVG on phones', () => {
     const compactPhone = findBlock(styles, /@media\s*\(\s*max-width\s*:\s*420px\s*\)/)
 
