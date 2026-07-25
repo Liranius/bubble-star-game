@@ -4,28 +4,32 @@ import { usePwaUpdate } from './usePwaUpdate'
 
 const sw = vi.hoisted(() => ({
   needRefresh: false,
-  setNeedRefresh: vi.fn(),
   updateServiceWorker: vi.fn<() => Promise<void>>(),
   registerOptions: undefined as { onRegisterError?: (error: unknown) => void } | undefined,
 }))
 
-vi.mock('virtual:pwa-register/react', () => ({
-  useRegisterSW: (options: typeof sw.registerOptions) => {
-    sw.registerOptions = options
-    return {
-      needRefresh: [sw.needRefresh, sw.setNeedRefresh],
-      offlineReady: [false, vi.fn()],
-      updateServiceWorker: sw.updateServiceWorker,
-    }
-  },
-}))
+vi.mock('virtual:pwa-register/react', async () => {
+  const { useState } = await import('react')
+
+  return {
+    useRegisterSW: (options: typeof sw.registerOptions) => {
+      sw.registerOptions = options
+      const needRefresh = useState(sw.needRefresh)
+
+      return {
+        needRefresh,
+        offlineReady: [false, vi.fn()],
+        updateServiceWorker: sw.updateServiceWorker,
+      }
+    },
+  }
+})
 
 describe('usePwaUpdate', () => {
   beforeEach(() => {
     localStorage.clear()
     sessionStorage.clear()
     sw.needRefresh = false
-    sw.setNeedRefresh.mockReset()
     sw.updateServiceWorker.mockReset()
     sw.updateServiceWorker.mockResolvedValue()
     sw.registerOptions = undefined
@@ -60,12 +64,14 @@ describe('usePwaUpdate', () => {
   it('keeps the current version playable when activation fails', async () => {
     const error = new Error('activation failed')
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    sw.needRefresh = true
     sw.updateServiceWorker.mockRejectedValue(error)
     const { result } = renderHook(() => usePwaUpdate())
+    expect(result.current.updateAvailable).toBe(true)
 
     await act(() => result.current.applyUpdate())
 
-    expect(sw.setNeedRefresh).toHaveBeenCalledWith(false)
+    expect(result.current.updateAvailable).toBe(false)
     expect(consoleError).toHaveBeenCalledWith('PWA update failed', error)
   })
 
