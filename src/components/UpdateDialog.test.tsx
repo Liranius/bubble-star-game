@@ -13,7 +13,9 @@ const createProps = () => ({
 describe('UpdateDialog', () => {
   it('announces the update and exposes both decisions', () => {
     render(<UpdateDialog {...createProps()} />)
-    expect(screen.getByRole('dialog', { name: '发现新版本' })).toBeInTheDocument()
+    const dialog = screen.getByRole('dialog', { name: '发现新版本' })
+    expect(dialog).toBeInTheDocument()
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
     expect(screen.getByText('更新后将重新载入游戏。')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '立即更新' })).toHaveFocus()
     expect(screen.getByRole('button', { name: '稍后' })).toBeInTheDocument()

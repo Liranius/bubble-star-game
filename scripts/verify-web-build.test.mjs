@@ -740,6 +740,7 @@ test('does not accept PWA HTML links inside inactive elements', async t => {
     'iframe',
     'noembed',
     'noframes',
+    'noscript',
     'plaintext',
   ]) {
     await t.test(element, async () => {

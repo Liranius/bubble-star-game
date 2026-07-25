@@ -48,6 +48,7 @@ const INACTIVE_HTML_ELEMENTS = new Set([
   'iframe',
   'noembed',
   'noframes',
+  'noscript',
 ])
 const REGEX_CONTROL_STATEMENTS = new Set(['if', 'for', 'while', 'with'])
 
