@@ -56,6 +56,19 @@ describe('playing layout styles', () => {
     expect(getComputedStyle(hudRegion!).zIndex).toBe('auto')
   })
 
+  it('paints the viewport canvas from one root backdrop', () => {
+    mountStyles('<div id="root"></div>')
+    const rootStyle = getComputedStyle(document.documentElement)
+    const bodyStyle = getComputedStyle(document.body)
+    const reactRoot = document.querySelector<HTMLElement>('#root')
+
+    expect(rootStyle.getPropertyValue('--page-background')).toContain('radial-gradient')
+    expect(rootStyle.background).toBe('var(--page-background)')
+    expect(bodyStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(reactRoot).not.toBeNull()
+    expect(getComputedStyle(reactRoot!).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+  })
+
   it('overrides the body and playing shell with the dynamic visible viewport', () => {
     const body = compact(rule('body'))
     const dynamicBody = compact(optionalRule(
@@ -72,30 +85,54 @@ describe('playing layout styles', () => {
     expect(dynamicPlaying).toContain('height: 100dvh')
   })
 
-  it('provides compact pipe geometry before gated safe-area enhancement', () => {
-    const playing = compact(rule('.page-shell--playing'))
+  it('uses a short pipe stem when the computed top safe area is zero', () => {
+    mountStyles(`
+      <main class="page-shell page-shell--playing">
+        <div class="app-shell">
+          <div class="hud-region">
+            <div class="game-hud">
+              <div class="pipe-preview">
+                <span class="pipe-preview__stem"></span>
+                <span class="pipe-preview__mouth"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    `)
+    const playing = document.querySelector<HTMLElement>('.page-shell--playing')
+    const pipe = document.querySelector<HTMLElement>('.pipe-preview')
+    const stem = document.querySelector<HTMLElement>('.pipe-preview__stem')
+    const mouth = document.querySelector<HTMLElement>('.pipe-preview__mouth')
+
+    expect(playing).not.toBeNull()
+    expect(pipe).not.toBeNull()
+    expect(stem).not.toBeNull()
+    expect(mouth).not.toBeNull()
+
+    const playingStyle = getComputedStyle(playing!)
+    expect(playingStyle.getPropertyValue('--safe-top').trim()).toBe('0px')
+    expect(playingStyle.getPropertyValue('--pipe-visible-stem').trim()).toBe('16px')
+    expect(playingStyle.getPropertyValue('--pipe-mouth-top').trim())
+      .toBe('var(--pipe-visible-stem)')
+    expect(getComputedStyle(pipe!).inset).toBe('0 auto auto 50%')
+    expect(getComputedStyle(stem!).top).toBe('0px')
+    expect(getComputedStyle(mouth!).top).toBe('var(--pipe-mouth-top)')
+    expect(getComputedStyle(mouth!).width).toBe('124px')
+  })
+
+  it('extends the pipe outlet below a supported top safe area', () => {
     const safeAreaSupport = findBlock(
       styles,
       /@supports\s*\(\s*top\s*:\s*max\(\s*0px\s*,\s*env\(\s*safe-area-inset-top\s*,\s*0px\s*\)\s*\)\s*\)/,
     )
     const enhancedPlaying = compact(rule('.page-shell--playing', safeAreaSupport))
-    const stem = compact(rule('.pipe-preview__stem'))
-    const mouth = compact(rule('.pipe-preview__mouth'))
 
-    expect(playing).toContain('--safe-top: 0px')
-    expect(playing).toContain('--pipe-mouth-top: 31px')
-    expect(playing).toContain('--pipe-mouth-bottom: 50px')
-    expect(playing).toContain('--hud-height: calc(var(--pipe-mouth-bottom) + 58px)')
-    expect(playing).not.toContain('env(')
-    expect(playing).not.toContain('max(')
     expect(enhancedPlaying).toContain('--safe-top: env(safe-area-inset-top, 0px)')
-    expect(enhancedPlaying).toContain('--pipe-mouth-top: max(31px, calc(var(--safe-top) + 23px))')
+    expect(enhancedPlaying)
+      .toContain('--pipe-mouth-top: calc(var(--safe-top) + var(--pipe-visible-stem))')
     expect(enhancedPlaying).toContain('--pipe-mouth-bottom: calc(var(--pipe-mouth-top) + 19px)')
     expect(enhancedPlaying).toContain('--hud-height: calc(var(--pipe-mouth-bottom) + 58px)')
-    expect(playing).toContain('padding: 0 16px 16px')
-    expect(stem).toContain('top: 0')
-    expect(mouth).toContain('top: var(--pipe-mouth-top)')
-    expect(mouth).toContain('width: 124px')
   })
 
   it('occludes true-size bubbles behind one stable pipe', () => {

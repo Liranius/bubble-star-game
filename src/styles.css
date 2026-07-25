@@ -1,15 +1,19 @@
 :root {
-  font-family: "Nunito", "Microsoft YaHei", system-ui, sans-serif;
-  color: var(--deep-green);
-  background: var(--cream);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
   --cream: #eef3ff;
   --warm-yellow: #ffd166;
   --deep-green: #28335f;
   --coral-red: #7161d9;
   --paper: #fbfcff;
   --soft-green: #7dd3fc;
+  --page-background:
+    radial-gradient(circle at 12% 16%, rgb(125 211 252 / 34%) 0 11%, transparent 32%),
+    radial-gradient(circle at 88% 82%, rgb(167 121 233 / 30%) 0 12%, transparent 34%),
+    var(--cream);
+  color: var(--deep-green);
+  background: var(--page-background);
+  font-family: "Nunito", "Microsoft YaHei", system-ui, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
 }
 
 * {
@@ -26,10 +30,11 @@ body,
 
 body {
   min-height: 100vh;
-  background:
-    radial-gradient(circle at 12% 16%, rgb(125 211 252 / 34%) 0 11%, transparent 32%),
-    radial-gradient(circle at 88% 82%, rgb(167 121 233 / 30%) 0 12%, transparent 34%),
-    var(--cream);
+  background: transparent;
+}
+
+body > #root {
+  background: transparent;
 }
 
 button {
@@ -171,8 +176,9 @@ button:focus-visible {
 
 .page-shell--playing {
   --safe-top: 0px;
-  --pipe-mouth-top: 31px;
-  --pipe-mouth-bottom: 50px;
+  --pipe-visible-stem: 16px;
+  --pipe-mouth-top: var(--pipe-visible-stem);
+  --pipe-mouth-bottom: calc(var(--pipe-mouth-top) + 19px);
   --hud-height: calc(var(--pipe-mouth-bottom) + 58px);
   height: 100vh;
   overflow: hidden;
@@ -182,7 +188,7 @@ button:focus-visible {
 @supports (top: max(0px, env(safe-area-inset-top, 0px))) {
   .page-shell--playing {
     --safe-top: env(safe-area-inset-top, 0px);
-    --pipe-mouth-top: max(31px, calc(var(--safe-top) + 23px));
+    --pipe-mouth-top: calc(var(--safe-top) + var(--pipe-visible-stem));
     --pipe-mouth-bottom: calc(var(--pipe-mouth-top) + 19px);
     --hud-height: calc(var(--pipe-mouth-bottom) + 58px);
   }

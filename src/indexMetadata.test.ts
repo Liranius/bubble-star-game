@@ -8,6 +8,14 @@ describe('index metadata', () => {
     )
   })
 
+  it('matches browser chrome to the page background', () => {
+    const document = new DOMParser().parseFromString(indexHtml, 'text/html')
+    const themeColor = document.querySelector('meta[name="theme-color"]')
+
+    expect(themeColor).not.toBeNull()
+    expect(themeColor?.getAttribute('content')).toBe('#eef3ff')
+  })
+
   it('declares an inline favicon', () => {
     expect(indexHtml).toContain('<link rel="icon" href="data:,">')
   })
