@@ -79,6 +79,24 @@ function recordingCi() {
   }
 }
 
+async function withCapturedConsole(callback) {
+  const methods = ['log', 'info', 'debug', 'warn', 'error']
+  const originals = Object.fromEntries(methods.map(method => [method, console[method]]))
+  const captured = []
+  const replacements = {}
+  for (const method of methods) {
+    replacements[method] = function (...args) {
+      captured.push({ method, receiver: this, args })
+    }
+    console[method] = replacements[method]
+  }
+  try {
+    await callback({ captured, replacements })
+  } finally {
+    for (const method of methods) console[method] = originals[method]
+  }
+}
+
 test('normalizes strict upload inputs and defaults the robot to one', () => {
   const options = validateUploadOptions(validEnvironment('/tmp/key', {
     WECHAT_MINIGAME_ROBOT: undefined,
@@ -159,7 +177,9 @@ test('verifies the artifact before constructing and forwarding an exact miniGame
       privateKeyPath: resolve(privateKeyPath),
       ignores: [],
     })
-    assert.deepEqual(calls[1][1], {
+    const { onProgressUpdate, ...uploadOptions } = calls[1][1]
+    assert.equal(typeof onProgressUpdate, 'function')
+    assert.deepEqual(uploadOptions, {
       project: calls[0][2],
       version: '1.2.3',
       desc: '微信首版',
@@ -170,6 +190,173 @@ test('verifies the artifact before constructing and forwarding an exact miniGame
       },
     })
     assert.deepEqual(result, { strUint64Version: 'uploaded-version-id' })
+  })
+})
+
+test('redacts a synchronous Project construction failure from the exported function', async () => {
+  await withUploadFixture(async ({ projectPath, privateKeyPath }) => {
+    const constructorError = [
+      APP_ID,
+      privateKeyPath,
+      projectPath,
+      PRIVATE_KEY_CONTENT,
+    ].join(' | ')
+    const ci = {
+      Project: class Project {
+        constructor() {
+          throw new Error(constructorError)
+        }
+      },
+      upload: async () => assert.fail('upload must not run after Project construction fails'),
+    }
+
+    await assert.rejects(
+      uploadMiniGame({ ci, projectPath, env: validEnvironment(privateKeyPath) }),
+      error => {
+        assert.equal(error.message, 'WeChat Mini Game project initialization failed')
+        for (const value of [APP_ID, privateKeyPath, projectPath, PRIVATE_KEY_CONTENT]) {
+          assert.equal(error.message.includes(value), false)
+        }
+        return true
+      },
+    )
+  })
+})
+
+test('suppresses official upload logs, emits only whitelisted progress, and restores after rejection', async () => {
+  await withUploadFixture(async ({ projectPath, privateKeyPath }) => {
+    await withCapturedConsole(async ({ captured, replacements }) => {
+      const safeProgress = []
+      const secretLog = [
+        APP_ID,
+        privateKeyPath,
+        projectPath,
+        PRIVATE_KEY_CONTENT,
+        '1.2.3',
+        '微信首版',
+      ].join(' | ')
+      class Project {}
+      const ci = {
+        Project,
+        upload: options => {
+          for (const method of ['log', 'info', 'debug', 'warn', 'error']) {
+            console[method](`official ${method}: ${secretLog}`)
+          }
+          options.onProgressUpdate(`uploading game.js 42% ${secretLog}`)
+          return Promise.reject(new Error(`official rejection: ${secretLog}`))
+        },
+      }
+
+      await assert.rejects(
+        uploadMiniGame({
+          ci,
+          projectPath,
+          env: validEnvironment(privateKeyPath),
+          logger: { log: message => safeProgress.push(message) },
+        }),
+        error => {
+          assert.equal(error.message, 'WeChat Mini Game upload failed')
+          assert.equal(error.message.includes(secretLog), false)
+          return true
+        },
+      )
+
+      assert.deepEqual(safeProgress, ['WeChat Mini Game upload progress: 42%, game.js'])
+      assert.deepEqual(captured, [])
+      for (const method of ['log', 'info', 'debug', 'warn', 'error']) {
+        assert.equal(console[method], replacements[method])
+      }
+    })
+  })
+})
+
+test('restores logging after a synchronous upload throw and ignores safe logger failures', async () => {
+  await withUploadFixture(async ({ projectPath, privateKeyPath }) => {
+    await withCapturedConsole(async ({ captured, replacements }) => {
+      const safeMessages = []
+      const ci = {
+        Project: class Project {},
+        upload: options => {
+          console.error(`must not escape ${PRIVATE_KEY_CONTENT}`)
+          options.onProgressUpdate({
+            status: 'doing',
+            message: `project.config.json 100% ${PRIVATE_KEY_CONTENT}`,
+            secret: PRIVATE_KEY_CONTENT,
+          })
+          throw new Error(`sync upload failure ${PRIVATE_KEY_CONTENT}`)
+        },
+      }
+      const logger = {
+        log(message) {
+          safeMessages.push(message)
+          throw new Error(`logger failed ${PRIVATE_KEY_CONTENT}`)
+        },
+      }
+
+      await assert.rejects(
+        uploadMiniGame({ ci, projectPath, env: validEnvironment(privateKeyPath), logger }),
+        { message: 'WeChat Mini Game upload failed' },
+      )
+      assert.deepEqual(safeMessages, [
+        'WeChat Mini Game upload progress: 100%, project.config.json',
+      ])
+      assert.deepEqual(captured, [])
+      for (const method of ['log', 'info', 'debug', 'warn', 'error']) {
+        assert.equal(console[method], replacements[method])
+      }
+    })
+  })
+})
+
+test('keeps concurrent upload logs isolated until the final call restores console', async () => {
+  await withUploadFixture(async ({ projectPath, privateKeyPath }) => {
+    await withCapturedConsole(async ({ captured, replacements }) => {
+      const releases = []
+      let started = 0
+      let allStartedResolve
+      const allStarted = new Promise(resolveStarted => {
+        allStartedResolve = resolveStarted
+      })
+      const ciFor = index => ({
+        Project: class Project {},
+        upload: async () => {
+          started += 1
+          console.log(`concurrent upload ${index} ${PRIVATE_KEY_CONTENT}`)
+          if (started === 2) allStartedResolve()
+          await new Promise(resolveUpload => releases[index] = resolveUpload)
+          return { index }
+        },
+      })
+
+      const first = uploadMiniGame({
+        ci: ciFor(0),
+        projectPath,
+        env: validEnvironment(privateKeyPath),
+      })
+      const second = uploadMiniGame({
+        ci: ciFor(1),
+        projectPath,
+        env: validEnvironment(privateKeyPath),
+      })
+      await allStarted
+
+      const receiver = { marker: 'outside-receiver' }
+      const outsideArgument = { marker: 'outside-argument' }
+      console.log.call(receiver, 'outside upload context', outsideArgument)
+      assert.equal(captured.length, 1)
+      assert.equal(captured[0].receiver, receiver)
+      assert.deepEqual(captured[0].args, ['outside upload context', outsideArgument])
+
+      releases[0]()
+      await first
+      assert.notEqual(console.log, replacements.log)
+      releases[1]()
+      await second
+      assert.equal(console.log, replacements.log)
+
+      const rendered = captured.flatMap(entry => entry.args).map(String).join(' ')
+      assert.equal(rendered.includes(PRIVATE_KEY_CONTENT), false)
+    })
   })
 })
 
