@@ -166,7 +166,7 @@ dist/minigame/
 
 四 MiB 上限作为脚本常量和测试夹具维护。即使平台允许更大的包，本项目首版也不放宽该上限；只有实际功能无法在该上限内交付时，才通过新的设计决策调整常量和相应测试。
 
-## 自动上传体验版
+## 自动上传开发版本
 
 新增 `.github/workflows/upload-minigame.yml`，只支持 `workflow_dispatch`。输入包括：
 
