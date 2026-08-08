@@ -36,6 +36,7 @@ export class BubbleStarGame {
   private resizeObserver: ResizeObserver | null = null
   private gameOver = false
   private destroyed = false
+  private started = false
   private paused = false
   private activeTouchPointerId: number | null = null
   private firstDropGateConsumed = false
@@ -47,12 +48,7 @@ export class BubbleStarGame {
   ) {
     this.previewEnabled = options.previewEnabled
     this.audio = new GameAudio(options.muted)
-  }
-
-  start(): void {
-    if (this.destroyed || this.engine) return
-
-    const engine = new BubbleStarEngine({
+    this.engine = new BubbleStarEngine({
       onScore: delta => this.options.onScore(delta),
       onNextStar: (star, reason) => this.options.onNextStar(star, reason),
       onGameOver: () => {
@@ -61,8 +57,14 @@ export class BubbleStarGame {
       },
       onSound: this.handleSound,
     })
-    engine.setPreviewEnabled(this.previewEnabled)
-    this.engine = engine
+    this.engine.setPreviewEnabled(this.previewEnabled)
+  }
+
+  start(): void {
+    if (this.destroyed || this.started) return
+    const engine = this.engine
+    if (!engine) return
+    this.started = true
 
     this.canvas.addEventListener('pointerdown', this.handlePointerDown)
     this.canvas.addEventListener('pointermove', this.handlePointerMove)

@@ -32,11 +32,19 @@ const engineMock = vi.hoisted(() => {
   class BubbleStarEngine {
     static instances: BubbleStarEngine[] = []
     snapshot = initialSnapshot()
-    start = vi.fn()
+    private currentStar: StarKind = { color: 'coral', tier: 1 }
+    private nextStar: StarKind = { color: 'gold', tier: 1 }
+    start = vi.fn(() => {
+      this.events.onNextStar({ ...this.nextStar }, 'initial')
+    })
     step = vi.fn()
     movePreview = vi.fn()
     dropAt = vi.fn(() => true)
-    swapCurrentAndNext = vi.fn(() => true)
+    swapCurrentAndNext = vi.fn(() => {
+      ;[this.currentStar, this.nextStar] = [this.nextStar, this.currentStar]
+      this.events.onNextStar({ ...this.nextStar }, 'swapped')
+      return true
+    })
     shake = vi.fn(() => true)
     setPreviewEnabled = vi.fn()
     setPaused = vi.fn()
@@ -235,6 +243,36 @@ describe('BubbleStarGame', () => {
     expect(engine.start).toHaveBeenCalledWith(1_234)
     expect(resize.observe).toHaveBeenCalledWith(canvas)
     expect(requestAnimationFrame).toHaveBeenCalledOnce()
+    game.destroy()
+  })
+
+  it('swaps before start and preserves swapped then initial callback order', () => {
+    const canvas = document.createElement('canvas')
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(canvasRect())
+    vi.spyOn(canvas, 'getContext').mockReturnValue(null)
+    const onNextStar = vi.fn()
+    const game = new BubbleStarGame(canvas, {
+      muted: true,
+      previewEnabled: true,
+      onScore: vi.fn(),
+      onNextStar,
+      onGameOver: vi.fn(),
+    })
+
+    expect(game.swapCurrentAndNext()).toBe(true)
+    expect(onNextStar).toHaveBeenNthCalledWith(
+      1,
+      { color: 'coral', tier: 1 },
+      'swapped',
+    )
+
+    game.start()
+
+    expect(onNextStar).toHaveBeenNthCalledWith(
+      2,
+      { color: 'coral', tier: 1 },
+      'initial',
+    )
     game.destroy()
   })
 
