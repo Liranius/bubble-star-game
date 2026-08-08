@@ -857,7 +857,6 @@ If Canvas or its 2D context is unavailable, call `wx.showModal({ title: '无法�
 - [ ] **Step 7: Compose the runtime in `game.ts`**
 
 ```ts
-import 'minigame-api-typings'
 import { startMiniGame } from './startMiniGame'
 
 try {
@@ -867,7 +866,7 @@ try {
 }
 ```
 
-Put the required testable composition function in `src/minigame/startMiniGame.ts` so `game.ts` remains the only module that reads ambient `wx`. It creates surface, storage, audio, shake, app, and lifecycle; wires cleanup into a returned handle for tests; and starts the app after the first layout is available.
+Do not import `minigame-api-typings` at runtime; `tsconfig.minigame.json` supplies it through `compilerOptions.types`. Put the required testable composition function in `src/minigame/startMiniGame.ts` so `game.ts` remains the only module that reads ambient `wx`. It creates surface, storage, audio, shake, app, and lifecycle; wires cleanup into a returned handle for tests; and starts the app after the first layout is available.
 
 - [ ] **Step 8: Run all runtime adapter and Web audio tests**
 
