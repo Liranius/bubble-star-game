@@ -1,0 +1,11 @@
+{
+  "compileType": "game",
+  "projectname": "bubble-star-game",
+  "miniprogramRoot": "./",
+  "libVersion": "latest",
+  "setting": {
+    "es6": true,
+    "minified": true,
+    "uploadWithSourceMap": false
+  }
+}
