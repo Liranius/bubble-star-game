@@ -1,4 +1,5 @@
 import type { StarTier } from './starConfig'
+import { toneFor, type ToneSpec } from './toneConfig'
 
 type AudioContextConstructor = new () => AudioContext
 
@@ -14,25 +15,23 @@ export class GameAudio {
   }
 
   playDrop(): void {
-    this.playTone(185, 0.08, 'sine', 0.07)
+    this.play(toneFor({ kind: 'drop' }))
   }
 
   playMerge(tier: StarTier): void {
-    this.playTone(320 + tier * 70, 0.16, 'triangle', 0.09)
+    this.play(toneFor({ kind: 'merge', tier }))
   }
 
   playClear(): void {
-    this.playTone(620, 0.22, 'triangle', 0.1, 980)
+    this.play(toneFor({ kind: 'clear' }))
   }
 
   playCombo(count: number): void {
-    const level = Math.min(5, Math.max(0, count - 2))
-    const frequency = 520 + level * 80
-    this.playTone(frequency, 0.12, 'sine', 0.055, frequency + 120)
+    this.play(toneFor({ kind: 'combo', count }))
   }
 
   playGameOver(): void {
-    this.playTone(130, 0.42, 'sawtooth', 0.06, 72)
+    this.play(toneFor({ kind: 'game-over' }))
   }
 
   destroy(): void {
@@ -87,13 +86,8 @@ export class GameAudio {
     }
   }
 
-  private playTone(
-    frequency: number,
-    duration: number,
-    type: OscillatorType,
-    volume: number,
-    endingFrequency = frequency,
-  ): void {
+  private play(tone: ToneSpec | null): void {
+    if (!tone) return
     const context = this.getContext()
     if (!context) return
 
@@ -102,11 +96,14 @@ export class GameAudio {
       const gain = context.createGain()
       const now = context.currentTime
 
-      oscillator.type = type
-      oscillator.frequency.setValueAtTime(frequency, now)
-      oscillator.frequency.exponentialRampToValueAtTime(Math.max(1, endingFrequency), now + duration)
-      gain.gain.setValueAtTime(volume, now)
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration)
+      oscillator.type = tone.wave
+      oscillator.frequency.setValueAtTime(tone.frequency, now)
+      oscillator.frequency.exponentialRampToValueAtTime(
+        Math.max(1, tone.endingFrequency),
+        now + tone.duration,
+      )
+      gain.gain.setValueAtTime(tone.volume, now)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + tone.duration)
       oscillator.connect(gain)
       gain.connect(context.destination)
       this.oscillators.add(oscillator)
@@ -121,7 +118,7 @@ export class GameAudio {
         }
       }
       oscillator.start(now)
-      oscillator.stop(now + duration)
+      oscillator.stop(now + tone.duration)
     } catch {
       // Sound is optional; gameplay continues if any Web Audio call fails.
     }

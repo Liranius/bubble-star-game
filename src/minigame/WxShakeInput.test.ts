@@ -1,0 +1,66 @@
+import { describe, expect, it, vi } from 'vitest'
+import { WxShakeInput } from './WxShakeInput'
+import type { WxApi } from './wxApi'
+
+const createWxMock = () => {
+  const raw = {
+    onAccelerometerChange: vi.fn(),
+    offAccelerometerChange: vi.fn(),
+    startAccelerometer: vi.fn(),
+    stopAccelerometer: vi.fn(),
+  }
+  return { raw, wxApi: raw as unknown as WxApi }
+}
+
+describe('WxShakeInput', () => {
+  it('converts gravity-relative x values to m/s² and emits shared shake commands', () => {
+    const { raw, wxApi } = createWxMock()
+    const onShake = vi.fn()
+    const input = new WxShakeInput(wxApi, onShake, () => 100)
+    input.setEnabled(true)
+
+    const callback = raw.onAccelerometerChange.mock.calls[0][0]
+    callback({ x: 0, y: 0, z: 0 })
+    callback({ x: 1, y: 0, z: 0 })
+
+    expect(raw.startAccelerometer).toHaveBeenCalledWith(expect.objectContaining({ interval: 'game' }))
+    expect(onShake).toHaveBeenCalledWith({
+      direction: 1,
+      strength: 9.80665 / 12,
+    })
+  })
+
+  it('uses callback identity for off and resets detector state when disabled', () => {
+    const { raw, wxApi } = createWxMock()
+    const onShake = vi.fn()
+    const input = new WxShakeInput(wxApi, onShake, () => 100)
+    input.setEnabled(true)
+    const firstCallback = raw.onAccelerometerChange.mock.calls[0][0]
+    firstCallback({ x: 0, y: 0, z: 0 })
+
+    input.setEnabled(false)
+    expect(raw.offAccelerometerChange).toHaveBeenCalledWith(firstCallback)
+    expect(raw.stopAccelerometer).toHaveBeenCalledTimes(1)
+
+    input.setEnabled(true)
+    const secondCallback = raw.onAccelerometerChange.mock.calls[1][0]
+    secondCallback({ x: 1, y: 0, z: 0 })
+    expect(onShake).not.toHaveBeenCalled()
+
+    input.destroy()
+    expect(raw.offAccelerometerChange).toHaveBeenLastCalledWith(secondCallback)
+  })
+
+  it('silently disables and cleans up after an accelerometer startup failure', () => {
+    const { raw, wxApi } = createWxMock()
+    raw.startAccelerometer.mockImplementationOnce(() => {
+      throw new Error('denied')
+    })
+    const input = new WxShakeInput(wxApi, vi.fn(), () => 100)
+
+    expect(() => input.setEnabled(true)).not.toThrow()
+    const callback = raw.onAccelerometerChange.mock.calls[0][0]
+    expect(raw.offAccelerometerChange).toHaveBeenCalledWith(callback)
+    expect(raw.stopAccelerometer).toHaveBeenCalledTimes(1)
+  })
+})
