@@ -267,10 +267,43 @@ test('rejects external, dynamic, and CommonJS chunk imports', async t => {
   ]) {
     await t.test(source, async () => {
       await withMiniGameBuild(validMiniGameBuild({ 'game.js': source }), async root => {
-        await assert.rejects(verifyMiniGameBuild(root), /external or dynamic chunk import/)
+        await assert.rejects(verifyMiniGameBuild(root), /standalone script|module syntax/)
       })
     })
   }
+})
+
+test('rejects module syntax across comments, adjacency, and line breaks', async t => {
+  for (const source of [
+    'import/*comment*/("./chunk.js")',
+    'const chunk = import/*comment*/("./chunk.js")',
+    '/* lead */ import "./chunk.js"',
+    'import{}from"./chunk.js"',
+    'import\n{}\nfrom "./chunk.js"',
+    'export{}',
+    'export/*comment*/{}',
+    'export\n{}',
+    'require/*comment*/("./chunk.js")',
+  ]) {
+    await t.test(source, async () => {
+      await withMiniGameBuild(validMiniGameBuild({ 'game.js': source }), async root => {
+        await assert.rejects(verifyMiniGameBuild(root), /standalone script|module syntax/)
+      })
+    })
+  }
+})
+
+test('accepts an IIFE containing inert module-syntax text', async () => {
+  const source = [
+    '(function(){',
+    '  const text = "import/*comment*/(\\"./chunk.js\\")";',
+    '  /* export{}; require(\"./chunk.js\") */',
+    '  return text;',
+    '})();',
+  ].join('\n')
+  await withMiniGameBuild(validMiniGameBuild({ 'game.js': source }), async root => {
+    await assert.doesNotReject(verifyMiniGameBuild(root))
+  })
 })
 
 test('rejects forbidden Web and PWA startup markers', async t => {
@@ -309,8 +342,23 @@ test('honors a stricter explicit byte limit and rejects invalid limits', async (
       verifyMiniGameBuild(root, { maxBytes: totalBytes - 1 }),
       /exceeds/,
     )
-    await assert.rejects(verifyMiniGameBuild(root, { maxBytes: 0 }), /invalid maximum byte limit/)
-    await assert.rejects(verifyMiniGameBuild(root, { maxBytes: 1.5 }), /invalid maximum byte limit/)
+    for (const maxBytes of [-1, 0, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      await assert.rejects(
+        verifyMiniGameBuild(root, { maxBytes }),
+        /invalid maximum byte limit/,
+      )
+    }
+  })
+})
+
+test('does not allow maxBytes to raise the hard four MiB limit', async () => {
+  const configBytes = Buffer.byteLength(gameConfig) + Buffer.byteLength(projectConfig)
+  const oversizedBundle = 'x'.repeat(MAX_BYTES - configBytes + 1)
+  await withMiniGameBuild(validMiniGameBuild({ 'game.js': oversizedBundle }), async root => {
+    await assert.rejects(
+      verifyMiniGameBuild(root, { maxBytes: 5 * 1024 * 1024 }),
+      /maximum byte limit cannot exceed 4194304/,
+    )
   })
 })
 

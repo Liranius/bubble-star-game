@@ -1,6 +1,7 @@
 import { lstat, readdir, readFile } from 'node:fs/promises'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { parse } from 'acorn'
 
 export const MAX_MINIGAME_BYTES = 4 * 1024 * 1024
 
@@ -119,6 +120,32 @@ function assertProjectConfig(project, expectedAppid) {
   }
 }
 
+function assertNoModuleLoads(syntaxTree) {
+  const pending = [syntaxTree]
+  while (pending.length > 0) {
+    const node = pending.pop()
+    if (node.type === 'ImportExpression') {
+      throw new Error('game.js contains module syntax or an external chunk loader')
+    }
+    if (
+      node.type === 'CallExpression'
+      && node.callee?.type === 'Identifier'
+      && node.callee.name === 'require'
+    ) {
+      throw new Error('game.js contains module syntax or an external chunk loader')
+    }
+    for (const value of Object.values(node)) {
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          if (item?.type) pending.push(item)
+        }
+      } else if (value?.type) {
+        pending.push(value)
+      }
+    }
+  }
+}
+
 function assertStandaloneBundle(source) {
   if (source.trim().length === 0) throw new Error('game.js must not be empty')
   for (const marker of FORBIDDEN_STARTUP_MARKERS) {
@@ -126,14 +153,13 @@ function assertStandaloneBundle(source) {
       throw new Error(`game.js contains forbidden startup marker: ${marker}`)
     }
   }
-  if (
-    /\bimport\s*\(/.test(source)
-    || /(?:^|[;\n\r}])\s*import\s+(?!\()/m.test(source)
-    || /\brequire\s*\(/.test(source)
-    || /(?:^|[;\n\r}])\s*export\s+/m.test(source)
-  ) {
-    throw new Error('game.js contains an external or dynamic chunk import or module export')
+  let syntaxTree
+  try {
+    syntaxTree = parse(source, { ecmaVersion: 'latest', sourceType: 'script' })
+  } catch {
+    throw new Error('game.js contains module syntax or is not a valid standalone script')
   }
+  assertNoModuleLoads(syntaxTree)
 }
 
 export async function verifyMiniGameBuild(
@@ -143,6 +169,9 @@ export async function verifyMiniGameBuild(
   const selectedAppid = expectedAppidOrTourist(expectedAppid)
   if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) {
     throw new Error('invalid maximum byte limit')
+  }
+  if (maxBytes > MAX_MINIGAME_BYTES) {
+    throw new Error(`maximum byte limit cannot exceed ${MAX_MINIGAME_BYTES}`)
   }
   const root = resolve(outputRoot)
   await assertBuildRoot(root)
