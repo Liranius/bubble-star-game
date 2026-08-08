@@ -29,6 +29,7 @@ export class WxToneAudio implements MiniGameAudioPort {
     if (!context) return
 
     let active: ActiveTone | null = null
+    let started = false
     try {
       const oscillator = context.createOscillator()
       const gain = context.createGain()
@@ -47,9 +48,15 @@ export class WxToneAudio implements MiniGameAudioPort {
       this.activeTones.add(active)
       oscillator.onended = () => this.release(active as ActiveTone)
       oscillator.start(now)
+      started = true
       oscillator.stop(now + tone.duration)
     } catch {
-      if (active) this.release(active)
+      if (active) {
+        if (started) {
+          try { active.oscillator.stop() } catch { /* teardown is best effort */ }
+        }
+        this.release(active)
+      }
     }
   }
 
