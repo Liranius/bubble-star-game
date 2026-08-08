@@ -1,6 +1,10 @@
-// @ts-expect-error -- The app build excludes Node types; Vitest supplies this runtime module.
-import { readFile } from 'node:fs/promises'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import gameSource from './game.ts?raw'
+import lifecycleSource from './WxLifecycle.ts?raw'
+import shakeInputSource from './WxShakeInput.ts?raw'
+import startMiniGameSource from './startMiniGame.ts?raw'
+import surfaceSource from './WxGameSurface.ts?raw'
+import toneAudioSource from './WxToneAudio.ts?raw'
 
 const startMiniGameMock = vi.hoisted(() => vi.fn())
 
@@ -34,23 +38,21 @@ describe('WeChat mini-game composition root', () => {
     expect(log).toHaveBeenCalledWith('WeChat Mini Game startup failed', error)
   })
 
-  it('keeps ambient wx and runtime typing imports out of injectable modules', async () => {
-    const injectableFiles = [
-      './WxGameSurface.ts',
-      './WxToneAudio.ts',
-      './WxShakeInput.ts',
-      './WxLifecycle.ts',
-      './startMiniGame.ts',
+  it('keeps ambient wx and runtime typing imports out of injectable modules', () => {
+    const injectableSources = [
+      surfaceSource,
+      toneAudioSource,
+      shakeInputSource,
+      lifecycleSource,
+      startMiniGameSource,
     ]
-    for (const file of injectableFiles) {
-      const source = await readFile(`src/minigame/${file.slice(2)}`, 'utf8')
+    for (const source of injectableSources) {
       expect(source).not.toMatch(/\bwx\b/)
       expect(source).not.toMatch(/(?:from|import\s*\()\s*['"]minigame-api-typings/)
     }
 
-    const root = await readFile('src/minigame/game.ts', 'utf8')
-    expect(root).toContain('Object.create(wx)')
-    expect(root).toContain('startMiniGame(wxApi)')
-    expect(root).not.toMatch(/(?:from|import\s*\()\s*['"]minigame-api-typings/)
+    expect(gameSource).toContain('Object.create(wx)')
+    expect(gameSource).toContain('startMiniGame(wxApi)')
+    expect(gameSource).not.toMatch(/(?:from|import\s*\()\s*['"]minigame-api-typings/)
   })
 })
