@@ -1,20 +1,14 @@
+import { getBrowserStorage, type KeyValueStorage } from '../platform/keyValueStorage'
+
 export const HAS_STARTED_KEY = 'bubble-star:has-started:v1'
 export const LEGACY_VISIT_KEYS = [
   'bubble-star:high-score:v1',
   'bubble-star:high-scores:v2',
 ] as const
 
-type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
-
-const fallbackStorage = (): StorageLike | undefined => {
-  try {
-    return window.localStorage
-  } catch {
-    return undefined
-  }
-}
-
-export const readHasStarted = (storage = fallbackStorage()): boolean => {
+export const readHasStarted = (
+  storage: KeyValueStorage | undefined = getBrowserStorage(),
+): boolean => {
   if (!storage) return false
   try {
     if (storage.getItem(HAS_STARTED_KEY) === '1') return true
@@ -24,7 +18,9 @@ export const readHasStarted = (storage = fallbackStorage()): boolean => {
   }
 }
 
-export const writeHasStarted = (storage = fallbackStorage()): boolean => {
+export const writeHasStarted = (
+  storage: KeyValueStorage | undefined = getBrowserStorage(),
+): boolean => {
   if (!storage) return false
   try {
     storage.setItem(HAS_STARTED_KEY, '1')

@@ -1,20 +1,12 @@
-export const HIGH_SCORE_KEY = 'bubble-star:high-score:v3'
+import { getBrowserStorage, type KeyValueStorage } from '../platform/keyValueStorage'
 
-type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
+export const HIGH_SCORE_KEY = 'bubble-star:high-score:v3'
 
 const validScore = (value: unknown): value is number => (
   Number.isSafeInteger(value) && Number(value) >= 0
 )
 
-const fallbackStorage = (): StorageLike | undefined => {
-  try {
-    return window.localStorage
-  } catch {
-    return undefined
-  }
-}
-
-export const readHighScore = (storage = fallbackStorage()): number => {
+export const readHighScore = (storage: KeyValueStorage | undefined = getBrowserStorage()): number => {
   if (!storage) return 0
   try {
     const raw = storage.getItem(HIGH_SCORE_KEY)
@@ -26,7 +18,10 @@ export const readHighScore = (storage = fallbackStorage()): number => {
   }
 }
 
-export const writeHighScore = (score: number, storage = fallbackStorage()): boolean => {
+export const writeHighScore = (
+  score: number,
+  storage: KeyValueStorage | undefined = getBrowserStorage(),
+): boolean => {
   if (!storage || !validScore(score)) return false
   try {
     storage.setItem(HIGH_SCORE_KEY, String(score))
