@@ -1,0 +1,105 @@
+import { describe, expect, it, vi } from 'vitest'
+import { WxToneAudio } from './WxToneAudio'
+import type { WxApi } from './wxApi'
+
+const createAudioHarness = () => {
+  const oscillator = {
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    frequency: {
+      setValueAtTime: vi.fn(),
+      exponentialRampToValueAtTime: vi.fn(),
+    },
+    onended: null as (() => void) | null,
+    start: vi.fn(),
+    stop: vi.fn(),
+    type: 'sine',
+  }
+  const gain = {
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    gain: {
+      setValueAtTime: vi.fn(),
+      exponentialRampToValueAtTime: vi.fn(),
+    },
+  }
+  const context = {
+    currentTime: 4,
+    destination: {},
+    state: 'suspended',
+    createOscillator: vi.fn(() => oscillator),
+    createGain: vi.fn(() => gain),
+    resume: vi.fn(() => Promise.resolve()),
+    suspend: vi.fn(() => Promise.resolve()),
+    close: vi.fn(() => Promise.resolve()),
+  }
+  const createWebAudioContext = vi.fn(() => context)
+  return {
+    audio: new WxToneAudio({ createWebAudioContext } as unknown as WxApi),
+    context,
+    createWebAudioContext,
+    gain,
+    oscillator,
+  }
+}
+
+describe('WxToneAudio', () => {
+  it('lazily creates Web Audio and plays the shared tone specification', () => {
+    const harness = createAudioHarness()
+    expect(harness.createWebAudioContext).not.toHaveBeenCalled()
+
+    harness.audio.play({ kind: 'clear' })
+
+    expect(harness.createWebAudioContext).toHaveBeenCalledTimes(1)
+    expect(harness.context.resume).toHaveBeenCalledTimes(1)
+    expect(harness.oscillator.type).toBe('triangle')
+    expect(harness.oscillator.frequency.setValueAtTime).toHaveBeenCalledWith(620, 4)
+    expect(harness.oscillator.frequency.exponentialRampToValueAtTime).toHaveBeenCalledWith(980, 4.22)
+    expect(harness.oscillator.start).toHaveBeenCalledWith(4)
+    expect(harness.oscillator.stop).toHaveBeenCalledWith(4.22)
+  })
+
+  it('stops and disconnects active nodes on mute and closes on destroy', () => {
+    const harness = createAudioHarness()
+    harness.audio.play({ kind: 'drop' })
+
+    harness.audio.setMuted(true)
+    expect(harness.oscillator.stop).toHaveBeenLastCalledWith()
+    expect(harness.oscillator.disconnect).toHaveBeenCalledTimes(1)
+    expect(harness.gain.disconnect).toHaveBeenCalledTimes(1)
+
+    harness.audio.setMuted(false)
+    harness.audio.suspend()
+    expect(harness.context.suspend).toHaveBeenCalledTimes(1)
+
+    harness.audio.destroy()
+    expect(harness.context.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('permanently degrades to silence when the factory is missing or throws', () => {
+    const throwingFactory = vi.fn(() => {
+      throw new Error('unsupported')
+    })
+    const throwing = new WxToneAudio({
+      createWebAudioContext: throwingFactory,
+    } as unknown as WxApi)
+    expect(() => {
+      throwing.play({ kind: 'drop' })
+      throwing.play({ kind: 'clear' })
+    }).not.toThrow()
+    expect(throwingFactory).toHaveBeenCalledTimes(1)
+
+    const missing = new WxToneAudio({} as WxApi)
+    expect(() => missing.play({ kind: 'game-over' })).not.toThrow()
+
+    const getter = vi.fn(() => { throw new Error('missing capability') })
+    const getterFailure = {} as WxApi
+    Object.defineProperty(getterFailure, 'createWebAudioContext', { get: getter })
+    const unavailable = new WxToneAudio(getterFailure)
+    expect(() => {
+      unavailable.play({ kind: 'drop' })
+      unavailable.play({ kind: 'drop' })
+    }).not.toThrow()
+    expect(getter).toHaveBeenCalledTimes(1)
+  })
+})
