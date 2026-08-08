@@ -168,6 +168,18 @@ describe('useDeviceShake', () => {
     expect(onShake).toHaveBeenCalledWith({ direction: -1, strength: 0.75 })
   })
 
+  it('keeps cooldown state isolated between mounted hooks', () => {
+    const firstOnShake = vi.fn<(command: ShakeCommand) => void>()
+    const secondOnShake = vi.fn<(command: ShakeCommand) => void>()
+    renderHook(() => useDeviceShake({ enabled: true, onShake: firstOnShake }))
+    renderHook(() => useDeviceShake({ enabled: true, onShake: secondOnShake }))
+
+    act(() => window.dispatchEvent(motionEvent(12)))
+
+    expect(firstOnShake).toHaveBeenCalledOnce()
+    expect(secondOnShake).toHaveBeenCalledOnce()
+  })
+
   it('reports a listener registration failure without throwing or removing an unregistered listener', () => {
     const onShake = vi.fn<(command: ShakeCommand) => void>()
     const onUnavailable = vi.fn()
