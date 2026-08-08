@@ -29,6 +29,7 @@
     "@types/react-dom": "latest",
     "@vite-pwa/assets-generator": "^1.0.2",
     "jsdom": "latest",
+    "minigame-api-typings": "^3.8.21",
     "typescript": "latest",
     "vite": "latest",
     "vite-plugin-pwa": "^1.3.0",

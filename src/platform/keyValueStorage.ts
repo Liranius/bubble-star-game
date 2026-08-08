@@ -5,7 +5,7 @@ export interface KeyValueStorage {
 
 export const getBrowserStorage = (): KeyValueStorage | undefined => {
   try {
-    return window.localStorage
+    return (globalThis as { localStorage?: KeyValueStorage }).localStorage
   } catch {
     return undefined
   }
