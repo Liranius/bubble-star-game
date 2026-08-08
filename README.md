@@ -50,6 +50,28 @@ references as CI does:
 npm run verify:web-build
 ```
 
+## WeChat Mini Game quick start
+
+The Mini Game build and its normal CI gate do not require WeChat credentials:
+
+```powershell
+npm ci
+npm run test:minigame
+npm run build:minigame
+npm run verify:minigame-build
+```
+
+The generated `dist/minigame` directory contains a standalone game project.
+Without `WECHAT_MINIGAME_APP_ID`, its generated configuration uses
+`touristappid`; that value is only a credential-free build template. Import the
+directory as a game project in WeChat Developer Tools. Previewing or uploading
+with a real account requires a registered WeChat Mini Game AppID.
+
+The Web/PWA build and deployment commands remain unchanged and independent of
+the Mini Game upload path. See the dedicated
+[WeChat Mini Game release guide](docs/wechat-minigame-release.md) for account,
+device-acceptance, credential, upload, review, and publication steps.
+
 ## One-time server preparation
 
 The target is Debian 12 with an existing HTTPS Nginx server block for

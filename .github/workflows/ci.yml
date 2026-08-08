@@ -33,11 +33,17 @@ jobs:
         run: |
           npm test
           npm run test:release
+          npm run test:minigame
 
       - name: Build and verify web output
         run: |
           npm run build
           npm run verify:web-build
+
+      - name: Build and verify mini game output
+        run: |
+          npm run build:minigame
+          npm run verify:minigame-build
 
       - name: Verify deployment infrastructure
         run: |
