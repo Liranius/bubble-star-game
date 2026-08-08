@@ -1,4 +1,4 @@
-import { getBrowserStorage, type KeyValueStorage } from '../platform/keyValueStorage'
+import type { KeyValueStorage } from '../platform/keyValueStorage'
 
 export const GAME_SETTINGS_KEY = 'bubble-star:settings:v2'
 export const LEGACY_SOUND_SETTINGS_KEY = 'bubble-star:settings:v1'
@@ -21,7 +21,7 @@ const validSettings = (value: unknown): value is GameSettings => {
   return typeof settings.soundEnabled === 'boolean' && typeof settings.showNext === 'boolean'
 }
 
-export const readGameSettings = (storage: KeyValueStorage | undefined = getBrowserStorage()): GameSettings => {
+export const readGameSettings = (storage?: KeyValueStorage): GameSettings => {
   if (!storage) return defaultSettings()
   try {
     const current = storage.getItem(GAME_SETTINGS_KEY)
@@ -57,7 +57,7 @@ export const readGameSettings = (storage: KeyValueStorage | undefined = getBrows
 
 export const writeGameSettings = (
   settings: GameSettings,
-  storage: KeyValueStorage | undefined = getBrowserStorage(),
+  storage?: KeyValueStorage,
 ): boolean => {
   if (!storage || !validSettings(settings)) return false
   try {

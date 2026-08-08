@@ -19,14 +19,15 @@ import {
 } from './hooks/useDeviceShake'
 import { useGameCardFallbackSize } from './hooks/useGameCardFallbackSize'
 import { usePwaUpdate } from './hooks/usePwaUpdate'
+import { getBrowserStorage } from './platform/keyValueStorage'
 
 type AppScreen = 'home' | 'playing'
 
 export function App() {
-  const [startedAtMount] = useState(readHasStarted)
+  const [startedAtMount] = useState(() => readHasStarted(getBrowserStorage()))
   const [screen, setScreen] = useState<AppScreen>(() => startedAtMount ? 'playing' : 'home')
-  const [settings, setSettings] = useState(readGameSettings)
-  const [highScore, setHighScore] = useState(readHighScore)
+  const [settings, setSettings] = useState(() => readGameSettings(getBrowserStorage()))
+  const [highScore, setHighScore] = useState(() => readHighScore(getBrowserStorage()))
   const highScoreRef = useRef(highScore)
   const [score, setScore] = useState(0)
   const scoreRef = useRef(0)
@@ -100,7 +101,7 @@ export function App() {
     if (nextHighScore !== highScoreRef.current) {
       highScoreRef.current = nextHighScore
       setHighScore(nextHighScore)
-      writeHighScore(nextHighScore)
+      writeHighScore(nextHighScore, getBrowserStorage())
     }
   }
 
@@ -120,7 +121,7 @@ export function App() {
     if (starting) return
     setStarting(true)
     await ensureMotionPermission()
-    writeHasStarted()
+    writeHasStarted(getBrowserStorage())
     scoreRef.current = 0
     setScore(0)
     setGameOver(false)
@@ -139,7 +140,7 @@ export function App() {
 
   const handleSettingsChange = (nextSettings: GameSettings) => {
     setSettings(nextSettings)
-    writeGameSettings(nextSettings)
+    writeGameSettings(nextSettings, getBrowserStorage())
   }
 
   const updateDialogOpen = updateAvailable

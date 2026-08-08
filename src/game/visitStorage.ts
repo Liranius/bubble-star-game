@@ -1,4 +1,4 @@
-import { getBrowserStorage, type KeyValueStorage } from '../platform/keyValueStorage'
+import type { KeyValueStorage } from '../platform/keyValueStorage'
 
 export const HAS_STARTED_KEY = 'bubble-star:has-started:v1'
 export const LEGACY_VISIT_KEYS = [
@@ -7,7 +7,7 @@ export const LEGACY_VISIT_KEYS = [
 ] as const
 
 export const readHasStarted = (
-  storage: KeyValueStorage | undefined = getBrowserStorage(),
+  storage?: KeyValueStorage,
 ): boolean => {
   if (!storage) return false
   try {
@@ -19,7 +19,7 @@ export const readHasStarted = (
 }
 
 export const writeHasStarted = (
-  storage: KeyValueStorage | undefined = getBrowserStorage(),
+  storage?: KeyValueStorage,
 ): boolean => {
   if (!storage) return false
   try {
