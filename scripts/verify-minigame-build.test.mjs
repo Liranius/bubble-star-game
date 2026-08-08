@@ -1,0 +1,322 @@
+import assert from 'node:assert/strict'
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import test from 'node:test'
+import { verifyMiniGameBuild } from './verify-minigame-build.mjs'
+
+const MAX_BYTES = 4 * 1024 * 1024
+const gameConfig = JSON.stringify({
+  deviceOrientation: 'portrait',
+  showStatusBar: false,
+  networkTimeout: { request: 10_000 },
+})
+const projectConfig = JSON.stringify({
+  appid: 'touristappid',
+  compileType: 'game',
+  projectname: 'bubble-star-game',
+  miniprogramRoot: './',
+  libVersion: 'latest',
+  setting: {
+    es6: true,
+    minified: true,
+    uploadWithSourceMap: false,
+  },
+})
+
+function validMiniGameBuild(overrides = {}) {
+  return {
+    'game.js': '(()=>{"use strict";const game=true})()\n',
+    'game.json': gameConfig,
+    'project.config.json': projectConfig,
+    ...overrides,
+  }
+}
+
+async function withTempDirectory(callback) {
+  const parent = await mkdtemp(join(tmpdir(), 'bubble-star-minigame-verify-'))
+  try {
+    await callback(parent)
+  } finally {
+    await rm(parent, { recursive: true, force: true })
+  }
+}
+
+async function writeFixture(root, files) {
+  await mkdir(root, { recursive: true })
+  for (const [relative, content] of Object.entries(files)) {
+    const candidate = join(root, relative)
+    await mkdir(dirname(candidate), { recursive: true })
+    await writeFile(candidate, content)
+  }
+}
+
+async function withMiniGameBuild(files, callback) {
+  await withTempDirectory(async parent => {
+    const root = join(parent, 'build')
+    await writeFixture(root, files)
+    await callback(root, parent)
+  })
+}
+
+async function createSymlinkOrSkip(t, target, path, type) {
+  try {
+    await symlink(target, path, type)
+    return true
+  } catch (error) {
+    if (error?.code === 'EPERM' || error?.code === 'EACCES') {
+      t.skip('Windows does not permit creating symbolic links in this environment')
+      return false
+    }
+    throw error
+  }
+}
+
+test('accepts only the three-file portrait game project under four MiB', async () => {
+  await withMiniGameBuild(validMiniGameBuild(), async root => {
+    const result = await verifyMiniGameBuild(root, { expectedAppid: 'touristappid' })
+    assert.deepEqual(result.files, ['game.js', 'game.json', 'project.config.json'])
+    assert.equal(result.appid, 'touristappid')
+    assert.ok(result.totalBytes > 0)
+    assert.ok(result.totalBytes < MAX_BYTES)
+  })
+})
+
+test('accepts a real expected AppID with hexadecimal letters in either case', async () => {
+  const appid = 'wx0123456789abcDEF'
+  const project = JSON.stringify({ ...JSON.parse(projectConfig), appid })
+  await withMiniGameBuild(validMiniGameBuild({ 'project.config.json': project }), async root => {
+    await assert.doesNotReject(verifyMiniGameBuild(root, { expectedAppid: appid }))
+  })
+})
+
+test('rejects each missing required file', async t => {
+  for (const name of ['game.js', 'game.json', 'project.config.json']) {
+    await t.test(name, async () => {
+      const files = validMiniGameBuild()
+      delete files[name]
+      await withMiniGameBuild(files, async root => {
+        await assert.rejects(verifyMiniGameBuild(root), new RegExp(`required regular file.*${name.replace('.', '\\.')}`))
+      })
+    })
+  }
+})
+
+test('rejects directories in place of required files', async t => {
+  for (const name of ['game.js', 'game.json', 'project.config.json']) {
+    await t.test(name, async () => {
+      const files = validMiniGameBuild()
+      delete files[name]
+      await withMiniGameBuild(files, async root => {
+        await mkdir(join(root, name))
+        await assert.rejects(verifyMiniGameBuild(root), /required regular file/)
+      })
+    })
+  }
+})
+
+test('rejects a symlinked required file without following it', async t => {
+  await withTempDirectory(async parent => {
+    const root = join(parent, 'build')
+    const files = validMiniGameBuild()
+    delete files['game.js']
+    await writeFixture(root, files)
+    const outside = join(parent, 'outside.js')
+    await writeFile(outside, 'safe bundle')
+    if (!await createSymlinkOrSkip(t, outside, join(root, 'game.js'), 'file')) return
+    await assert.rejects(verifyMiniGameBuild(root), /symbolic link|required regular file/)
+  })
+})
+
+test('rejects a symlinked directory without traversing it', async t => {
+  await withMiniGameBuild(validMiniGameBuild(), async (root, parent) => {
+    const outside = join(parent, 'outside')
+    await mkdir(outside)
+    await writeFile(join(outside, 'private.wx.key'), 'secret')
+    if (!await createSymlinkOrSkip(t, outside, join(root, 'linked'), 'junction')) return
+    await assert.rejects(verifyMiniGameBuild(root), /symbolic link|unexpected mini-game output/)
+  })
+})
+
+test('rejects a symbolic-link build root', async t => {
+  await withTempDirectory(async parent => {
+    const actual = join(parent, 'actual')
+    const linked = join(parent, 'linked')
+    await writeFixture(actual, validMiniGameBuild())
+    if (!await createSymlinkOrSkip(t, actual, linked, 'junction')) return
+    await assert.rejects(verifyMiniGameBuild(linked), /build root.*symbolic link/)
+  })
+})
+
+test('rejects a missing or non-directory build root', async () => {
+  await withTempDirectory(async parent => {
+    await assert.rejects(verifyMiniGameBuild(join(parent, 'missing')), /build root.*directory/)
+    const file = join(parent, 'file')
+    await writeFile(file, 'not a directory')
+    await assert.rejects(verifyMiniGameBuild(file), /build root.*directory/)
+  })
+})
+
+test('rejects Web/PWA output, private keys, nested paths, and arbitrary extras', async t => {
+  for (const forbidden of [
+    'index.html',
+    'sw.js',
+    'manifest.webmanifest',
+    'private.wx.key',
+    'assets/chunk.js',
+    'debug.log',
+  ]) {
+    await t.test(forbidden, async () => {
+      await withMiniGameBuild(
+        validMiniGameBuild({ [forbidden]: 'unexpected' }),
+        async root => assert.rejects(verifyMiniGameBuild(root), /unexpected mini-game output/),
+      )
+    })
+  }
+})
+
+test('rejects bad JSON and non-object JSON configs', async t => {
+  for (const [name, value] of [
+    ['bad game JSON', { 'game.json': '{' }],
+    ['bad project JSON', { 'project.config.json': '{' }],
+    ['array game JSON', { 'game.json': '[]' }],
+    ['null project JSON', { 'project.config.json': 'null' }],
+  ]) {
+    await t.test(name, async () => {
+      await withMiniGameBuild(validMiniGameBuild(value), async root => {
+        await assert.rejects(verifyMiniGameBuild(root), /invalid .*config JSON/)
+      })
+    })
+  }
+})
+
+test('rejects landscape and incomplete game configuration', async t => {
+  for (const invalid of [
+    { ...JSON.parse(gameConfig), deviceOrientation: 'landscape' },
+    { ...JSON.parse(gameConfig), showStatusBar: true },
+    { ...JSON.parse(gameConfig), networkTimeout: { request: 9_999 } },
+  ]) {
+    await t.test(JSON.stringify(invalid), async () => {
+      await withMiniGameBuild(validMiniGameBuild({ 'game.json': JSON.stringify(invalid) }), async root => {
+        await assert.rejects(verifyMiniGameBuild(root), /invalid game config/)
+      })
+    })
+  }
+})
+
+test('rejects non-game compile type and unsafe project roots', async t => {
+  for (const invalid of [
+    { ...JSON.parse(projectConfig), compileType: 'miniprogram' },
+    { ...JSON.parse(projectConfig), miniprogramRoot: '../outside' },
+    { ...JSON.parse(projectConfig), miniprogramRoot: 'C:/outside' },
+    { ...JSON.parse(projectConfig), miniprogramRoot: 'C:\\outside' },
+  ]) {
+    await t.test(JSON.stringify(invalid), async () => {
+      await withMiniGameBuild(validMiniGameBuild({ 'project.config.json': JSON.stringify(invalid) }), async root => {
+        await assert.rejects(verifyMiniGameBuild(root), /invalid project config/)
+      })
+    })
+  }
+})
+
+test('rejects an AppID mismatch and invalid expected AppID', async () => {
+  await withMiniGameBuild(validMiniGameBuild(), async root => {
+    await assert.rejects(
+      verifyMiniGameBuild(root, { expectedAppid: 'wx0123456789abcdef' }),
+      /AppID mismatch/,
+    )
+    await assert.rejects(
+      verifyMiniGameBuild(root, { expectedAppid: 'not-an-appid' }),
+      /invalid expected WeChat Mini Game AppID/,
+    )
+  })
+})
+
+test('uses touristappid when expectedAppid is absent or empty', async () => {
+  await withMiniGameBuild(validMiniGameBuild(), async root => {
+    await assert.doesNotReject(verifyMiniGameBuild(root, {}))
+    await assert.doesNotReject(verifyMiniGameBuild(root, { expectedAppid: '' }))
+  })
+})
+
+test('rejects an empty or whitespace-only game bundle', async t => {
+  for (const source of ['', ' \r\n\t']) {
+    await t.test(JSON.stringify(source), async () => {
+      await withMiniGameBuild(validMiniGameBuild({ 'game.js': source }), async root => {
+        await assert.rejects(verifyMiniGameBuild(root), /game\.js must not be empty/)
+      })
+    })
+  }
+})
+
+test('rejects external, dynamic, and CommonJS chunk imports', async t => {
+  for (const source of [
+    'import "./chunk.js"',
+    'import value from "./chunk.js"',
+    'import("./chunk.js")',
+    'const chunk = import("./chunk.js")',
+    'require("./chunk.js")',
+    'export const game = true',
+  ]) {
+    await t.test(source, async () => {
+      await withMiniGameBuild(validMiniGameBuild({ 'game.js': source }), async root => {
+        await assert.rejects(verifyMiniGameBuild(root), /external or dynamic chunk import/)
+      })
+    })
+  }
+})
+
+test('rejects forbidden Web and PWA startup markers', async t => {
+  for (const marker of [
+    'react-dom',
+    'document.getElementById',
+    'virtual:pwa-register',
+    'navigator.serviceWorker',
+  ]) {
+    await t.test(marker, async () => {
+      await withMiniGameBuild(validMiniGameBuild({ 'game.js': `(()=>{${marker}})()` }), async root => {
+        await assert.rejects(verifyMiniGameBuild(root), /forbidden startup marker/)
+      })
+    })
+  }
+})
+
+test('accepts exactly four MiB and rejects one byte over', async () => {
+  const configBytes = Buffer.byteLength(gameConfig) + Buffer.byteLength(projectConfig)
+  const exactBundle = 'x'.repeat(MAX_BYTES - configBytes)
+  await withMiniGameBuild(validMiniGameBuild({ 'game.js': exactBundle }), async root => {
+    const result = await verifyMiniGameBuild(root)
+    assert.equal(result.totalBytes, MAX_BYTES)
+  })
+  await withMiniGameBuild(validMiniGameBuild({ 'game.js': `${exactBundle}x` }), async root => {
+    await assert.rejects(verifyMiniGameBuild(root), /exceeds 4194304 bytes/)
+  })
+})
+
+test('honors a stricter explicit byte limit and rejects invalid limits', async () => {
+  await withMiniGameBuild(validMiniGameBuild(), async root => {
+    const totalBytes = Object.values(validMiniGameBuild())
+      .reduce((total, value) => total + Buffer.byteLength(value), 0)
+    await assert.doesNotReject(verifyMiniGameBuild(root, { maxBytes: totalBytes }))
+    await assert.rejects(
+      verifyMiniGameBuild(root, { maxBytes: totalBytes - 1 }),
+      /exceeds/,
+    )
+    await assert.rejects(verifyMiniGameBuild(root, { maxBytes: 0 }), /invalid maximum byte limit/)
+    await assert.rejects(verifyMiniGameBuild(root, { maxBytes: 1.5 }), /invalid maximum byte limit/)
+  })
+})
+
+test('enumeration does not mutate or follow unexpected entries', async () => {
+  await withMiniGameBuild(validMiniGameBuild({ 'nested/file.txt': 'data' }), async root => {
+    await assert.rejects(verifyMiniGameBuild(root), /unexpected mini-game output/)
+    assert.equal((await lstat(join(root, 'nested', 'file.txt'))).isFile(), true)
+  })
+})

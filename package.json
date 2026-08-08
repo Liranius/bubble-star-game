@@ -7,12 +7,18 @@
     "dev": "vite --port=5174",
     "dev:lan": "vite --host=127.0.0.1 --port=5173",
     "build": "tsc -b && vite build",
+    "typecheck:minigame": "tsc -p tsconfig.minigame.json",
+    "bundle:minigame": "vite build --config vite.minigame.config.ts",
+    "write:minigame-config": "node scripts/write-minigame-config.mjs dist/minigame",
+    "build:minigame": "npm run typecheck:minigame && npm run bundle:minigame && npm run write:minigame-config",
     "verify:web-build": "node scripts/verify-web-build.mjs dist",
+    "verify:minigame-build": "node scripts/verify-minigame-build.mjs dist/minigame",
     "build:release": "node scripts/build-release.mjs",
     "generate:pwa-assets": "pwa-assets-generator --preset minimal-2023 public/pwa-icon.svg",
     "verify:deploy": "node scripts/verify-deploy.mjs",
     "test": "vitest run src tests",
     "test:release": "node --test scripts/release-manifest.test.mjs scripts/verify-web-build.test.mjs",
+    "test:minigame": "vitest run src/minigame && node --test scripts/write-minigame-config.test.mjs scripts/verify-minigame-build.test.mjs",
     "test:watch": "vitest src tests"
   },
   "dependencies": {
