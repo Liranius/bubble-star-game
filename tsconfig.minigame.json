@@ -1,0 +1,35 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "types": ["minigame-api-typings"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    "strict": true
+  },
+  "include": [
+    "src/game/BubbleStarBoardRenderer.ts",
+    "src/game/BubbleStarEngine.ts",
+    "src/game/canvas2d.ts",
+    "src/game/comboScoring.ts",
+    "src/game/effects.ts",
+    "src/game/gameRules.ts",
+    "src/game/gameSettings.ts",
+    "src/game/scoreStorage.ts",
+    "src/game/shakeDetection.ts",
+    "src/game/starConfig.ts",
+    "src/game/starDrawing.ts",
+    "src/game/starGeneration.ts",
+    "src/game/visitStorage.ts",
+    "src/game/waitingStarLayout.ts",
+    "src/minigame/**/*.ts"
+  ],
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"]
+}

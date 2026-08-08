@@ -1,0 +1,42 @@
+import { contains, type MiniGameLayout, type Point } from './layout'
+
+export type MiniGameScreen = 'home' | 'playing' | 'settings' | 'game-over'
+
+export type MiniGameHitAction =
+  | { kind: 'none' }
+  | { kind: 'start' }
+  | { kind: 'board' }
+  | { kind: 'swap' }
+  | { kind: 'open-settings' }
+  | { kind: 'close-settings' }
+  | { kind: 'toggle-sound' }
+  | { kind: 'toggle-preview' }
+  | { kind: 'restart' }
+
+const NONE: MiniGameHitAction = { kind: 'none' }
+
+export const resolveMiniGameHit = (
+  layout: MiniGameLayout,
+  screen: MiniGameScreen,
+  point: Point,
+): MiniGameHitAction => {
+  if (screen === 'settings') {
+    if (contains(layout.closeButton, point)) return { kind: 'close-settings' }
+    if (contains(layout.soundToggle, point)) return { kind: 'toggle-sound' }
+    if (contains(layout.previewToggle, point)) return { kind: 'toggle-preview' }
+    return NONE
+  }
+
+  if (screen === 'game-over') {
+    return contains(layout.restartButton, point) ? { kind: 'restart' } : NONE
+  }
+
+  if (contains(layout.settingsButton, point)) return { kind: 'open-settings' }
+  if (screen === 'home') {
+    return contains(layout.startButton, point) ? { kind: 'start' } : NONE
+  }
+
+  if (contains(layout.swapButton, point)) return { kind: 'swap' }
+  if (contains(layout.board, point)) return { kind: 'board' }
+  return NONE
+}
