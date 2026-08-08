@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { lstat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -5,8 +6,88 @@ import { verifyMiniGameBuild } from './verify-minigame-build.mjs'
 
 const APP_ID_PATTERN = /^wx[0-9a-fA-F]{16}$/
 const VERSION_PATTERN = /^\d+\.\d+\.\d+$/
+const CONSOLE_METHODS = ['log', 'info', 'debug', 'warn', 'error']
+const SAFE_PROGRESS_FILES = ['game.js', 'game.json', 'project.config.json']
+const uploadLogContext = new AsyncLocalStorage()
+
+let activeUploadLogContexts = 0
+let originalConsoleMethods
+let uploadConsoleProxies
 
 class SafeUploadError extends Error {}
+
+function installUploadConsoleBoundary() {
+  if (activeUploadLogContexts === 0) {
+    originalConsoleMethods = {}
+    uploadConsoleProxies = {}
+    for (const method of CONSOLE_METHODS) {
+      const original = console[method]
+      const proxy = function (...args) {
+        if (uploadLogContext.getStore() === true) return undefined
+        return original.apply(this, args)
+      }
+      originalConsoleMethods[method] = original
+      uploadConsoleProxies[method] = proxy
+      console[method] = proxy
+    }
+  }
+  activeUploadLogContexts += 1
+
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    activeUploadLogContexts -= 1
+    if (activeUploadLogContexts !== 0) return
+    for (const method of CONSOLE_METHODS) {
+      if (console[method] === uploadConsoleProxies[method]) {
+        console[method] = originalConsoleMethods[method]
+      }
+    }
+    originalConsoleMethods = undefined
+    uploadConsoleProxies = undefined
+  }
+}
+
+async function withControlledUploadLogs(operation) {
+  const release = installUploadConsoleBoundary()
+  try {
+    return await uploadLogContext.run(true, operation)
+  } finally {
+    release()
+  }
+}
+
+function safeProgressMessage(update) {
+  let text = ''
+  try {
+    if (typeof update === 'string') text = update
+    else if (typeof update?.message === 'string') text = update.message
+  } catch {
+    return undefined
+  }
+  const percent = text.match(/(?:^|[^0-9])((?:100|[0-9]{1,2})(?:\.[0-9]+)?%)(?![0-9])/)?.[1]
+  const files = SAFE_PROGRESS_FILES.filter(file => text.includes(file))
+  const details = [...(percent ? [percent] : []), ...files]
+  return details.length > 0
+    ? `WeChat Mini Game upload progress: ${details.join(', ')}`
+    : undefined
+}
+
+function writeSafeProgress(logger, update) {
+  const message = safeProgressMessage(update)
+  if (!message) return
+  try {
+    if (logger === console) {
+      const output = originalConsoleMethods?.log ?? console.log
+      output.call(console, message)
+    } else if (typeof logger?.log === 'function') {
+      logger.log(message)
+    }
+  } catch {
+    // Upload behavior must not depend on logging availability.
+  }
+}
 
 export function validateUploadOptions(env) {
   const invalid = []
@@ -60,7 +141,7 @@ async function assertPathRole(path, role, message) {
   }
 }
 
-export async function uploadMiniGame({ ci, env, projectPath }) {
+export async function uploadMiniGame({ ci, env, projectPath, logger = console }) {
   const options = validateUploadOptions(env)
   if (typeof projectPath !== 'string' || projectPath.trim().length === 0) {
     throw new SafeUploadError('projectPath must be a regular non-symbolic-link directory')
@@ -85,15 +166,20 @@ export async function uploadMiniGame({ ci, env, projectPath }) {
     throw new SafeUploadError('projectPath failed mini-game verification')
   }
 
-  const project = new ci.Project({
-    appid: options.appid,
-    type: 'miniGame',
-    projectPath: selectedProjectPath,
-    privateKeyPath: selectedPrivateKeyPath,
-    ignores: [],
-  })
+  let project
   try {
-    return await ci.upload({
+    project = new ci.Project({
+      appid: options.appid,
+      type: 'miniGame',
+      projectPath: selectedProjectPath,
+      privateKeyPath: selectedPrivateKeyPath,
+      ignores: [],
+    })
+  } catch {
+    throw new SafeUploadError('WeChat Mini Game project initialization failed')
+  }
+  try {
+    return await withControlledUploadLogs(() => ci.upload({
       project,
       version: options.version,
       desc: options.description,
@@ -102,7 +188,8 @@ export async function uploadMiniGame({ ci, env, projectPath }) {
         es6: true,
         minify: true,
       },
-    })
+      onProgressUpdate: update => writeSafeProgress(logger, update),
+    }))
   } catch {
     throw new SafeUploadError('WeChat Mini Game upload failed')
   }
