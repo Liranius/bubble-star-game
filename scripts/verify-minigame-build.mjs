@@ -9,6 +9,7 @@ const REQUIRED_FILES = ['game.js', 'game.json', 'project.config.json']
 const FORBIDDEN_STARTUP_MARKERS = [
   'react-dom',
   'document.getElementById',
+  'localStorage',
   'virtual:pwa-register',
   'navigator.serviceWorker',
 ]

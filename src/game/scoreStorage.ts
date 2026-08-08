@@ -1,4 +1,4 @@
-import { getBrowserStorage, type KeyValueStorage } from '../platform/keyValueStorage'
+import type { KeyValueStorage } from '../platform/keyValueStorage'
 
 export const HIGH_SCORE_KEY = 'bubble-star:high-score:v3'
 
@@ -6,7 +6,7 @@ const validScore = (value: unknown): value is number => (
   Number.isSafeInteger(value) && Number(value) >= 0
 )
 
-export const readHighScore = (storage: KeyValueStorage | undefined = getBrowserStorage()): number => {
+export const readHighScore = (storage?: KeyValueStorage): number => {
   if (!storage) return 0
   try {
     const raw = storage.getItem(HIGH_SCORE_KEY)
@@ -20,7 +20,7 @@ export const readHighScore = (storage: KeyValueStorage | undefined = getBrowserS
 
 export const writeHighScore = (
   score: number,
-  storage: KeyValueStorage | undefined = getBrowserStorage(),
+  storage?: KeyValueStorage,
 ): boolean => {
   if (!storage || !validScore(score)) return false
   try {

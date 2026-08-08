@@ -310,6 +310,7 @@ test('rejects forbidden Web and PWA startup markers', async t => {
   for (const marker of [
     'react-dom',
     'document.getElementById',
+    'globalThis.localStorage',
     'virtual:pwa-register',
     'navigator.serviceWorker',
   ]) {
