@@ -1,0 +1,350 @@
+import { describe, expect, it, vi } from 'vitest'
+import type {
+  BubbleStarEngineEvents,
+  BubbleStarEnginePort,
+  BubbleStarSnapshot,
+} from '../game/BubbleStarEngine'
+import { GAME_SETTINGS_KEY } from '../game/gameSettings'
+import { HIGH_SCORE_KEY } from '../game/scoreStorage'
+import { HAS_STARTED_KEY } from '../game/visitStorage'
+import type { KeyValueStorage } from '../platform/keyValueStorage'
+import { MiniGameApp, type MiniGameTouch } from './MiniGameApp'
+import type { MiniGameLayout, Point, Rect } from './layout'
+
+const rect = (x: number, y: number, width: number, height: number): Rect => ({
+  x,
+  y,
+  width,
+  height,
+})
+
+const layout: MiniGameLayout = {
+  viewport: rect(0, 0, 400, 800),
+  safeContent: rect(0, 0, 400, 800),
+  hud: rect(0, 0, 400, 120),
+  board: rect(0, 100, 400, 700),
+  score: rect(0, 0, 100, 100),
+  pipe: rect(130, 80, 140, 100),
+  swapButton: rect(130, 80, 140, 100),
+  settingsButton: rect(350, 90, 50, 50),
+  homeCard: rect(40, 180, 320, 400),
+  startButton: rect(100, 500, 200, 60),
+  dialog: rect(40, 200, 320, 360),
+  closeButton: rect(310, 210, 40, 40),
+  soundToggle: rect(70, 320, 260, 50),
+  previewToggle: rect(70, 400, 260, 50),
+  restartButton: rect(100, 480, 200, 60),
+}
+
+const center = (value: Rect): Point => ({
+  x: value.x + value.width / 2,
+  y: value.y + value.height / 2,
+})
+
+const touch = (identifier: number, point: Point): MiniGameTouch => ({ identifier, ...point })
+
+const snapshot = (): BubbleStarSnapshot => ({
+  now: 0,
+  currentStar: { color: 'coral', tier: 1 },
+  nextStar: { color: 'gold', tier: 1 },
+  previewX: 210,
+  waitingStarY: 72,
+  stars: [],
+  particles: [],
+  rings: [],
+  comboFeedback: [],
+  hasDanger: false,
+  gameOver: false,
+})
+
+const createHarness = ({
+  hasStarted = true,
+  settings = { soundEnabled: true, showNext: true },
+  highScore = 0,
+  throwOnSet = false,
+}: {
+  hasStarted?: boolean
+  settings?: { soundEnabled: boolean; showNext: boolean }
+  highScore?: number
+  throwOnSet?: boolean
+} = {}) => {
+  const values = new Map<string, string>()
+  if (hasStarted) values.set(HAS_STARTED_KEY, '1')
+  values.set(GAME_SETTINGS_KEY, JSON.stringify(settings))
+  values.set(HIGH_SCORE_KEY, String(highScore))
+  const storage: KeyValueStorage = {
+    getItem: vi.fn((key: string) => values.get(key) ?? null),
+    setItem: vi.fn((key: string, value: string) => {
+      if (throwOnSet) throw new Error('storage unavailable')
+      values.set(key, value)
+    }),
+  }
+
+  let now = 100
+  let nextFrameId = 0
+  const frameCallbacks = new Map<number, (now: number) => void>()
+  const engines: Array<BubbleStarEnginePort & {
+    start: ReturnType<typeof vi.fn>
+    step: ReturnType<typeof vi.fn>
+    movePreview: ReturnType<typeof vi.fn>
+    dropAt: ReturnType<typeof vi.fn>
+    swapCurrentAndNext: ReturnType<typeof vi.fn>
+    setPreviewEnabled: ReturnType<typeof vi.fn>
+    setPaused: ReturnType<typeof vi.fn>
+    destroy: ReturnType<typeof vi.fn>
+  }> = []
+  const engineEvents: BubbleStarEngineEvents[] = []
+  const engineFactory = vi.fn((events: BubbleStarEngineEvents) => {
+    engineEvents.push(events)
+    const engine = {
+      start: vi.fn(),
+      step: vi.fn(),
+      movePreview: vi.fn(),
+      dropAt: vi.fn(() => true),
+      swapCurrentAndNext: vi.fn(() => true),
+      shake: vi.fn(() => true),
+      setPreviewEnabled: vi.fn(),
+      setPaused: vi.fn(),
+      getSnapshot: vi.fn(snapshot),
+      destroy: vi.fn(),
+    }
+    engines.push(engine)
+    return engine
+  })
+  const audio = {
+    play: vi.fn(),
+    setMuted: vi.fn(),
+    suspend: vi.fn(),
+    destroy: vi.fn(),
+  }
+  const render = vi.fn()
+  const requestFrame = vi.fn((callback: (frameNow: number) => void) => {
+    const id = ++nextFrameId
+    frameCallbacks.set(id, callback)
+    return id
+  })
+  const cancelFrame = vi.fn((id: number) => frameCallbacks.delete(id))
+  const app = new MiniGameApp(layout, {
+    storage,
+    engineFactory,
+    now: () => now,
+    requestFrame,
+    cancelFrame,
+    audio,
+    render,
+  })
+
+  const tap = (region: Rect, identifier = 1) => {
+    const point = center(region)
+    app.touchStart(touch(identifier, point))
+    app.touchEnd(touch(identifier, point))
+  }
+
+  return {
+    app,
+    audio,
+    engineEvents,
+    engineFactory,
+    engines,
+    frameCallbacks,
+    layout,
+    render,
+    requestFrame,
+    storage,
+    values,
+    setNow(value: number) {
+      now = value
+    },
+    tap,
+  }
+}
+
+describe('MiniGameApp', () => {
+  it('persists first start, routes one board touch, scores, and restarts', () => {
+    const harness = createHarness({ hasStarted: false })
+    harness.app.start()
+    expect(harness.app.getView().screen).toBe('home')
+    expect(harness.engineFactory).not.toHaveBeenCalled()
+
+    harness.tap(harness.layout.startButton)
+    expect(harness.values.get(HAS_STARTED_KEY)).toBe('1')
+    expect(harness.app.getView().screen).toBe('playing')
+
+    harness.app.touchStart(touch(2, { x: 100, y: 180 }))
+    harness.app.touchMove(touch(2, { x: 120, y: 200 }))
+    harness.app.touchEnd(touch(2, { x: 120, y: 200 }))
+    expect(harness.engines[0].movePreview).toHaveBeenCalled()
+    expect(harness.engines[0].dropAt).toHaveBeenCalledTimes(1)
+
+    harness.engineEvents[0].onScore(30)
+    harness.engineEvents[0].onGameOver()
+    expect(harness.app.getView()).toMatchObject({
+      screen: 'playing',
+      gameOver: true,
+      score: 30,
+      highScore: 30,
+    })
+    expect(harness.values.get(HIGH_SCORE_KEY)).toBe('30')
+
+    harness.tap(harness.layout.restartButton, 3)
+    expect(harness.engineFactory).toHaveBeenCalledTimes(2)
+    expect(harness.engines[0].destroy).toHaveBeenCalledTimes(1)
+    expect(harness.app.getView()).toMatchObject({ gameOver: false, score: 0, highScore: 30 })
+  })
+
+  it('starts returning players immediately and advances one frame loop', () => {
+    const harness = createHarness({ hasStarted: true, highScore: 50 })
+    harness.app.start()
+
+    expect(harness.app.getView()).toMatchObject({ screen: 'playing', highScore: 50 })
+    expect(harness.engines[0].start).toHaveBeenCalledWith(100)
+    expect(harness.requestFrame).toHaveBeenCalledTimes(1)
+
+    harness.setNow(116)
+    const [, callback] = [...harness.frameCallbacks.entries()][0]
+    callback(116)
+    expect(harness.engines[0].step).toHaveBeenCalledWith(116)
+    expect(harness.requestFrame).toHaveBeenCalledTimes(2)
+
+    harness.app.start()
+    expect(harness.engineFactory).toHaveBeenCalledTimes(1)
+    expect(harness.requestFrame).toHaveBeenCalledTimes(2)
+  })
+
+  it('updates next-star reveal ids except for swaps and forwards sound events', () => {
+    const harness = createHarness()
+    harness.app.start()
+
+    harness.engineEvents[0].onNextStar({ color: 'mint', tier: 2 }, 'initial')
+    expect(harness.app.getView()).toMatchObject({
+      nextStar: { color: 'mint', tier: 2 },
+      nextRevealId: 1,
+    })
+    harness.engineEvents[0].onNextStar({ color: 'sky', tier: 1 }, 'swapped')
+    expect(harness.app.getView()).toMatchObject({
+      nextStar: { color: 'sky', tier: 1 },
+      nextRevealId: 1,
+    })
+    harness.engineEvents[0].onSound({ kind: 'clear' })
+    expect(harness.audio.play).toHaveBeenCalledWith({ kind: 'clear' })
+  })
+
+  it.each([
+    ['settings', () => center(layout.settingsButton), 'open-settings'],
+    ['swap', () => center(layout.swapButton), 'swap'],
+  ] as const)('routes overlapping %s controls before the board as %s', (_label, point, expected) => {
+    const harness = createHarness()
+    harness.app.start()
+    const at = point()
+    harness.app.touchStart(touch(1, at))
+    harness.app.touchEnd(touch(1, at))
+
+    if (expected === 'open-settings') {
+      expect(harness.app.getView().settingsOpen).toBe(true)
+    } else {
+      expect(harness.engines[0].swapCurrentAndNext).toHaveBeenCalledTimes(1)
+    }
+    expect(harness.engines[0].dropAt).not.toHaveBeenCalled()
+  })
+
+  it('ignores a second finger and cancels the first without dropping', () => {
+    const harness = createHarness()
+    harness.app.start()
+    harness.app.touchStart(touch(1, center(layout.board)))
+    harness.app.touchStart(touch(2, center(layout.board)))
+    harness.app.touchCancel(1)
+    harness.app.touchEnd(touch(2, center(layout.board)))
+    expect(harness.engines[0].dropAt).not.toHaveBeenCalled()
+  })
+
+  it('requires UI touches to end inside their initial action region', () => {
+    const harness = createHarness()
+    harness.app.start()
+    harness.app.touchStart(touch(1, center(layout.settingsButton)))
+    harness.app.touchEnd(touch(1, center(layout.board)))
+    expect(harness.app.getView().settingsOpen).toBe(false)
+    expect(harness.engines[0].dropAt).not.toHaveBeenCalled()
+  })
+
+  it('toggles settings without recreating the engine and blocks swap when preview is disabled', () => {
+    const harness = createHarness()
+    harness.app.start()
+    harness.tap(layout.settingsButton)
+    harness.tap(layout.soundToggle, 2)
+    expect(harness.app.getView().settings.soundEnabled).toBe(false)
+    expect(harness.audio.setMuted).toHaveBeenLastCalledWith(true)
+
+    harness.tap(layout.previewToggle, 3)
+    expect(harness.app.getView().settings.showNext).toBe(false)
+    expect(harness.engines[0].setPreviewEnabled).toHaveBeenLastCalledWith(false)
+    harness.tap(layout.closeButton, 4)
+    harness.tap(layout.swapButton, 5)
+
+    expect(harness.engines[0].swapCurrentAndNext).not.toHaveBeenCalled()
+    expect(harness.engineFactory).toHaveBeenCalledTimes(1)
+    expect(harness.values.get(GAME_SETTINGS_KEY)).toBe(JSON.stringify({
+      soundEnabled: false,
+      showNext: false,
+    }))
+  })
+
+  it('composes hidden and settings pauses without premature resume', () => {
+    const harness = createHarness()
+    harness.app.start()
+    harness.tap(layout.settingsButton)
+    expect(harness.engines[0].setPaused).toHaveBeenLastCalledWith(true, 100)
+
+    harness.setNow(120)
+    harness.app.setHidden(true)
+    expect(harness.audio.suspend).toHaveBeenCalledTimes(1)
+    expect(harness.engines[0].setPaused).toHaveBeenCalledTimes(1)
+
+    harness.setNow(140)
+    harness.app.setHidden(false)
+    expect(harness.engines[0].setPaused).toHaveBeenCalledTimes(1)
+
+    harness.setNow(160)
+    harness.tap(layout.closeButton, 2)
+    expect(harness.engines[0].setPaused).toHaveBeenLastCalledWith(false, 160)
+
+    harness.setNow(180)
+    harness.app.setHidden(true)
+    harness.engineEvents[0].onGameOver()
+    harness.setNow(200)
+    harness.app.setHidden(false)
+    expect(harness.engines[0].setPaused).toHaveBeenLastCalledWith(true, 180)
+  })
+
+  it('continues the session when storage writes fail', () => {
+    const harness = createHarness({ hasStarted: false, throwOnSet: true })
+    harness.app.start()
+    harness.tap(layout.startButton)
+    harness.engineEvents[0].onScore(20)
+    harness.tap(layout.settingsButton, 2)
+    harness.tap(layout.soundToggle, 3)
+
+    expect(harness.app.getView()).toMatchObject({
+      screen: 'playing',
+      score: 20,
+      highScore: 20,
+      fatalError: null,
+      settings: { soundEnabled: false, showNext: true },
+    })
+  })
+
+  it('resize rerenders and destroy cancels input, frames, engine, and audio', () => {
+    const harness = createHarness()
+    harness.app.start()
+    const resized = { ...layout, viewport: rect(0, 0, 500, 900) }
+    harness.app.resize(resized)
+    expect(harness.app.getView().layout).toBe(resized)
+
+    harness.app.destroy()
+    expect(harness.engines[0].destroy).toHaveBeenCalledTimes(1)
+    expect(harness.audio.destroy).toHaveBeenCalledTimes(1)
+    const renders = harness.render.mock.calls.length
+    harness.tap(layout.board)
+    expect(harness.engines[0].dropAt).not.toHaveBeenCalled()
+    expect(harness.render).toHaveBeenCalledTimes(renders)
+  })
+})
