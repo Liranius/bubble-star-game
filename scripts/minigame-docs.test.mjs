@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import {
+  access,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { CORE_SCHEMA, load } from 'js-yaml'
 
 const repositoryRoot = new URL('../', import.meta.url)
@@ -54,9 +66,9 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
     'Install dependencies',
     'Test source and release tooling',
     'Build and verify web output',
+    'Build verified release',
     'Build and verify mini game output',
     'Verify deployment infrastructure',
-    'Build verified release',
     'Upload verified release',
   ])
   assert.deepEqual(
@@ -72,6 +84,42 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
     ['npm run build:minigame', 'npm run verify:minigame-build'],
   )
   assert.equal(stepByName.get('Build and verify mini game output')?.env, undefined)
+  assert.deepEqual(
+    stepByName.get('Build verified release')?.env,
+    { RELEASE_SHA: '${{ github.sha }}' },
+  )
+  assert.deepEqual(
+    shellCommands(stepByName.get('Build verified release')?.run),
+    [
+      'npm run build:release',
+      'node scripts/verify-release.mjs .artifacts/release "$RELEASE_SHA"',
+    ],
+  )
+
+  const orderedGates = [
+    ['Build and verify web output', 'npm run verify:web-build'],
+    ['Build verified release', 'npm run build:release'],
+    ['Build and verify mini game output', 'npm run build:minigame'],
+    ['Build and verify mini game output', 'npm run verify:minigame-build'],
+    ['Verify deployment infrastructure', 'npm run verify:deploy'],
+  ]
+  let previousStepIndex = -1
+  let previousCommandIndex = -1
+  for (const [stepName, command] of orderedGates) {
+    const stepIndex = steps.findIndex(step => step.name === stepName)
+    const commandIndex = shellCommands(steps[stepIndex]?.run).indexOf(command)
+    assert.ok(stepIndex >= previousStepIndex, `${command} is in the wrong CI step order`)
+    if (stepIndex === previousStepIndex) {
+      assert.ok(commandIndex > previousCommandIndex, `${command} is in the wrong command order`)
+    }
+    previousStepIndex = stepIndex
+    previousCommandIndex = commandIndex
+  }
+  assert.ok(
+    steps.findIndex(step => step.name === 'Verify deployment infrastructure')
+      < steps.findIndex(step => step.name === 'Upload verified release'),
+    'verified release upload must remain after deployment verification',
+  )
 
   const workflowStrings = collectStrings(workflow).join('\n')
   assert.doesNotMatch(workflowStrings, /secrets\./i)
@@ -83,6 +131,54 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
     workflowStrings,
     /upload:minigame|upload-minigame|miniprogram-ci|\bci\.upload\b/,
   )
+})
+
+test('CI-equivalent release-before-mini order keeps mini-game output out of Web artifacts', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'bubble-star-ci-release-order-'))
+  try {
+    await mkdir(join(root, 'dist'), { recursive: true })
+    await mkdir(join(root, 'scripts'), { recursive: true })
+    await writeFile(join(root, 'dist', 'index.html'), '<!doctype html><title>Web</title>')
+    await Promise.all([
+      copyFile(
+        new URL('./release-manifest.mjs', import.meta.url),
+        join(root, 'scripts', 'release-manifest.mjs'),
+      ),
+      copyFile(
+        new URL('./verify-release.mjs', import.meta.url),
+        join(root, 'scripts', 'verify-release.mjs'),
+      ),
+    ])
+
+    const release = spawnSync(
+      process.execPath,
+      [fileURLToPath(new URL('./build-release.mjs', import.meta.url))],
+      {
+        cwd: root,
+        encoding: 'utf8',
+        env: { ...process.env, RELEASE_SHA: 'a'.repeat(40) },
+      },
+    )
+    assert.equal(release.status, 0, release.stderr)
+
+    await mkdir(join(root, 'dist', 'minigame'), { recursive: true })
+    await writeFile(join(root, 'dist', 'minigame', 'game.js'), 'mini game')
+
+    await assert.rejects(
+      access(join(root, '.artifacts', 'release', 'web', 'minigame')),
+      error => error?.code === 'ENOENT',
+    )
+    const manifest = JSON.parse(await readFile(
+      join(root, '.artifacts', 'release', 'release-manifest.json'),
+      'utf8',
+    ))
+    assert.equal(
+      manifest.files.some(file => file.path.startsWith('web/minigame/')),
+      false,
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test('README provides a credential-free mini-game quick start without changing Web commands', async () => {
@@ -209,4 +305,21 @@ test('test:minigame aggregates every mini-game source and Node tool test', async
     assert.equal(script.indexOf(path, index + 1), -1, `${path} must not be duplicated`)
     previousTest = index
   }
+})
+
+test('declares the YAML parser directly with locked version and integrity', async () => {
+  const packageJson = JSON.parse(await readRepositoryFile('package.json'))
+  const packageLock = JSON.parse(await readRepositoryFile('package-lock.json'))
+
+  assert.equal(packageJson.devDependencies['js-yaml'], '^5.2.3')
+  assert.equal(packageLock.packages[''].devDependencies['js-yaml'], '^5.2.3')
+  assert.equal(packageLock.packages['node_modules/js-yaml'].version, '5.2.3')
+  assert.equal(
+    packageLock.packages['node_modules/js-yaml'].resolved,
+    'https://registry.npmjs.org/js-yaml/-/js-yaml-5.2.3.tgz',
+  )
+  assert.equal(
+    packageLock.packages['node_modules/js-yaml'].integrity,
+    'sha512-n+mUVyUX5bVv7G/G2zyIHOhdxfuU1dY2NOFzTQUWiMUbFss8b57NFlgCCaggU78wSw5KVS9cllzeLyzyR+n5nw==',
+  )
 })

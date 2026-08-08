@@ -40,6 +40,17 @@ jobs:
           npm run build
           npm run verify:web-build
 
+      - name: Build verified release
+        if: >-
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' &&
+          github.event.repository.full_name == github.repository
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          npm run build:release
+          node scripts/verify-release.mjs .artifacts/release "$RELEASE_SHA"
+
       - name: Build and verify mini game output
         run: |
           npm run build:minigame
@@ -52,17 +63,6 @@ jobs:
           bash -n infra/deploy/server-bootstrap.sh
           bash -n infra/deploy/remote-apply.sh
           bash infra/deploy/remote-apply.test.sh
-
-      - name: Build verified release
-        if: >-
-          github.event_name == 'push' &&
-          github.ref == 'refs/heads/main' &&
-          github.event.repository.full_name == github.repository
-        env:
-          RELEASE_SHA: ${{ github.sha }}
-        run: |
-          npm run build:release
-          node scripts/verify-release.mjs .artifacts/release "$RELEASE_SHA"
 
       - name: Upload verified release
         if: >-

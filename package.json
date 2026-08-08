@@ -36,6 +36,7 @@
     "@types/react-dom": "latest",
     "@vite-pwa/assets-generator": "^1.0.2",
     "acorn": "^8.18.0",
+    "js-yaml": "^5.2.3",
     "jsdom": "latest",
     "minigame-api-typings": "^3.8.21",
     "miniprogram-ci": "^2.1.31",
