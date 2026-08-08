@@ -69,8 +69,8 @@ const audio = vi.hoisted(() => ({
   setMuted: vi.fn(),
 }))
 
-const drawing = vi.hoisted(() => ({
-  drawBubbleStar: vi.fn(),
+const boardRenderer = vi.hoisted(() => ({
+  drawBubbleStarBoard: vi.fn(),
 }))
 
 const resize = vi.hoisted(() => ({
@@ -98,7 +98,7 @@ vi.mock('./audio', () => ({
   },
 }))
 
-vi.mock('./starDrawing', () => drawing)
+vi.mock('./BubbleStarBoardRenderer', () => boardRenderer)
 
 const canvasRect = (width = 420, height = 640, left = 0) => ({
   left,
@@ -117,6 +117,7 @@ const drawingContext = () => ({
   beginPath: vi.fn(),
   clearRect: vi.fn(),
   closePath: vi.fn(),
+  ellipse: vi.fn(),
   fill: vi.fn(),
   fillRect: vi.fn(),
   fillText: vi.fn(),
@@ -488,7 +489,7 @@ describe('BubbleStarGame', () => {
       animationFrame = callback
       return 41
     }))
-    const { context, engine, game } = startGame({ draw: true })
+    const { canvas, context, engine, game } = startGame({ draw: true })
     engine.snapshot = {
       ...engineMock.initialSnapshot(),
       now: 1_050,
@@ -506,78 +507,19 @@ describe('BubbleStarGame', () => {
       }],
     }
     vi.mocked(requestAnimationFrame).mockClear()
+    vi.mocked(canvas.getBoundingClientRect).mockClear()
 
     animationFrame?.(1_050)
 
     expect(engine.step).toHaveBeenCalledWith(1_050)
     expect(engine.getSnapshot).toHaveBeenCalledWith(1_050)
-    expect(drawing.drawBubbleStar).toHaveBeenCalledWith(
-      context,
-      200,
-      220,
-      { color: 'sky', tier: 2 },
-      0.2,
-      1,
-      expect.any(Number),
-    )
-    expect(drawing.drawBubbleStar).toHaveBeenCalledWith(
-      context,
-      180,
-      56,
-      { color: 'coral', tier: 3 },
-      0,
-      0.78,
-    )
-    expect(context?.setLineDash).toHaveBeenCalledWith([5, 9])
+    expect(canvas.getBoundingClientRect).toHaveBeenCalledOnce()
+    expect(context?.setTransform).toHaveBeenCalledWith(1, 0, 0, 1, 0, 0)
+    expect(context?.clearRect).toHaveBeenCalledWith(0, 0, 420, 640)
+    expect(context?.translate).toHaveBeenCalledWith(0, 0)
+    expect(context?.scale).toHaveBeenCalledWith(1, 1)
+    expect(boardRenderer.drawBubbleStarBoard).toHaveBeenCalledWith(context, engine.snapshot)
     expect(requestAnimationFrame).toHaveBeenCalledOnce()
-    game.destroy()
-  })
-
-  it('draws collision and combo effects from the snapshot without mutating it', () => {
-    let animationFrame: FrameRequestCallback | undefined
-    vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
-      animationFrame = callback
-      return 41
-    }))
-    const { context, engine, game } = startGame({ draw: true })
-    engine.snapshot = {
-      ...engineMock.initialSnapshot(),
-      now: 1_100,
-      particles: [{
-        kind: 'highlight',
-        x: 10,
-        y: 220,
-        velocityX: 0,
-        velocityY: 0,
-        radius: 3,
-        color: '#fff',
-        bornAt: 1_000,
-      }],
-      rings: [{
-        kind: 'merge-ring',
-        x: 10,
-        y: 220,
-        color: '#57b8ff',
-        startRadius: 16,
-        endRadius: 58,
-        bornAt: 1_000,
-      }],
-      comboFeedback: [{
-        x: 10,
-        y: 220,
-        count: 2,
-        bonus: 10,
-        color: '#57b8ff',
-        bornAt: 1_000,
-      }],
-    }
-    const original = structuredClone(engine.snapshot)
-    animationFrame?.(1_100)
-
-    expect(context?.arc).toHaveBeenCalledWith(10, 220, expect.any(Number), 0, Math.PI * 2)
-    expect(context?.fillText).toHaveBeenCalledWith('连击 ×2', 10, expect.any(Number))
-    expect(context?.fillText).toHaveBeenCalledWith('+10', 10, expect.any(Number))
-    expect(engine.snapshot).toEqual(original)
     game.destroy()
   })
 

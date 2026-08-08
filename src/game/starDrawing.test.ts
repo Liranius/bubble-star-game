@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { Canvas2D } from './canvas2d'
 import { buildStarPoints, drawBubbleStar } from './starDrawing'
 
 const createContext = () => ({
@@ -15,7 +16,7 @@ const createContext = () => ({
   scale: vi.fn(),
   stroke: vi.fn(),
   translate: vi.fn(),
-}) as unknown as CanvasRenderingContext2D
+}) as unknown as Canvas2D
 
 describe('starDrawing', () => {
   it('builds ten alternating outer and inner star points', () => {
