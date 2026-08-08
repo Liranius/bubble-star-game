@@ -76,6 +76,24 @@ describe('WxToneAudio', () => {
     expect(harness.context.close).toHaveBeenCalledTimes(1)
   })
 
+  it('best-effort stops a started oscillator when scheduling its stop throws', () => {
+    const harness = createAudioHarness()
+    harness.oscillator.stop
+      .mockImplementationOnce(() => { throw new Error('schedule failed') })
+      .mockImplementationOnce(() => undefined)
+
+    expect(() => harness.audio.play({ kind: 'drop' })).not.toThrow()
+
+    expect(harness.oscillator.start).toHaveBeenCalledWith(4)
+    expect(harness.oscillator.stop).toHaveBeenNthCalledWith(1, 4.08)
+    expect(harness.oscillator.stop).toHaveBeenNthCalledWith(2)
+    expect(harness.oscillator.disconnect).toHaveBeenCalledTimes(1)
+    expect(harness.gain.disconnect).toHaveBeenCalledTimes(1)
+
+    harness.audio.setMuted(true)
+    expect(harness.oscillator.stop).toHaveBeenCalledTimes(2)
+  })
+
   it('permanently degrades to silence when the factory is missing or throws', () => {
     const throwingFactory = vi.fn(() => {
       throw new Error('unsupported')
