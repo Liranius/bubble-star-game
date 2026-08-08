@@ -1,3 +1,5 @@
+import { getBrowserStorage, type KeyValueStorage } from '../platform/keyValueStorage'
+
 export const GAME_SETTINGS_KEY = 'bubble-star:settings:v2'
 export const LEGACY_SOUND_SETTINGS_KEY = 'bubble-star:settings:v1'
 
@@ -11,16 +13,6 @@ export const DEFAULT_GAME_SETTINGS: Readonly<GameSettings> = {
   showNext: true,
 }
 
-type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
-
-const fallbackStorage = (): StorageLike | undefined => {
-  try {
-    return window.localStorage
-  } catch {
-    return undefined
-  }
-}
-
 const defaultSettings = (): GameSettings => ({ ...DEFAULT_GAME_SETTINGS })
 
 const validSettings = (value: unknown): value is GameSettings => {
@@ -29,7 +21,7 @@ const validSettings = (value: unknown): value is GameSettings => {
   return typeof settings.soundEnabled === 'boolean' && typeof settings.showNext === 'boolean'
 }
 
-export const readGameSettings = (storage = fallbackStorage()): GameSettings => {
+export const readGameSettings = (storage: KeyValueStorage | undefined = getBrowserStorage()): GameSettings => {
   if (!storage) return defaultSettings()
   try {
     const current = storage.getItem(GAME_SETTINGS_KEY)
@@ -65,7 +57,7 @@ export const readGameSettings = (storage = fallbackStorage()): GameSettings => {
 
 export const writeGameSettings = (
   settings: GameSettings,
-  storage = fallbackStorage(),
+  storage: KeyValueStorage | undefined = getBrowserStorage(),
 ): boolean => {
   if (!storage || !validSettings(settings)) return false
   try {
