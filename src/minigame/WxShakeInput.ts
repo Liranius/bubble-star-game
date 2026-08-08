@@ -7,6 +7,7 @@ export class WxShakeInput {
   private readonly detector = new ShakeDetector()
   private enabled = false
   private destroyed = false
+  private enableGeneration = 0
 
   constructor(
     private readonly wxApi: Pick<
@@ -28,12 +29,13 @@ export class WxShakeInput {
     }
     if (this.enabled) return
 
+    const generation = ++this.enableGeneration
     this.enabled = true
     try {
       this.wxApi.onAccelerometerChange(this.handleSample)
       this.wxApi.startAccelerometer({
         interval: 'game',
-        fail: this.handleFailure,
+        fail: () => this.handleFailure(generation),
       })
     } catch {
       this.disable()
@@ -48,6 +50,7 @@ export class WxShakeInput {
 
   private disable(): void {
     const wasEnabled = this.enabled
+    this.enableGeneration += 1
     this.enabled = false
     if (wasEnabled) {
       try {
@@ -69,7 +72,8 @@ export class WxShakeInput {
     if (command) this.onShake(command)
   }
 
-  private readonly handleFailure = (): void => {
+  private handleFailure(generation: number): void {
+    if (generation !== this.enableGeneration || !this.enabled || this.destroyed) return
     this.disable()
   }
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { resolveMiniGameHit } from './hitMap'
 import {
   calculateMiniGameLayout,
   contains,
@@ -47,6 +48,61 @@ describe('calculateMiniGameLayout', () => {
       x: layout.board.x - 100,
       y: layout.board.y + layout.board.height + 100,
     })).toEqual({ x: 0, y: 640 })
+  })
+
+  it.each([
+    {
+      name: '375x667',
+      width: 375,
+      height: 667,
+      safeArea: { left: 0, top: 20, right: 375, bottom: 667 },
+      menuButton: { left: 278, top: 24, right: 367, bottom: 56 },
+    },
+    {
+      name: '320x480',
+      width: 320,
+      height: 480,
+      safeArea: { left: 0, top: 20, right: 320, bottom: 460 },
+      menuButton: { left: 230, top: 24, right: 312, bottom: 56 },
+    },
+  ])('fits the board below every top control on $name', input => {
+    const layout = calculateMiniGameLayout({ ...input, pixelRatio: 2 })
+    const bottom = (value: Rect) => value.y + value.height
+    const topControlBottom = Math.max(
+      bottom(layout.score),
+      bottom(layout.pipe),
+      bottom(layout.swapButton),
+      bottom(layout.settingsButton),
+    )
+
+    expect(layout.board.y).toBeGreaterThanOrEqual(topControlBottom + 8)
+    expect(layout.board.x).toBeGreaterThanOrEqual(layout.safeContent.x)
+    expect(bottom(layout.board)).toBeLessThanOrEqual(bottom(layout.safeContent))
+    expect(layout.board.width).toBeGreaterThan(0)
+    expect(layout.board.height).toBeGreaterThan(0)
+    expect(layout.board.width / layout.board.height).toBeCloseTo(420 / 640)
+
+    const designPoint = { x: 105, y: 480 }
+    const viewportPoint = {
+      x: layout.board.x + designPoint.x * layout.board.width / 420,
+      y: layout.board.y + designPoint.y * layout.board.height / 640,
+    }
+    expect(toBoardPoint(layout, viewportPoint).x).toBeCloseTo(designPoint.x)
+    expect(toBoardPoint(layout, viewportPoint).y).toBeCloseTo(designPoint.y)
+    expect(resolveMiniGameHit(layout, 'playing', viewportPoint)).toEqual({ kind: 'board' })
+
+    expect(resolveMiniGameHit(layout, 'home', {
+      x: layout.startButton.x + layout.startButton.width / 2,
+      y: layout.startButton.y + layout.startButton.height / 2,
+    })).toEqual({ kind: 'start' })
+    expect(resolveMiniGameHit(layout, 'settings', {
+      x: layout.soundToggle.x + layout.soundToggle.width / 2,
+      y: layout.soundToggle.y + layout.soundToggle.height / 2,
+    })).toEqual({ kind: 'toggle-sound' })
+    expect(resolveMiniGameHit(layout, 'game-over', {
+      x: layout.restartButton.x + layout.restartButton.width / 2,
+      y: layout.restartButton.y + layout.restartButton.height / 2,
+    })).toEqual({ kind: 'restart' })
   })
 })
 
