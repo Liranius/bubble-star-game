@@ -1,0 +1,132 @@
+import { describe, expect, it, vi } from 'vitest'
+import { drawBubbleStarBoard } from './BubbleStarBoardRenderer'
+import type { BubbleStarSnapshot } from './BubbleStarEngine'
+import type { Canvas2D } from './canvas2d'
+
+const createRecordingContext = (): Canvas2D => ({
+  arc: vi.fn(),
+  beginPath: vi.fn(),
+  clearRect: vi.fn(),
+  closePath: vi.fn(),
+  ellipse: vi.fn(),
+  fill: vi.fn(),
+  fillRect: vi.fn(),
+  fillText: vi.fn(),
+  lineTo: vi.fn(),
+  moveTo: vi.fn(),
+  restore: vi.fn(),
+  rotate: vi.fn(),
+  save: vi.fn(),
+  scale: vi.fn(),
+  setLineDash: vi.fn(),
+  setTransform: vi.fn(),
+  stroke: vi.fn(),
+  translate: vi.fn(),
+  fillStyle: '',
+  font: '',
+  globalAlpha: 1,
+  lineJoin: 'miter',
+  lineWidth: 1,
+  shadowBlur: 0,
+  shadowColor: '',
+  strokeStyle: '',
+  textAlign: 'start',
+  textBaseline: 'alphabetic',
+})
+
+const snapshot = (): BubbleStarSnapshot => ({
+  now: 1_000,
+  currentStar: { color: 'coral', tier: 1 },
+  nextStar: { color: 'gold', tier: 1 },
+  previewX: 210,
+  waitingStarY: 70,
+  stars: [],
+  particles: [],
+  rings: [],
+  comboFeedback: [],
+  hasDanger: false,
+  gameOver: false,
+})
+
+describe('drawBubbleStarBoard', () => {
+  it('draws the board entirely in design coordinates', () => {
+    const context = createRecordingContext()
+
+    drawBubbleStarBoard(context, snapshot())
+
+    expect(context.fillRect).toHaveBeenCalledWith(0, 0, 420, 640)
+    expect(context.moveTo).toHaveBeenCalledWith(12, 112)
+    expect(context.lineTo).toHaveBeenCalledWith(408, 112)
+  })
+
+  it('renders active effects using snapshot time', () => {
+    const context = createRecordingContext()
+    const state: BubbleStarSnapshot = {
+      ...snapshot(),
+      now: 1_100,
+      particles: [{
+        kind: 'highlight',
+        x: 10,
+        y: 220,
+        velocityX: 0,
+        velocityY: 0,
+        radius: 3,
+        color: '#fff',
+        bornAt: 1_000,
+      }],
+      rings: [{
+        kind: 'merge-ring',
+        x: 10,
+        y: 220,
+        color: '#57b8ff',
+        startRadius: 16,
+        endRadius: 58,
+        bornAt: 1_000,
+      }],
+      comboFeedback: [{
+        x: 10,
+        y: 220,
+        count: 2,
+        bonus: 10,
+        color: '#57b8ff',
+        bornAt: 1_000,
+      }],
+    }
+
+    drawBubbleStarBoard(context, state)
+
+    expect(context.arc).toHaveBeenCalledWith(10, 220, expect.any(Number), 0, Math.PI * 2)
+    expect(context.fillText).toHaveBeenCalledWith('连击 ×2', 10, expect.any(Number))
+    expect(context.fillText).toHaveBeenCalledWith('+10', 10, expect.any(Number))
+  })
+
+  it('does not mutate snapshot arrays while drawing', () => {
+    const context = createRecordingContext()
+    const state: BubbleStarSnapshot = {
+      ...snapshot(),
+      stars: [{
+        id: 99,
+        x: 200,
+        y: 220,
+        angle: 0.2,
+        star: { color: 'sky', tier: 2 },
+        scaleStartedAt: 900,
+      }],
+      particles: [{
+        kind: 'highlight',
+        x: 10,
+        y: 220,
+        velocityX: 0,
+        velocityY: 0,
+        radius: 3,
+        color: '#fff',
+        bornAt: 900,
+      }],
+    }
+    const original = structuredClone(state)
+
+    drawBubbleStarBoard(context, state)
+
+    expect(state).toEqual(original)
+  })
+})

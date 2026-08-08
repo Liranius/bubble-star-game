@@ -1,3 +1,4 @@
+import type { Canvas2D } from './canvas2d'
 import { getStarColor, getStarTier, type StarKind } from './starConfig'
 
 export interface Point {
@@ -14,7 +15,7 @@ export const buildStarPoints = (outerRadius: number): readonly Point[] =>
 
 const STAR_RADIUS_RATIOS = [0, 0.55, 0.63, 0.70] as const
 
-const traceStar = (context: CanvasRenderingContext2D, outerRadius: number): void => {
+const traceStar = (context: Canvas2D, outerRadius: number): void => {
   const [first, ...rest] = buildStarPoints(outerRadius)
   context.beginPath()
   context.moveTo(first.x, first.y)
@@ -23,7 +24,7 @@ const traceStar = (context: CanvasRenderingContext2D, outerRadius: number): void
 }
 
 const drawSparkles = (
-  context: CanvasRenderingContext2D,
+  context: Canvas2D,
   radius: number,
   alpha: number,
 ): void => {
@@ -52,7 +53,7 @@ const drawSparkles = (
 }
 
 export const drawBubbleStar = (
-  context: CanvasRenderingContext2D,
+  context: Canvas2D,
   x: number,
   y: number,
   star: StarKind,
