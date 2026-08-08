@@ -51,6 +51,46 @@ describe('WxShakeInput', () => {
     expect(raw.offAccelerometerChange).toHaveBeenLastCalledWith(secondCallback)
   })
 
+  it('accepts an immediate shake after settings disables and resets the detector', () => {
+    const { raw, wxApi } = createWxMock()
+    let now = 100
+    const onShake = vi.fn()
+    const input = new WxShakeInput(wxApi, onShake, () => now)
+    input.setEnabled(true)
+
+    const firstCallback = raw.onAccelerometerChange.mock.calls[0][0]
+    firstCallback({ x: 0, y: 0, z: 0 })
+    firstCallback({ x: 1, y: 0, z: 0 })
+    expect(onShake).toHaveBeenCalledTimes(1)
+
+    input.setEnabled(false)
+    input.setEnabled(true)
+    now = 101
+    const secondCallback = raw.onAccelerometerChange.mock.calls[1][0]
+    secondCallback({ x: 0, y: 0, z: 0 })
+    secondCallback({ x: 1, y: 0, z: 0 })
+
+    expect(onShake).toHaveBeenCalledTimes(2)
+  })
+
+  it('ignores a stale startup failure after a newer enable session begins', () => {
+    const { raw, wxApi } = createWxMock()
+    const onShake = vi.fn()
+    const input = new WxShakeInput(wxApi, onShake, () => 100)
+    input.setEnabled(true)
+    const firstFailure = raw.startAccelerometer.mock.calls[0][0].fail
+
+    input.setEnabled(false)
+    input.setEnabled(true)
+    const secondCallback = raw.onAccelerometerChange.mock.calls[1][0]
+    firstFailure()
+    secondCallback({ x: 0, y: 0, z: 0 })
+    secondCallback({ x: 1, y: 0, z: 0 })
+
+    expect(onShake).toHaveBeenCalledTimes(1)
+    expect(raw.stopAccelerometer).toHaveBeenCalledTimes(1)
+  })
+
   it('silently disables and cleans up after an accelerometer startup failure', () => {
     const { raw, wxApi } = createWxMock()
     raw.startAccelerometer.mockImplementationOnce(() => {

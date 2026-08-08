@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { calculateMiniGameLayout } from './layout'
 import { startMiniGame } from './startMiniGame'
 import type { WxApi } from './wxApi'
 
@@ -86,6 +87,22 @@ describe('startMiniGame', () => {
 
     expect(canvas).toMatchObject({ width: 1170, height: 2532 })
     expect(raw.requestAnimationFrame).toHaveBeenCalledTimes(1)
+    expect(raw.startAccelerometer).not.toHaveBeenCalled()
+
+    const layout = calculateMiniGameLayout({
+      width: 390,
+      height: 844,
+      pixelRatio: 3,
+      safeArea: { left: 0, top: 47, right: 390, bottom: 810 },
+      menuButton: { left: 296, top: 52, right: 383, bottom: 84 },
+    })
+    const startTouch = {
+      identifier: 1,
+      clientX: layout.startButton.x + layout.startButton.width / 2,
+      clientY: layout.startButton.y + layout.startButton.height / 2,
+    }
+    raw.onTouchStart.mock.calls[0][0]({ changedTouches: [startTouch] })
+    raw.onTouchEnd.mock.calls[0][0]({ changedTouches: [startTouch] })
     expect(raw.startAccelerometer).toHaveBeenCalledWith(expect.objectContaining({ interval: 'game' }))
 
     handle.destroy()
@@ -114,9 +131,7 @@ describe('startMiniGame', () => {
     expect(() => startMiniGame(wxApi)).toThrow('lifecycle unavailable')
     expect(raw.cancelAnimationFrame).toHaveBeenCalledWith(41)
     expect(raw.offTouchStart).toHaveBeenCalledWith(raw.onTouchStart.mock.calls[0][0])
-    expect(raw.offAccelerometerChange).toHaveBeenCalledWith(
-      raw.onAccelerometerChange.mock.calls[0][0],
-    )
-    expect(raw.stopAccelerometer).toHaveBeenCalledTimes(1)
+    expect(raw.offAccelerometerChange).not.toHaveBeenCalled()
+    expect(raw.stopAccelerometer).not.toHaveBeenCalled()
   })
 })

@@ -82,7 +82,7 @@ const createHarness = ({
 
   let now = 100
   let nextFrameId = 0
-  const frameCallbacks = new Map<number, (now: number) => void>()
+  const frameCallbacks = new Map<number, (now?: number) => void>()
   const engines: Array<BubbleStarEnginePort & {
     start: ReturnType<typeof vi.fn>
     step: ReturnType<typeof vi.fn>
@@ -118,13 +118,14 @@ const createHarness = ({
     destroy: vi.fn(),
   }
   const render = vi.fn()
-  const requestFrame = vi.fn((callback: (frameNow: number) => void) => {
+  const requestFrame = vi.fn((callback: (frameNow?: number) => void) => {
     const id = ++nextFrameId
     frameCallbacks.set(id, callback)
     return id
   })
   const cancelFrame = vi.fn((id: number) => frameCallbacks.delete(id))
-  const app = new MiniGameApp(layout, {
+  const setShakeEnabled = vi.fn()
+  const dependencies = {
     storage,
     engineFactory,
     now: () => now,
@@ -132,7 +133,9 @@ const createHarness = ({
     cancelFrame,
     audio,
     render,
-  })
+    setShakeEnabled,
+  }
+  const app = new MiniGameApp(layout, dependencies)
 
   const tap = (region: Rect, identifier = 1) => {
     const point = center(region)
@@ -150,6 +153,7 @@ const createHarness = ({
     layout,
     render,
     requestFrame,
+    setShakeEnabled,
     storage,
     values,
     setNow(value: number) {
@@ -209,6 +213,28 @@ describe('MiniGameApp', () => {
     harness.app.start()
     expect(harness.engineFactory).toHaveBeenCalledTimes(1)
     expect(harness.requestFrame).toHaveBeenCalledTimes(2)
+  })
+
+  it('uses one epoch clock for frames even when rAF timestamps are relative or absent', () => {
+    const epoch = 1_700_000_000_000
+    const harness = createHarness({ hasStarted: true })
+    harness.setNow(epoch)
+    harness.app.start()
+
+    expect(harness.engines[0].start).toHaveBeenCalledWith(epoch)
+    expect(harness.engines[0].getSnapshot).toHaveBeenLastCalledWith(epoch)
+
+    harness.setNow(epoch + 16)
+    const firstFrame = [...harness.frameCallbacks.values()][0]
+    firstFrame(16)
+    expect(harness.engines[0].step).toHaveBeenLastCalledWith(epoch + 16)
+    expect(harness.engines[0].getSnapshot).toHaveBeenLastCalledWith(epoch + 16)
+
+    harness.setNow(epoch + 32)
+    const secondFrame = [...harness.frameCallbacks.values()][0]
+    ;(secondFrame as () => void)()
+    expect(harness.engines[0].step).toHaveBeenLastCalledWith(epoch + 32)
+    expect(harness.engines[0].getSnapshot).toHaveBeenLastCalledWith(epoch + 32)
   })
 
   it('updates next-star reveal ids except for swaps and forwards sound events', () => {
@@ -313,6 +339,34 @@ describe('MiniGameApp', () => {
     harness.setNow(200)
     harness.app.setHidden(false)
     expect(harness.engines[0].setPaused).toHaveBeenLastCalledWith(true, 180)
+  })
+
+  it('enables shake only while an active game can accept input', () => {
+    const harness = createHarness({ hasStarted: false })
+    harness.app.start()
+    expect(harness.setShakeEnabled.mock.calls).toEqual([[false]])
+
+    harness.tap(layout.startButton)
+    harness.tap(layout.settingsButton, 2)
+    harness.tap(layout.closeButton, 3)
+    harness.app.setHidden(true)
+    harness.app.setHidden(true)
+    harness.app.setHidden(false)
+    harness.engineEvents[0].onGameOver()
+    harness.tap(layout.restartButton, 4)
+    harness.app.destroy()
+
+    expect(harness.setShakeEnabled.mock.calls).toEqual([
+      [false],
+      [true],
+      [false],
+      [true],
+      [false],
+      [true],
+      [false],
+      [true],
+      [false],
+    ])
   })
 
   it('continues the session when storage writes fail', () => {

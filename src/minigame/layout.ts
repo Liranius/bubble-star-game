@@ -95,22 +95,6 @@ export const calculateMiniGameLayout = (
     height: safeBottom - safeTop,
   }
 
-  const boardScale = Math.max(0, Math.min(
-    safeContent.width / BUBBLE_STAR_DESIGN_WIDTH,
-    safeContent.height / BUBBLE_STAR_DESIGN_HEIGHT,
-  ))
-  const board = centeredRect(
-    safeContent,
-    BUBBLE_STAR_DESIGN_WIDTH * boardScale,
-    BUBBLE_STAR_DESIGN_HEIGHT * boardScale,
-  )
-
-  const hud: Rect = {
-    x: safeContent.x,
-    y: safeContent.y,
-    width: safeContent.width,
-    height: Math.max(0, board.y - safeContent.y),
-  }
   const uiScale = Math.max(0, Math.min(
     1,
     safeContent.width / 390,
@@ -122,7 +106,7 @@ export const calculateMiniGameLayout = (
     x: safeContent.x + (safeContent.width - pipeWidth) / 2,
     y: safeContent.y,
     width: pipeWidth,
-    height: Math.max(hud.height, 80 * uiScale),
+    height: 80 * uiScale,
   }
   const settingsButton: Rect = {
     x: safeContent.x + safeContent.width - controlSize,
@@ -134,7 +118,33 @@ export const calculateMiniGameLayout = (
     x: safeContent.x,
     y: safeContent.y,
     width: Math.max(0, pipe.x - safeContent.x - EDGE_INSET),
-    height: Math.max(hud.height, controlSize),
+    height: controlSize,
+  }
+  const topControlBottom = Math.max(
+    score.y + score.height,
+    pipe.y + pipe.height,
+    settingsButton.y + settingsButton.height,
+  )
+  const boardArea: Rect = {
+    x: safeContent.x,
+    y: Math.min(safeBottom, topControlBottom + EDGE_INSET),
+    width: safeContent.width,
+    height: Math.max(0, safeBottom - topControlBottom - EDGE_INSET),
+  }
+  const boardScale = Math.max(0, Math.min(
+    boardArea.width / BUBBLE_STAR_DESIGN_WIDTH,
+    boardArea.height / BUBBLE_STAR_DESIGN_HEIGHT,
+  ))
+  const board = centeredRect(
+    boardArea,
+    BUBBLE_STAR_DESIGN_WIDTH * boardScale,
+    BUBBLE_STAR_DESIGN_HEIGHT * boardScale,
+  )
+  const hud: Rect = {
+    x: safeContent.x,
+    y: safeContent.y,
+    width: safeContent.width,
+    height: Math.max(0, board.y - safeContent.y),
   }
 
   const homeCard = centeredRect(

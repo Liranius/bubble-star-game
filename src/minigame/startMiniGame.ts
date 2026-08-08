@@ -32,6 +32,9 @@ export const startMiniGame = (wxApi: WxApi): MiniGameRuntimeHandle => {
   try {
     surface = new WxGameSurface(wxApi)
     audio = new WxToneAudio(wxApi)
+    shake = new WxShakeInput(wxApi, command => {
+      currentEngine?.shake(command.direction, command.strength)
+    })
     app = new MiniGameApp(surface.layout, {
       storage: createWxStorage(wxApi),
       engineFactory: events => {
@@ -44,9 +47,7 @@ export const startMiniGame = (wxApi: WxApi): MiniGameRuntimeHandle => {
       cancelFrame: id => wxApi.cancelAnimationFrame(id),
       audio,
       render: view => surface?.render(view),
-    })
-    shake = new WxShakeInput(wxApi, command => {
-      currentEngine?.shake(command.direction, command.strength)
+      setShakeEnabled: enabled => shake?.setEnabled(enabled),
     })
     lifecycle = new WxLifecycle(wxApi, app, surface)
     surface.subscribeTouches({
@@ -56,7 +57,6 @@ export const startMiniGame = (wxApi: WxApi): MiniGameRuntimeHandle => {
       touchCancel: identifier => app?.touchCancel(identifier),
     })
     app.start()
-    shake.setEnabled(true)
     lifecycle.start()
     return { destroy }
   } catch (error) {
