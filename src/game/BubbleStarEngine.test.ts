@@ -1,0 +1,470 @@
+// @vitest-environment node
+
+// @ts-expect-error -- The app build excludes Node types; Vitest supplies this runtime module.
+import { readFile } from 'node:fs/promises'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BubbleStarEngine } from './BubbleStarEngine'
+import * as starGeneration from './starGeneration'
+import type { StarKind } from './starConfig'
+
+const matter = vi.hoisted(() => {
+  const state: {
+    collisionHandler: ((event: unknown) => void) | null
+    nextId: number
+  } = { collisionHandler: null, nextId: 1 }
+
+  const makeBody = (x: number, y: number) => ({
+    id: state.nextId++,
+    position: { x, y },
+    plugin: {},
+    angle: 0,
+    mass: 2,
+  })
+
+  return {
+    state,
+    api: {
+      Body: {
+        applyForce: vi.fn(),
+      },
+      Bodies: {
+        circle: vi.fn((x: number, y: number) => makeBody(x, y)),
+        rectangle: vi.fn((x: number, y: number) => makeBody(x, y)),
+      },
+      Composite: {
+        allBodies: vi.fn((world: { bodies: unknown[] }) => world.bodies),
+      },
+      Engine: {
+        create: vi.fn(() => ({ gravity: { y: 0 }, world: { bodies: [] as unknown[] } })),
+        update: vi.fn(),
+        clear: vi.fn(),
+      },
+      Events: {
+        on: vi.fn((_engine: unknown, name: string, handler: (event: unknown) => void) => {
+          if (name === 'collisionStart') state.collisionHandler = handler
+        }),
+        off: vi.fn(),
+      },
+      World: {
+        add: vi.fn((world: { bodies: unknown[] }, value: unknown | unknown[]) => {
+          world.bodies.push(...(Array.isArray(value) ? value : [value]))
+        }),
+        remove: vi.fn((world: { bodies: unknown[] }, value: unknown | unknown[]) => {
+          const removed = new Set(Array.isArray(value) ? value : [value])
+          world.bodies = world.bodies.filter(body => !removed.has(body))
+        }),
+        clear: vi.fn((world: { bodies: unknown[] }) => {
+          world.bodies = []
+        }),
+      },
+    },
+  }
+})
+
+vi.mock('matter-js', () => ({ default: matter.api }))
+
+interface TestStarBody {
+  id: number
+  position: { x: number; y: number }
+  plugin: {
+    game: {
+      kind: 'star'
+      star: StarKind
+      bornAt: number
+      consumed: boolean
+      scaleStartedAt?: number
+    }
+  }
+  angle: number
+  mass: number
+}
+
+const starBody = (
+  id: number,
+  x: number,
+  star: StarKind,
+  { bornAt = 10, y = 220 }: { bornAt?: number; y?: number } = {},
+): TestStarBody => ({
+  id,
+  position: { x, y },
+  plugin: { game: { kind: 'star', star, bornAt, consumed: false } },
+  angle: 0,
+  mass: 2,
+})
+
+describe('BubbleStarEngine', () => {
+  beforeEach(() => {
+    matter.state.collisionHandler = null
+    matter.state.nextId = 1
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const startEngine = ({
+    now = 1_000,
+    previewEnabled = true,
+  }: {
+    now?: number
+    previewEnabled?: boolean
+  } = {}) => {
+    const events = {
+      onScore: vi.fn(),
+      onNextStar: vi.fn(),
+      onGameOver: vi.fn(),
+      onSound: vi.fn(),
+    }
+    const engine = new BubbleStarEngine(events)
+    engine.setPreviewEnabled(previewEnabled)
+    engine.start(now)
+    const matterEngine = matter.api.Engine.create.mock.results.at(-1)?.value as {
+      world: { bodies: unknown[] }
+    }
+    return { engine, events, matterEngine }
+  }
+
+  const collide = (
+    engine: BubbleStarEngine,
+    first: TestStarBody,
+    second: TestStarBody,
+    now: number,
+  ) => {
+    engine.step(now)
+    matter.state.collisionHandler?.({ pairs: [{ bodyA: first, bodyB: second }] })
+  }
+
+  it('starts, drops, steps, and reports a render snapshot without DOM globals', () => {
+    const onNextStar = vi.fn()
+    const onSound = vi.fn()
+    const engine = new BubbleStarEngine({
+      onScore: vi.fn(),
+      onNextStar,
+      onGameOver: vi.fn(),
+      onSound,
+    })
+    engine.start(1000)
+    expect(engine.dropAt(210, 1000)).toBe(true)
+    engine.step(1016)
+    const snapshot = engine.getSnapshot(1016)
+    expect(snapshot.stars).toHaveLength(1)
+    expect(snapshot.previewX).toBe(210)
+    expect(onNextStar).toHaveBeenCalledWith(expect.any(Object), 'initial')
+    expect(onSound).toHaveBeenCalledWith({ kind: 'drop' })
+    engine.destroy()
+  })
+
+  it('does not depend on browser or WeChat globals', async () => {
+    const source = await readFile(new URL('./BubbleStarEngine.ts', import.meta.url), 'utf8')
+    expect(source).not.toMatch(/\b(window|document|navigator|wx|HTMLCanvasElement|PointerEvent)\b/)
+  })
+
+  it('labels initial, swapped, and generated next-star updates', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const { engine, events } = startEngine()
+
+    expect(events.onNextStar).toHaveBeenNthCalledWith(1, { color: 'coral', tier: 1 }, 'initial')
+    expect(engine.swapCurrentAndNext()).toBe(true)
+    expect(events.onNextStar).toHaveBeenNthCalledWith(2, { color: 'coral', tier: 1 }, 'swapped')
+    expect(engine.dropAt(210, 1_000)).toBe(true)
+    expect(events.onNextStar).toHaveBeenNthCalledWith(3, { color: 'coral', tier: 1 }, 'generated')
+    engine.destroy()
+  })
+
+  it('generates from only active board stars and not from the initial queue', () => {
+    const generation = vi.spyOn(starGeneration, 'generateNextStar')
+    const { engine, matterEngine } = startEngine()
+    expect(generation).not.toHaveBeenCalled()
+
+    const active = starBody(101, 200, { color: 'sky', tier: 2 })
+    const consumed = starBody(102, 240, { color: 'coral', tier: 1 })
+    consumed.plugin.game.consumed = true
+    matterEngine.world.bodies.push(active, consumed)
+
+    expect(engine.dropAt(210, 1_000)).toBe(true)
+    expect(generation).toHaveBeenCalledWith(
+      [{ color: 'sky', tier: 2 }, expect.any(Object)],
+      { consecutiveMisses: 0 },
+    )
+    engine.destroy()
+  })
+
+  it('returns false without advancing generation for unavailable drop attempts', () => {
+    const generation = vi.spyOn(starGeneration, 'generateNextStar')
+    const events = {
+      onScore: vi.fn(),
+      onNextStar: vi.fn(),
+      onGameOver: vi.fn(),
+      onSound: vi.fn(),
+    }
+    const notStarted = new BubbleStarEngine(events)
+    expect(notStarted.dropAt(210, 1_000)).toBe(false)
+    notStarted.destroy()
+
+    const { engine } = startEngine()
+    expect(engine.dropAt(210, 1_000)).toBe(true)
+    expect(engine.dropAt(210, 1_449)).toBe(false)
+    engine.setPaused(true, 1_500)
+    expect(engine.dropAt(210, 2_000)).toBe(false)
+    expect(generation).toHaveBeenCalledOnce()
+    engine.destroy()
+    expect(engine.dropAt(210, 3_000)).toBe(false)
+  })
+
+  it('allows swaps only when preview and active play permit it', () => {
+    vi.spyOn(Math, 'random')
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0.65)
+      .mockReturnValueOnce(0.7)
+    const { engine, events } = startEngine({ previewEnabled: false })
+
+    expect(engine.swapCurrentAndNext()).toBe(false)
+    engine.setPreviewEnabled(true)
+    expect(engine.swapCurrentAndNext()).toBe(true)
+    expect(events.onNextStar).toHaveBeenLastCalledWith({ color: 'coral', tier: 1 }, 'swapped')
+    expect(engine.dropAt(-1_000, 1_000)).toBe(true)
+    expect(matter.api.Bodies.circle).toHaveBeenLastCalledWith(38, 70, 38, expect.any(Object))
+    engine.setPaused(true, 1_100)
+    expect(engine.swapCurrentAndNext()).toBe(false)
+    engine.destroy()
+    expect(engine.swapCurrentAndNext()).toBe(false)
+  })
+
+  it('applies clamped horizontal and upward shake forces only to active stars', () => {
+    const { engine, matterEngine } = startEngine()
+    const consumed = starBody(101, 180, { color: 'sky', tier: 1 })
+    consumed.plugin.game.consumed = true
+    const active = starBody(102, 220, { color: 'gold', tier: 2 })
+    matterEngine.world.bodies.push(consumed, active)
+
+    expect(engine.shake(-1, 2)).toBe(true)
+    expect(matter.api.Body.applyForce).toHaveBeenCalledOnce()
+    const [body, position, force] = matter.api.Body.applyForce.mock.calls[0]
+    expect([body, position]).toEqual([active, active.position])
+    expect(force.x).toBeCloseTo(-0.0024)
+    expect(force.y).toBeCloseTo(-0.00054)
+    engine.setPaused(true, 1_100)
+    expect(engine.shake(1, 1)).toBe(false)
+    engine.destroy()
+    expect(engine.shake(1, 1)).toBe(false)
+  })
+
+  it.each([
+    [0.1, 24, 70],
+    [0.7, 38, 70],
+    [0.95, 54, 56],
+  ] as const)('clamps a tier selected at %s and reports its waiting-star y', (tierRandom, radius, y) => {
+    vi.spyOn(Math, 'random')
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(tierRandom)
+      .mockReturnValue(0)
+    const { engine } = startEngine()
+
+    expect(engine.dropAt(-1_000, 1_000)).toBe(true)
+    expect(matter.api.Bodies.circle).toHaveBeenLastCalledWith(radius, y, radius, expect.any(Object))
+    const snapshot = engine.getSnapshot(1_000)
+    expect(snapshot.previewX).toBe(radius)
+    engine.destroy()
+  })
+
+  it('merges matching stars and emits score, effect, and tiered sound data', () => {
+    const { engine, events } = startEngine({ now: 20_000 })
+    const first = starBody(101, 180, { color: 'sky', tier: 2 })
+    const second = starBody(102, 220, { color: 'sky', tier: 2 })
+
+    collide(engine, first, second, 20_000)
+
+    expect(events.onScore).toHaveBeenCalledWith(30)
+    expect(events.onSound).toHaveBeenCalledWith({ kind: 'merge', tier: 3 })
+    const snapshot = engine.getSnapshot(20_000)
+    expect(snapshot.stars).toContainEqual({
+      id: expect.any(Number),
+      x: 200,
+      y: 220,
+      angle: 0,
+      star: { color: 'sky', tier: 3 },
+      scaleStartedAt: 20_000,
+    })
+    expect(snapshot.rings).toContainEqual(expect.objectContaining({
+      kind: 'merge-ring',
+      x: 200,
+      y: 220,
+    }))
+    engine.destroy()
+  })
+
+  it('clears matching tier-three stars and ignores mismatched colors', () => {
+    const { engine, events } = startEngine()
+    const clearA = starBody(101, 180, { color: 'coral', tier: 3 })
+    const clearB = starBody(102, 220, { color: 'coral', tier: 3 })
+    collide(engine, clearA, clearB, 1_000)
+
+    expect(events.onScore).toHaveBeenCalledWith(80)
+    expect(events.onSound).toHaveBeenCalledWith({ kind: 'clear' })
+    expect(engine.getSnapshot(1_000).rings).toContainEqual(expect.objectContaining({
+      kind: 'clear-ring',
+      x: 200,
+      y: 220,
+    }))
+
+    const mismatchA = starBody(103, 180, { color: 'coral', tier: 2 })
+    const mismatchB = starBody(104, 220, { color: 'sky', tier: 2 })
+    collide(engine, mismatchA, mismatchB, 1_100)
+    expect(events.onScore).toHaveBeenCalledOnce()
+    engine.destroy()
+  })
+
+  it('resets collision batches but keeps already consumed bodies ineligible', () => {
+    const { engine, events } = startEngine()
+    const first = starBody(101, 180, { color: 'gold', tier: 1 })
+    const second = starBody(102, 220, { color: 'gold', tier: 1 })
+    collide(engine, first, second, 1_000)
+    collide(engine, first, second, 1_100)
+    expect(events.onScore).toHaveBeenCalledOnce()
+
+    const nextA = starBody(101, 180, { color: 'mint', tier: 1 })
+    const nextB = starBody(103, 220, { color: 'mint', tier: 1 })
+    collide(engine, nextA, nextB, 1_200)
+    expect(events.onScore).toHaveBeenCalledTimes(2)
+    engine.destroy()
+  })
+
+  it('continues combos inside three game-time seconds and resets at the boundary', () => {
+    const { engine, events } = startEngine()
+    collide(
+      engine,
+      starBody(201, 180, { color: 'mint', tier: 1 }),
+      starBody(202, 220, { color: 'mint', tier: 1 }),
+      1_000,
+    )
+    collide(
+      engine,
+      starBody(203, 180, { color: 'sky', tier: 1 }),
+      starBody(204, 220, { color: 'sky', tier: 1 }),
+      3_999,
+    )
+    expect(events.onScore).toHaveBeenLastCalledWith(20)
+    expect(events.onSound).toHaveBeenLastCalledWith({ kind: 'combo', count: 2 })
+
+    collide(
+      engine,
+      starBody(205, 180, { color: 'gold', tier: 1 }),
+      starBody(206, 220, { color: 'gold', tier: 1 }),
+      6_999,
+    )
+    expect(events.onScore).toHaveBeenLastCalledWith(10)
+    engine.destroy()
+  })
+
+  it('preserves combo time and feedback age across a pause', () => {
+    const { engine, events } = startEngine()
+    collide(
+      engine,
+      starBody(301, 180, { color: 'mint', tier: 1 }),
+      starBody(302, 220, { color: 'mint', tier: 1 }),
+      1_000,
+    )
+    engine.setPaused(true, 2_000)
+    engine.step(12_000)
+    engine.setPaused(false, 12_000)
+    collide(
+      engine,
+      starBody(303, 0, { color: 'sky', tier: 1 }),
+      starBody(304, 20, { color: 'sky', tier: 1 }),
+      12_999,
+    )
+
+    expect(events.onScore).toHaveBeenLastCalledWith(20)
+    const feedback = engine.getSnapshot(12_999).comboFeedback
+    expect(feedback).toContainEqual(expect.objectContaining({
+      x: 10,
+      count: 2,
+      bonus: 10,
+      bornAt: 2_999,
+    }))
+    engine.destroy()
+  })
+
+  it('caps combo bonuses and prunes expired effects during step', () => {
+    const { engine, events } = startEngine()
+    for (let index = 0; index < 7; index += 1) {
+      collide(
+        engine,
+        starBody(401 + index * 2, 180, { color: 'coral', tier: 2 }),
+        starBody(402 + index * 2, 220, { color: 'coral', tier: 2 }),
+        1_000,
+      )
+    }
+    expect(events.onScore.mock.calls.slice(-2).map(([score]) => score)).toEqual([80, 80])
+    expect(engine.getSnapshot(1_000).particles.length).toBeGreaterThan(0)
+    expect(engine.getSnapshot(1_000).comboFeedback.length).toBeGreaterThan(0)
+
+    engine.step(1_701)
+    const snapshot = engine.getSnapshot(1_701)
+    expect(snapshot.particles).toEqual([])
+    expect(snapshot.rings).toEqual([])
+    expect(snapshot.comboFeedback).toEqual([])
+    engine.destroy()
+  })
+
+  it('returns detached snapshot collections and nested values', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const { engine } = startEngine()
+    expect(engine.dropAt(210, 1_000)).toBe(true)
+    const first = engine.getSnapshot(1_000)
+    ;(first.stars as unknown as Array<{ x: number; star: StarKind }>)[0].x = -1
+    ;(first.stars as unknown as Array<{ x: number; star: StarKind }>)[0].star.tier = 3
+    ;(first.stars as unknown[]).length = 0
+
+    const second = engine.getSnapshot(1_000)
+    expect(second.stars).toHaveLength(1)
+    expect(second.stars[0]).toEqual(expect.objectContaining({
+      x: 210,
+      star: { color: 'coral', tier: 1 },
+    }))
+    engine.destroy()
+  })
+
+  it('freezes physics and game time while paused, then resumes without a time jump', () => {
+    const { engine } = startEngine()
+    engine.step(1_000)
+    const updatesBeforePause = matter.api.Engine.update.mock.calls.length
+    engine.setPaused(true, 2_000)
+    engine.step(12_000)
+    expect(matter.api.Engine.update).toHaveBeenCalledTimes(updatesBeforePause)
+    expect(engine.dropAt(210, 12_000)).toBe(false)
+
+    engine.setPaused(false, 12_000)
+    engine.step(12_016)
+    expect(matter.api.Engine.update).toHaveBeenLastCalledWith(expect.anything(), 1000 / 60)
+    expect(engine.getSnapshot(12_016).now).toBe(2_016)
+    engine.destroy()
+  })
+
+  it('excludes paused real time from the danger threshold', () => {
+    const { engine, events, matterEngine } = startEngine()
+    const danger = starBody(501, 210, { color: 'coral', tier: 1 }, { bornAt: 0, y: 100 })
+    matterEngine.world.bodies.push(danger)
+
+    engine.step(1_000)
+    engine.setPaused(true, 1_100)
+    engine.step(5_000)
+    expect(events.onGameOver).not.toHaveBeenCalled()
+    engine.setPaused(false, 5_000)
+    engine.step(6_399)
+    expect(events.onGameOver).not.toHaveBeenCalled()
+    engine.step(6_401)
+    expect(events.onGameOver).toHaveBeenCalledOnce()
+    expect(events.onSound).toHaveBeenCalledWith({ kind: 'game-over' })
+    expect(engine.getSnapshot(6_401)).toEqual(expect.objectContaining({
+      hasDanger: true,
+      gameOver: true,
+    }))
+    expect(engine.dropAt(210, 7_000)).toBe(false)
+    expect(engine.swapCurrentAndNext()).toBe(false)
+    expect(engine.shake(1, 1)).toBe(false)
+    engine.destroy()
+  })
+})
