@@ -1,5 +1,15 @@
 import assert from 'node:assert/strict'
-import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  access,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -102,6 +112,151 @@ test('does not replace existing config files after AppID validation fails', asyn
       /invalid WeChat Mini Game AppID/,
     )
     assert.equal(await readFile(gamePath, 'utf8'), 'existing-game')
+    assert.equal(await readFile(projectPath, 'utf8'), 'existing-project')
+  })
+})
+
+test('rolls back both config files when the second publication rename fails', async t => {
+  for (const existingTargets of [true, false]) {
+    await t.test(existingTargets ? 'existing targets' : 'no targets', async () => {
+      await withTempDirectory(async root => {
+        const gamePath = join(root, 'game.json')
+        const projectPath = join(root, 'project.config.json')
+        if (existingTargets) {
+          await writeFile(gamePath, 'existing-game')
+          await writeFile(projectPath, 'existing-project')
+        }
+
+        let injected = false
+        const fileSystem = {
+          lstat,
+          mkdir,
+          readFile,
+          rename: async (source, destination) => {
+            if (
+              !injected
+              && source.endsWith('.tmp')
+              && destination === projectPath
+            ) {
+              injected = true
+              throw new Error('injected second publication failure')
+            }
+            await rename(source, destination)
+          },
+          rm,
+          writeFile,
+        }
+
+        await assert.rejects(
+          writeMiniGameConfig(root, {
+            appid: 'wx0123456789abcdef',
+            fileSystem,
+          }),
+          /injected second publication failure/,
+        )
+
+        assert.equal(injected, true)
+        assert.deepEqual(
+          (await readdir(root)).sort(),
+          existingTargets ? ['game.json', 'project.config.json'] : [],
+        )
+        if (existingTargets) {
+          assert.equal(await readFile(gamePath, 'utf8'), 'existing-game')
+          assert.equal(await readFile(projectPath, 'utf8'), 'existing-project')
+        } else {
+          await assert.rejects(access(gamePath))
+          await assert.rejects(access(projectPath))
+        }
+      })
+    })
+  }
+})
+
+test('restores the first old config when staging the second backup fails', async () => {
+  await withTempDirectory(async root => {
+    const gamePath = join(root, 'game.json')
+    const projectPath = join(root, 'project.config.json')
+    await writeFile(gamePath, 'existing-game')
+    await writeFile(projectPath, 'existing-project')
+
+    const fileSystem = {
+      lstat,
+      mkdir,
+      readFile,
+      rename: async (source, destination) => {
+        if (source === projectPath && destination.endsWith('.backup')) {
+          throw new Error('injected second backup failure')
+        }
+        await rename(source, destination)
+      },
+      rm,
+      writeFile,
+    }
+
+    await assert.rejects(
+      writeMiniGameConfig(root, {
+        appid: 'wx0123456789abcdef',
+        fileSystem,
+      }),
+      /injected second backup failure/,
+    )
+
+    assert.deepEqual(
+      (await readdir(root)).sort(),
+      ['game.json', 'project.config.json'],
+    )
+    assert.equal(await readFile(gamePath, 'utf8'), 'existing-game')
+    assert.equal(await readFile(projectPath, 'utf8'), 'existing-project')
+  })
+})
+
+test('preserves the publication error and recoverable backup when rollback fails', async () => {
+  await withTempDirectory(async root => {
+    const gamePath = join(root, 'game.json')
+    const projectPath = join(root, 'project.config.json')
+    await writeFile(gamePath, 'existing-game')
+    await writeFile(projectPath, 'existing-project')
+
+    const fileSystem = {
+      lstat,
+      mkdir,
+      readFile,
+      rename: async (source, destination) => {
+        if (source.endsWith('.tmp') && destination === projectPath) {
+          throw new Error('injected publication failure')
+        }
+        if (source.endsWith('.backup') && destination === gamePath) {
+          throw new Error('injected rollback failure')
+        }
+        await rename(source, destination)
+      },
+      rm,
+      writeFile,
+    }
+
+    let publicationError
+    await assert.rejects(
+      writeMiniGameConfig(root, {
+        appid: 'wx0123456789abcdef',
+        fileSystem,
+      }),
+      error => {
+        publicationError = error
+        return true
+      },
+    )
+
+    assert(publicationError instanceof AggregateError)
+    assert.match(publicationError.message, /publication and rollback failed/)
+    assert.match(publicationError.errors[0].message, /injected publication failure/)
+    assert.match(publicationError.errors[1].message, /injected rollback failure/)
+
+    const entries = (await readdir(root)).sort()
+    assert.equal(entries.some(entry => entry.endsWith('.tmp')), false)
+    const backups = entries.filter(entry => entry.endsWith('.backup'))
+    assert.equal(backups.length, 1)
+    assert.match(backups[0], /^\.game\.json\..+\.backup$/)
+    assert.equal(await readFile(join(root, backups[0]), 'utf8'), 'existing-game')
     assert.equal(await readFile(projectPath, 'utf8'), 'existing-project')
   })
 })
