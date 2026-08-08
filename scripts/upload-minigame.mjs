@@ -11,24 +11,37 @@ const SAFE_PROGRESS_FILES = ['game.js', 'game.json', 'project.config.json']
 const uploadLogContext = new AsyncLocalStorage()
 
 let activeUploadLogContexts = 0
-let originalConsoleMethods
-let uploadConsoleProxies
+let uploadConsoleGates
 
 class SafeUploadError extends Error {}
 
 function installUploadConsoleBoundary() {
   if (activeUploadLogContexts === 0) {
-    originalConsoleMethods = {}
-    uploadConsoleProxies = {}
+    uploadConsoleGates = {}
     for (const method of CONSOLE_METHODS) {
-      const original = console[method]
+      const originalDescriptor = Object.getOwnPropertyDescriptor(console, method)
+      const gate = {
+        originalDescriptor,
+        outsideTarget: console[method],
+      }
       const proxy = function (...args) {
         if (uploadLogContext.getStore() === true) return undefined
-        return original.apply(this, args)
+        const target = gate.outsideTarget
+        return typeof target === 'function' ? target.apply(this, args) : undefined
       }
-      originalConsoleMethods[method] = original
-      uploadConsoleProxies[method] = proxy
-      console[method] = proxy
+      const get = () => proxy
+      const set = value => {
+        gate.outsideTarget = value
+      }
+      gate.get = get
+      gate.set = set
+      uploadConsoleGates[method] = gate
+      Object.defineProperty(console, method, {
+        configurable: originalDescriptor?.configurable ?? true,
+        enumerable: originalDescriptor?.enumerable ?? true,
+        get,
+        set,
+      })
     }
   }
   activeUploadLogContexts += 1
@@ -40,12 +53,21 @@ function installUploadConsoleBoundary() {
     activeUploadLogContexts -= 1
     if (activeUploadLogContexts !== 0) return
     for (const method of CONSOLE_METHODS) {
-      if (console[method] === uploadConsoleProxies[method]) {
-        console[method] = originalConsoleMethods[method]
-      }
+      const gate = uploadConsoleGates[method]
+      const currentDescriptor = Object.getOwnPropertyDescriptor(console, method)
+      if (currentDescriptor?.get !== gate.get || currentDescriptor?.set !== gate.set) continue
+      const descriptor = gate.originalDescriptor
+      const restoredDescriptor = descriptor && 'value' in descriptor
+        ? { ...descriptor, value: gate.outsideTarget }
+        : {
+            configurable: descriptor?.configurable ?? true,
+            enumerable: descriptor?.enumerable ?? true,
+            writable: true,
+            value: gate.outsideTarget,
+          }
+      Object.defineProperty(console, method, restoredDescriptor)
     }
-    originalConsoleMethods = undefined
-    uploadConsoleProxies = undefined
+    uploadConsoleGates = undefined
   }
 }
 
@@ -79,8 +101,8 @@ function writeSafeProgress(logger, update) {
   if (!message) return
   try {
     if (logger === console) {
-      const output = originalConsoleMethods?.log ?? console.log
-      output.call(console, message)
+      const output = uploadConsoleGates?.log.outsideTarget ?? console.log
+      if (typeof output === 'function') output.call(console, message)
     } else if (typeof logger?.log === 'function') {
       logger.log(message)
     }

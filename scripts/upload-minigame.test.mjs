@@ -308,22 +308,164 @@ test('restores logging after a synchronous upload throw and ignores safe logger 
   })
 })
 
-test('keeps concurrent upload logs isolated until the final call restores console', async () => {
+test('keeps assignment replacements outside the upload context while suppressing official logs', async () => {
   await withUploadFixture(async ({ projectPath, privateKeyPath }) => {
-    await withCapturedConsole(async ({ captured, replacements }) => {
+    await withCapturedConsole(async () => {
+      const methods = ['log', 'info', 'debug', 'warn', 'error']
+      const captured = []
+      const replacements = {}
+      const initialDescriptors = Object.fromEntries(methods.map(method => [
+        method,
+        Object.getOwnPropertyDescriptor(console, method),
+      ]))
+      const secretLog = [
+        APP_ID,
+        privateKeyPath,
+        projectPath,
+        PRIVATE_KEY_CONTENT,
+        '1.2.3',
+        '微信首版',
+      ].join(' | ')
+      let uploadStartedResolve
+      let releaseUploadResolve
+      const uploadStarted = new Promise(resolveStarted => {
+        uploadStartedResolve = resolveStarted
+      })
+      const releaseUpload = new Promise(resolveUpload => {
+        releaseUploadResolve = resolveUpload
+      })
+      const ci = {
+        Project: class Project {},
+        upload: async () => {
+          uploadStartedResolve()
+          await releaseUpload
+          for (const method of methods) {
+            console[method](`official ${method}: ${secretLog}`)
+          }
+          return { uploaded: true }
+        },
+      }
+
+      const upload = uploadMiniGame({
+        ci,
+        projectPath,
+        env: validEnvironment(privateKeyPath),
+      })
+      await uploadStarted
+
+      for (const method of methods) {
+        replacements[method] = function (...args) {
+          captured.push({ method, receiver: this, args })
+        }
+        console[method] = replacements[method]
+      }
+      const receiver = { marker: 'outside-receiver' }
+      const outsideArgument = { marker: 'outside-argument' }
+      for (const method of methods) {
+        console[method].call(receiver, 'safe', outsideArgument)
+      }
+
+      releaseUploadResolve()
+      assert.deepEqual(await upload, { uploaded: true })
+      assert.equal(captured.length, methods.length)
+      for (const [index, method] of methods.entries()) {
+        assert.equal(captured[index].method, method)
+        assert.equal(captured[index].receiver, receiver)
+        assert.deepEqual(captured[index].args, ['safe', outsideArgument])
+        assert.equal(console[method], replacements[method])
+        const descriptor = Object.getOwnPropertyDescriptor(console, method)
+        assert.equal(descriptor.get, undefined)
+        assert.equal(descriptor.set, undefined)
+        assert.equal(descriptor.value, replacements[method])
+        assert.equal(descriptor.configurable, initialDescriptors[method].configurable)
+        assert.equal(descriptor.enumerable, initialDescriptors[method].enumerable)
+        assert.equal(descriptor.writable, initialDescriptors[method].writable)
+
+        const nextReplacement = () => undefined
+        console[method] = nextReplacement
+        assert.equal(console[method], nextReplacement)
+      }
+      const rendered = captured.flatMap(entry => entry.args).map(String).join(' ')
+      for (const value of [
+        APP_ID,
+        privateKeyPath,
+        projectPath,
+        PRIVATE_KEY_CONTENT,
+        '1.2.3',
+        '微信首版',
+      ]) {
+        assert.equal(rendered.includes(value), false)
+      }
+    })
+  })
+})
+
+test('preserves a non-function assignment without throwing outside the upload context', async () => {
+  await withUploadFixture(async ({ projectPath, privateKeyPath }) => {
+    await withCapturedConsole(async () => {
+      let uploadStartedResolve
+      let releaseUploadResolve
+      const uploadStarted = new Promise(resolveStarted => {
+        uploadStartedResolve = resolveStarted
+      })
+      const releaseUpload = new Promise(resolveUpload => {
+        releaseUploadResolve = resolveUpload
+      })
+      const ci = {
+        Project: class Project {},
+        upload: async () => {
+          uploadStartedResolve()
+          await releaseUpload
+          console.warn(`official warning ${PRIVATE_KEY_CONTENT}`)
+        },
+      }
+
+      const upload = uploadMiniGame({
+        ci,
+        projectPath,
+        env: validEnvironment(privateKeyPath),
+      })
+      await uploadStarted
+      console.warn = null
+      assert.doesNotThrow(() => console.warn('safe outside warning'))
+      releaseUploadResolve()
+      await upload
+
+      assert.equal(console.warn, null)
+      const descriptor = Object.getOwnPropertyDescriptor(console, 'warn')
+      assert.equal(descriptor.get, undefined)
+      assert.equal(descriptor.set, undefined)
+      assert.equal(descriptor.value, null)
+      const replacement = () => undefined
+      console.warn = replacement
+      assert.equal(console.warn, replacement)
+    })
+  })
+})
+
+test('keeps concurrent assignment gates until the final upload restores the latest target', async () => {
+  await withUploadFixture(async ({ projectPath, privateKeyPath }) => {
+    await withCapturedConsole(async ({ captured }) => {
       const releases = []
       let started = 0
       let allStartedResolve
+      let logged = 0
+      let allLoggedResolve
       const allStarted = new Promise(resolveStarted => {
         allStartedResolve = resolveStarted
+      })
+      const allLogged = new Promise(resolveLogged => {
+        allLoggedResolve = resolveLogged
       })
       const ciFor = index => ({
         Project: class Project {},
         upload: async () => {
           started += 1
-          console.log(`concurrent upload ${index} ${PRIVATE_KEY_CONTENT}`)
           if (started === 2) allStartedResolve()
           await new Promise(resolveUpload => releases[index] = resolveUpload)
+          console.log(`concurrent upload ${index} ${PRIVATE_KEY_CONTENT}`)
+          logged += 1
+          if (logged === 2) allLoggedResolve()
           return { index }
         },
       })
@@ -340,21 +482,34 @@ test('keeps concurrent upload logs isolated until the final call restores consol
       })
       await allStarted
 
+      const replacementCalls = []
+      const replacement = function (...args) {
+        replacementCalls.push({ receiver: this, args })
+      }
+      console.log = replacement
       const receiver = { marker: 'outside-receiver' }
       const outsideArgument = { marker: 'outside-argument' }
-      console.log.call(receiver, 'outside upload context', outsideArgument)
-      assert.equal(captured.length, 1)
-      assert.equal(captured[0].receiver, receiver)
-      assert.deepEqual(captured[0].args, ['outside upload context', outsideArgument])
+      console.log.call(receiver, 'safe', outsideArgument)
+      assert.deepEqual(replacementCalls, [{
+        receiver,
+        args: ['safe', outsideArgument],
+      }])
 
       releases[0]()
       await first
-      assert.notEqual(console.log, replacements.log)
+      const activeDescriptor = Object.getOwnPropertyDescriptor(console, 'log')
+      assert.equal(typeof activeDescriptor.get, 'function')
+      assert.equal(typeof activeDescriptor.set, 'function')
+      assert.notEqual(console.log, replacement)
       releases[1]()
       await second
-      assert.equal(console.log, replacements.log)
+      await allLogged
+      assert.equal(console.log, replacement)
 
-      const rendered = captured.flatMap(entry => entry.args).map(String).join(' ')
+      const rendered = [...captured, ...replacementCalls]
+        .flatMap(entry => entry.args)
+        .map(String)
+        .join(' ')
       assert.equal(rendered.includes(PRIVATE_KEY_CONTENT), false)
     })
   })
