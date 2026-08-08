@@ -1,9 +1,8 @@
 // @vitest-environment node
 
-// @ts-expect-error -- The app build excludes Node types; Vitest supplies this runtime module.
-import { readFile } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BubbleStarEngine } from './BubbleStarEngine'
+import engineSource from './BubbleStarEngine.ts?raw'
 import * as starGeneration from './starGeneration'
 import type { StarKind } from './starConfig'
 
@@ -155,9 +154,8 @@ describe('BubbleStarEngine', () => {
     engine.destroy()
   })
 
-  it('does not depend on browser or WeChat globals', async () => {
-    const source = await readFile(new URL('./BubbleStarEngine.ts', import.meta.url), 'utf8')
-    expect(source).not.toMatch(/\b(window|document|navigator|wx|HTMLCanvasElement|PointerEvent)\b/)
+  it('does not depend on browser or WeChat globals', () => {
+    expect(engineSource).not.toMatch(/\b(window|document|navigator|wx|HTMLCanvasElement|PointerEvent)\b/)
   })
 
   it('labels initial, swapped, and generated next-star updates', () => {
