@@ -216,7 +216,10 @@ if (
     const result = await verifyMiniGameBuild(process.argv[2] ?? 'dist/minigame', {
       expectedAppid: process.env.WECHAT_MINIGAME_APP_ID,
     })
-    console.log(`verified ${result.files.length} mini-game files (${result.totalBytes} bytes, ${result.appid})`)
+    const target = result.appid === 'touristappid'
+      ? 'touristappid'
+      : 'configured AppID'
+    console.log(`verified ${result.files.length} mini-game files (${result.totalBytes} bytes, ${target})`)
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     process.exitCode = 1
