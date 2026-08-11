@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import { VitePWA, type VitePWAOptions } from 'vite-plugin-pwa'
 
 export const pwaOptions = {
@@ -58,6 +58,7 @@ export default defineConfig(({ command, isPreview }) => ({
   test: {
     css: true,
     environment: 'jsdom',
+    exclude: [...configDefaults.exclude, '**/.worktrees/**'],
     setupFiles: ['./src/test/setup.ts'],
   },
 }))

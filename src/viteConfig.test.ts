@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { configDefaults } from 'vitest/config'
 import type { ConfigEnv } from 'vite'
 import config, { pwaOptions } from '../vite.config'
 
@@ -28,6 +29,15 @@ describe('vite deployment base', () => {
 
   it('serves the production preview from the deployed subpath', async () => {
     expect((await resolveConfig('serve', true)).base).toBe('/bubble-star-game/')
+  })
+})
+
+describe('Vitest workspace isolation', () => {
+  it('preserves default exclusions and ignores sibling Git worktrees', async () => {
+    expect((await resolveConfig('serve')).test?.exclude).toEqual([
+      ...configDefaults.exclude,
+      '**/.worktrees/**',
+    ])
   })
 })
 
