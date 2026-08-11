@@ -8,6 +8,12 @@ import {
   type Rect,
 } from './layout'
 
+const overlaps = (left: Rect, right: Rect): boolean =>
+  left.x < right.x + right.width
+  && left.x + left.width > right.x
+  && left.y < right.y + right.height
+  && left.y + left.height > right.y
+
 describe('calculateMiniGameLayout', () => {
   it('keeps the portrait board inside safe content and below the menu', () => {
     const layout = calculateMiniGameLayout({
@@ -113,6 +119,29 @@ describe('calculateMiniGameLayout', () => {
       x: layout.restartButton.x + layout.restartButton.width / 2,
       y: layout.restartButton.y + layout.restartButton.height / 2,
     })).toEqual({ kind: 'restart' })
+
+    const interactiveRegions = [
+      layout.board,
+      layout.swapButton,
+      layout.settingsButton,
+      layout.homeSettingsButton,
+      layout.startButton,
+      layout.closeButton,
+      layout.soundToggle,
+      layout.previewToggle,
+      layout.restartButton,
+    ]
+    for (const region of interactiveRegions) {
+      expect(region.width).toBeGreaterThanOrEqual(44)
+      expect(region.height).toBeGreaterThanOrEqual(44)
+    }
+    expect(overlaps(layout.homeSettingsButton, layout.startButton)).toBe(false)
+    expect(overlaps(layout.swapButton, layout.settingsButton)).toBe(false)
+    expect(overlaps(layout.swapButton, layout.board)).toBe(false)
+    expect(overlaps(layout.settingsButton, layout.board)).toBe(false)
+    expect(overlaps(layout.closeButton, layout.soundToggle)).toBe(false)
+    expect(overlaps(layout.closeButton, layout.previewToggle)).toBe(false)
+    expect(overlaps(layout.soundToggle, layout.previewToggle)).toBe(false)
   })
 })
 
