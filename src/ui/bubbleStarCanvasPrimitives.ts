@@ -97,7 +97,12 @@ export const drawPageBackground = (
     const firstY = rect.y + rect.height * 0.16
     const first = addStops(
       context.createRadialGradient(firstX, firstY, 0, firstX, firstY, radius * 0.32),
-      [[0, 'rgba(125, 211, 252, 0.34)'], [1, 'rgba(125, 211, 252, 0)']],
+      [
+        [0, 'rgba(125, 211, 252, 0.34)'],
+        [0.11, 'rgba(125, 211, 252, 0.34)'],
+        [0.32, 'transparent'],
+        [1, 'transparent'],
+      ],
     )
     context.fillStyle = first
     context.fillRect(rect.x, rect.y, rect.width, rect.height)
@@ -106,7 +111,12 @@ export const drawPageBackground = (
     const secondY = rect.y + rect.height * 0.82
     const second = addStops(
       context.createRadialGradient(secondX, secondY, 0, secondX, secondY, radius * 0.34),
-      [[0, 'rgba(167, 121, 233, 0.30)'], [1, 'rgba(167, 121, 233, 0)']],
+      [
+        [0, 'rgba(167, 121, 233, 0.30)'],
+        [0.12, 'rgba(167, 121, 233, 0.30)'],
+        [0.34, 'transparent'],
+        [1, 'transparent'],
+      ],
     )
     context.fillStyle = second
     context.fillRect(rect.x, rect.y, rect.width, rect.height)
@@ -118,11 +128,19 @@ const pipeGradient = (
   context: Canvas2D,
   rect: CanvasRect,
   colors: readonly [string, string, string],
+  offsets: readonly [number, number, number, number, number, number],
 ): string | object => {
   if (!context.createLinearGradient) return colors[1]
   return addStops(
     context.createLinearGradient(rect.x, rect.y, rect.x + rect.width, rect.y),
-    [[0, colors[0]], [0.36, colors[1]], [1, colors[2]]],
+    [
+      [offsets[0], colors[0]],
+      [offsets[1], colors[0]],
+      [offsets[2], colors[1]],
+      [offsets[3], colors[1]],
+      [offsets[4], colors[2]],
+      [offsets[5], colors[2]],
+    ],
   )
 }
 
@@ -147,7 +165,12 @@ export const drawPipe = (
   }
 
   context.save()
-  context.fillStyle = pipeGradient(context, stem, BUBBLE_STAR_UI_DESIGN.colors.pipeStemStops)
+  context.fillStyle = pipeGradient(
+    context,
+    stem,
+    BUBBLE_STAR_UI_DESIGN.colors.pipeStemStops,
+    [0, 0.18, 0.28, 0.45, 0.58, 1],
+  )
   context.fillRect(stem.x, stem.y, stem.width, stem.height)
   context.strokeStyle = BUBBLE_STAR_UI_DESIGN.colors.pipeDark
   context.lineWidth = BUBBLE_STAR_UI_DESIGN.border.pipe * scale
@@ -162,7 +185,12 @@ export const drawPipe = (
     context,
     mouth,
     5 * scale,
-    pipeGradient(context, mouth, BUBBLE_STAR_UI_DESIGN.colors.pipeMouthStops),
+    pipeGradient(
+      context,
+      mouth,
+      BUBBLE_STAR_UI_DESIGN.colors.pipeMouthStops,
+      [0, 0.16, 0.27, 0.43, 0.58, 1],
+    ),
     BUBBLE_STAR_UI_DESIGN.colors.pipeDark,
     BUBBLE_STAR_UI_DESIGN.border.pipe * scale,
   )

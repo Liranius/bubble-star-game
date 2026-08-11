@@ -14,7 +14,7 @@ const createGradient = (): CanvasGradient2D => ({
 })
 
 const createRecordingContext = () => {
-  const linearGradient = createGradient()
+  const linearGradients = [createGradient(), createGradient()]
   const radialGradients = [createGradient(), createGradient()]
   const context: Canvas2D = {
     arc: vi.fn(),
@@ -36,7 +36,9 @@ const createRecordingContext = () => {
     setTransform: vi.fn(),
     stroke: vi.fn(),
     translate: vi.fn(),
-    createLinearGradient: vi.fn(() => linearGradient),
+    createLinearGradient: vi.fn()
+      .mockReturnValueOnce(linearGradients[0])
+      .mockReturnValueOnce(linearGradients[1]),
     createRadialGradient: vi.fn()
       .mockReturnValueOnce(radialGradients[0])
       .mockReturnValueOnce(radialGradients[1]),
@@ -53,7 +55,7 @@ const createRecordingContext = () => {
     textAlign: 'start',
     textBaseline: 'alphabetic',
   }
-  return { context, linearGradient, radialGradients }
+  return { context, linearGradients, radialGradients }
 }
 
 describe('bubble star Canvas primitives', () => {
@@ -90,8 +92,18 @@ describe('bubble star Canvas primitives', () => {
     drawPageBackground(context, { x: 0, y: 0, width: 390, height: 844 })
 
     expect(context.createRadialGradient).toHaveBeenCalledTimes(2)
-    expect(radialGradients[0].addColorStop).toHaveBeenCalledWith(0, 'rgba(125, 211, 252, 0.34)')
-    expect(radialGradients[1].addColorStop).toHaveBeenCalledWith(0, 'rgba(167, 121, 233, 0.30)')
+    expect(vi.mocked(radialGradients[0].addColorStop).mock.calls).toEqual([
+      [0, 'rgba(125, 211, 252, 0.34)'],
+      [0.11, 'rgba(125, 211, 252, 0.34)'],
+      [0.32, 'transparent'],
+      [1, 'transparent'],
+    ])
+    expect(vi.mocked(radialGradients[1].addColorStop).mock.calls).toEqual([
+      [0, 'rgba(167, 121, 233, 0.30)'],
+      [0.12, 'rgba(167, 121, 233, 0.30)'],
+      [0.34, 'transparent'],
+      [1, 'transparent'],
+    ])
     expect(context.fillRect).toHaveBeenCalledTimes(3)
   })
 
@@ -106,13 +118,27 @@ describe('bubble star Canvas primitives', () => {
   })
 
   it('draws the pipe with the shared green gradient and dark border', () => {
-    const { context, linearGradient } = createRecordingContext()
+    const { context, linearGradients } = createRecordingContext()
 
     drawPipe(context, { x: 100, y: 0, width: 124, height: 93 })
 
-    expect(context.createLinearGradient).toHaveBeenCalled()
-    expect(linearGradient.addColorStop).toHaveBeenCalledWith(0, '#31a95d')
-    expect(linearGradient.addColorStop).toHaveBeenCalledWith(1, '#3fbd69')
+    expect(context.createLinearGradient).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(linearGradients[0].addColorStop).mock.calls).toEqual([
+      [0, '#31a95d'],
+      [0.18, '#31a95d'],
+      [0.28, '#79e59a'],
+      [0.45, '#79e59a'],
+      [0.58, '#3fbd69'],
+      [1, '#3fbd69'],
+    ])
+    expect(vi.mocked(linearGradients[1].addColorStop).mock.calls).toEqual([
+      [0, '#269b50'],
+      [0.16, '#269b50'],
+      [0.27, '#86eea5'],
+      [0.43, '#86eea5'],
+      [0.58, '#47c872'],
+      [1, '#47c872'],
+    ])
     expect(context.stroke).toHaveBeenCalled()
   })
 
