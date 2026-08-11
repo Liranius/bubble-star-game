@@ -31,11 +31,12 @@ export const resolveMiniGameHit = (
     return contains(layout.restartButton, point) ? { kind: 'restart' } : NONE
   }
 
-  if (contains(layout.settingsButton, point)) return { kind: 'open-settings' }
   if (screen === 'home') {
+    if (contains(layout.homeSettingsButton, point)) return { kind: 'open-settings' }
     return contains(layout.startButton, point) ? { kind: 'start' } : NONE
   }
 
+  if (contains(layout.settingsButton, point)) return { kind: 'open-settings' }
   if (contains(layout.swapButton, point)) return { kind: 'swap' }
   if (contains(layout.board, point)) return { kind: 'board' }
   return NONE

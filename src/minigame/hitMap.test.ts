@@ -12,17 +12,21 @@ const fixtureLayout = (): MiniGameLayout => ({
   safeContent: { x: 8, y: 92, width: 374, height: 710 },
   hud: { x: 8, y: 92, width: 374, height: 80 },
   board: { x: 8, y: 180, width: 374, height: 570 },
+  boardFrame: { x: 3, y: 175, width: 384, height: 580 },
   score: { x: 20, y: 100, width: 80, height: 44 },
   pipe: { x: 150, y: 92, width: 90, height: 80 },
   swapButton: { x: 150, y: 92, width: 90, height: 80 },
   settingsButton: { x: 330, y: 190, width: 44, height: 44 },
   homeCard: { x: 35, y: 210, width: 320, height: 390 },
+  homeSettingsButton: { x: 75, y: 430, width: 240, height: 52 },
   startButton: { x: 95, y: 510, width: 200, height: 56 },
   dialog: { x: 35, y: 250, width: 320, height: 350 },
   closeButton: { x: 315, y: 270, width: 44, height: 44 },
   soundToggle: { x: 75, y: 360, width: 240, height: 52 },
   previewToggle: { x: 75, y: 430, width: 240, height: 52 },
   restartButton: { x: 95, y: 510, width: 200, height: 56 },
+  gameOverScoreCard: { x: 75, y: 350, width: 115, height: 64 },
+  gameOverHighScoreCard: { x: 200, y: 350, width: 115, height: 64 },
 })
 
 describe('resolveMiniGameHit', () => {
@@ -37,15 +41,29 @@ describe('resolveMiniGameHit', () => {
       .toEqual({ kind: 'board' })
   })
 
-  it('only exposes start and settings on home', () => {
+  it('resolves home settings only from the full-width home control', () => {
     const layout = fixtureLayout()
 
     expect(resolveMiniGameHit(layout, 'home', center(layout.startButton)))
       .toEqual({ kind: 'start' })
-    expect(resolveMiniGameHit(layout, 'home', center(layout.settingsButton)))
+    expect(resolveMiniGameHit(layout, 'home', center(layout.homeSettingsButton)))
       .toEqual({ kind: 'open-settings' })
-    expect(resolveMiniGameHit(layout, 'home', center(layout.board)))
+    expect(resolveMiniGameHit(layout, 'home', center(layout.settingsButton)))
       .toEqual({ kind: 'none' })
+    expect(resolveMiniGameHit(layout, 'home', {
+      x: layout.board.x + 10,
+      y: layout.board.y + 10,
+    }))
+      .toEqual({ kind: 'none' })
+  })
+
+  it('resolves playing settings only from the HUD control', () => {
+    const layout = fixtureLayout()
+
+    expect(resolveMiniGameHit(layout, 'playing', center(layout.settingsButton)))
+      .toEqual({ kind: 'open-settings' })
+    expect(resolveMiniGameHit(layout, 'playing', center(layout.homeSettingsButton)))
+      .toEqual({ kind: 'board' })
   })
 
   it('only exposes modal controls while settings are open', () => {
