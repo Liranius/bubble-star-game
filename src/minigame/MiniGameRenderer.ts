@@ -68,7 +68,12 @@ const horizontalGradient = (
 }
 
 const drawDialog = (context: Canvas2D, rect: Rect): void => {
-  fillRoundedPanel(context, { ...rect, y: rect.y + 12 }, DESIGN.radius.dialog, 'rgba(0, 0, 0, 0.18)')
+  fillRoundedPanel(
+    context,
+    { ...rect, y: rect.y + 12 },
+    DESIGN.radius.dialog,
+    DESIGN.shadow.dialog,
+  )
   fillRoundedPanel(
     context,
     rect,
@@ -115,7 +120,7 @@ const drawOption = (
     rect,
     DESIGN.radius.option,
     COLORS.cream,
-    'rgba(40, 51, 95, 0.10)',
+    COLORS.subtleBorder,
     2,
   )
   const checkboxSize = Math.min(26, Math.max(0, rect.height - 16))
@@ -164,7 +169,7 @@ export class MiniGameRenderer {
       context,
       { ...homeCard, y: homeCard.y + 18 * scale },
       DESIGN.radius.homeCard * scale,
-      'rgba(40, 51, 95, 0.14)',
+      DESIGN.shadow.raised,
     )
     fillRoundedPanel(
       context,
@@ -201,9 +206,9 @@ export class MiniGameRenderer {
       homeSettingsButton,
       Math.min(16, homeSettingsButton.height / 2),
       COLORS.cream,
-      'rgba(40, 51, 95, 0.12)',
+      DESIGN.shadow.light,
       4,
-      'rgba(40, 51, 95, 0.10)',
+      COLORS.subtleBorder,
     )
     const homeGearSize = Math.min(20, homeSettingsButton.height * 0.42)
     drawGearIcon(context, {
@@ -233,7 +238,7 @@ export class MiniGameRenderer {
     fillRoundedPanel(context, {
       ...boardFrame,
       y: boardFrame.y + boardShadowOffset,
-    }, boardRadius, 'rgba(40, 51, 95, 0.14)')
+    }, boardRadius, DESIGN.shadow.raised)
     fillRoundedPanel(context, boardFrame, boardRadius, COLORS.paper)
 
     if (view.snapshot && board.width > 0 && board.height > 0) {
@@ -285,7 +290,7 @@ export class MiniGameRenderer {
       ),
       COLORS.settingsShadow,
       4,
-      'rgba(255, 255, 255, 0.75)',
+      COLORS.whiteBorder,
     )
     const gearInset = visualSize * 0.22
     drawGearIcon(context, {
@@ -329,8 +334,21 @@ export class MiniGameRenderer {
       gameOverScoreCard,
       restartButton,
     } = view.layout
+    const dialogScale = Math.max(0, Math.min(
+      1,
+      dialog.width / 320,
+      dialog.height / DESIGN.layout.dialogHeight,
+    ))
     drawDialog(context, dialog)
-    text(context, '游戏结束', centerX(dialog), dialog.y + 54, 32, COLORS.primary, 900)
+    text(
+      context,
+      '游戏结束',
+      centerX(dialog),
+      dialog.y + 54 * dialogScale,
+      32 * dialogScale,
+      COLORS.primary,
+      900,
+    )
     this.drawScoreCard(context, gameOverScoreCard, '本局分数', view.score)
     this.drawScoreCard(context, gameOverHighScoreCard, '最高纪录', view.highScore)
     drawPrimaryButton(context, restartButton, '再玩一次')
@@ -342,9 +360,26 @@ export class MiniGameRenderer {
     label: string,
     value: number,
   ): void {
+    const cardScale = Math.max(0, Math.min(1, rect.width / 135, rect.height / 64))
     fillRoundedPanel(context, rect, 15, COLORS.cream)
-    text(context, label, centerX(rect), rect.y + rect.height * 0.34, 12, COLORS.ink, 800)
-    text(context, String(value), centerX(rect), rect.y + rect.height * 0.7, 24, COLORS.primary, 900)
+    text(
+      context,
+      label,
+      centerX(rect),
+      rect.y + rect.height * 0.34,
+      12 * cardScale,
+      COLORS.ink,
+      800,
+    )
+    text(
+      context,
+      String(value),
+      centerX(rect),
+      rect.y + rect.height * 0.7,
+      24 * cardScale,
+      COLORS.primary,
+      900,
+    )
   }
 
   private drawSettings(context: Canvas2D, view: MiniGameView): void {
@@ -365,7 +400,7 @@ export class MiniGameRenderer {
       closeButton,
       Math.min(12, closeButton.height / 2),
       COLORS.cream,
-      'rgba(40, 51, 95, 0.16)',
+      DESIGN.shadow.control,
       4,
     )
     text(context, '×', centerX(closeButton), centerY(closeButton), 25, COLORS.ink, 500)

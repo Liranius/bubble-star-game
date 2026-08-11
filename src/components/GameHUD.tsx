@@ -36,7 +36,9 @@ export function GameHUD({
         aria-label="设置"
         onClick={onOpenSettings}
       >
-        <SettingsIcon size={25} />
+        <span className="hud-settings-button__face" aria-hidden="true">
+          <SettingsIcon size={25} />
+        </span>
       </button>
     </aside>
   )

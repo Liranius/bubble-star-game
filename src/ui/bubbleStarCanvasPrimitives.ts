@@ -109,47 +109,28 @@ export const drawPageBackground = (
   context.fillRect(rect.x, rect.y, rect.width, rect.height)
 
   if (context.createRadialGradient) {
-    const firstX = rect.x + rect.width * 0.12
-    const firstY = rect.y + rect.height * 0.16
-    const first = addStops(
-      context.createRadialGradient(
-        firstX,
-        firstY,
-        0,
-        firstX,
-        firstY,
-        farthestCornerRadius(rect, firstX, firstY),
-      ),
-      [
-        [0, 'rgba(125, 211, 252, 0.34)'],
-        [0.11, 'rgba(125, 211, 252, 0.34)'],
-        [0.32, 'transparent'],
-        [1, 'transparent'],
-      ],
-    )
-    context.fillStyle = first
-    context.fillRect(rect.x, rect.y, rect.width, rect.height)
-
-    const secondX = rect.x + rect.width * 0.88
-    const secondY = rect.y + rect.height * 0.82
-    const second = addStops(
-      context.createRadialGradient(
-        secondX,
-        secondY,
-        0,
-        secondX,
-        secondY,
-        farthestCornerRadius(rect, secondX, secondY),
-      ),
-      [
-        [0, 'rgba(167, 121, 233, 0.30)'],
-        [0.12, 'rgba(167, 121, 233, 0.30)'],
-        [0.34, 'transparent'],
-        [1, 'transparent'],
-      ],
-    )
-    context.fillStyle = second
-    context.fillRect(rect.x, rect.y, rect.width, rect.height)
+    for (const accent of BUBBLE_STAR_UI_DESIGN.background.accents) {
+      const centerX = rect.x + rect.width * accent.centerX
+      const centerY = rect.y + rect.height * accent.centerY
+      const gradient = addStops(
+        context.createRadialGradient(
+          centerX,
+          centerY,
+          0,
+          centerX,
+          centerY,
+          farthestCornerRadius(rect, centerX, centerY),
+        ),
+        [
+          [0, accent.color],
+          [accent.solidStop, accent.color],
+          [accent.transparentStop, 'transparent'],
+          [1, 'transparent'],
+        ],
+      )
+      context.fillStyle = gradient
+      context.fillRect(rect.x, rect.y, rect.width, rect.height)
+    }
   }
   context.restore()
 }

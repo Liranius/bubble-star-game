@@ -2,11 +2,16 @@ import { BUBBLE_STAR_UI_DESIGN } from './bubbleStarUiDesign'
 
 type BubbleStarCssVariable = `--bubble-star-${string}`
 
-const design = BUBBLE_STAR_UI_DESIGN
 const pipeStemInset = 5
 const pipeStemExtension = 6
 
-export const bubbleStarCssVariables: Readonly<Record<BubbleStarCssVariable, string>> = Object.freeze({
+const percentage = (value: number): string => `${Number((value * 100).toFixed(6))}%`
+
+export const createBubbleStarCssVariables = (
+  design: typeof BUBBLE_STAR_UI_DESIGN = BUBBLE_STAR_UI_DESIGN,
+): Readonly<Record<BubbleStarCssVariable, string>> => {
+  const [blueAccent, purpleAccent] = design.background.accents
+  return Object.freeze({
   '--bubble-star-cream': design.colors.cream,
   '--bubble-star-paper': design.colors.paper,
   '--bubble-star-ink': design.colors.ink,
@@ -28,38 +33,38 @@ export const bubbleStarCssVariables: Readonly<Record<BubbleStarCssVariable, stri
   '--bubble-star-settings-start': design.colors.settingsStops[0],
   '--bubble-star-settings-end': design.colors.settingsStops[1],
   '--bubble-star-settings-shadow': design.colors.settingsShadow,
-  '--bubble-star-page-blue-accent': 'rgb(125 211 252 / 34%)',
-  '--bubble-star-page-purple-accent': 'rgb(167 121 233 / 30%)',
-  '--bubble-star-page-background': `radial-gradient(circle at 12% 16%, rgb(125 211 252 / 34%) 0 11%, transparent 32%), radial-gradient(circle at 88% 82%, rgb(167 121 233 / 30%) 0 12%, transparent 34%), ${design.colors.cream}`,
+  '--bubble-star-page-blue-accent': blueAccent.color,
+  '--bubble-star-page-purple-accent': purpleAccent.color,
+  '--bubble-star-page-background': `radial-gradient(circle at ${percentage(blueAccent.centerX)} ${percentage(blueAccent.centerY)}, ${blueAccent.color} 0 ${percentage(blueAccent.solidStop)}, transparent ${percentage(blueAccent.transparentStop)}), radial-gradient(circle at ${percentage(purpleAccent.centerX)} ${percentage(purpleAccent.centerY)}, ${purpleAccent.color} 0 ${percentage(purpleAccent.solidStop)}, transparent ${percentage(purpleAccent.transparentStop)}), ${design.colors.cream}`,
   '--bubble-star-focus-ring': 'rgb(49 87 44 / 35%)',
   '--bubble-star-primary-focus-ring': 'rgb(113 97 217 / 42%)',
-  '--bubble-star-white-border': 'rgb(255 255 255 / 75%)',
-  '--bubble-star-star-border': 'rgb(255 255 255 / 90%)',
-  '--bubble-star-star-highlight': 'rgb(255 255 255 / 62%)',
-  '--bubble-star-title-highlight': 'rgb(255 255 255 / 65%)',
-  '--bubble-star-subtle-border': 'rgb(40 51 95 / 10%)',
-  '--bubble-star-light-shadow': 'rgb(40 51 95 / 12%)',
-  '--bubble-star-raised-shadow': 'rgb(40 51 95 / 14%)',
-  '--bubble-star-deep-shadow': 'rgb(40 51 95 / 18%)',
-  '--bubble-star-control-shadow': 'rgb(40 51 95 / 16%)',
-  '--bubble-star-dialog-shadow': 'rgb(0 0 0 / 18%)',
-  '--bubble-star-restart-shadow': '#bd4a3d',
-  '--bubble-star-hud-settings-ink': '#31572c',
+  '--bubble-star-white-border': design.colors.whiteBorder,
+  '--bubble-star-star-border': design.colors.starBorder,
+  '--bubble-star-star-highlight': design.colors.starHighlight,
+  '--bubble-star-title-highlight': design.colors.titleHighlight,
+  '--bubble-star-subtle-border': design.colors.subtleBorder,
+  '--bubble-star-light-shadow': design.shadow.light,
+  '--bubble-star-raised-shadow': design.shadow.raised,
+  '--bubble-star-deep-shadow': design.shadow.deep,
+  '--bubble-star-control-shadow': design.shadow.control,
+  '--bubble-star-dialog-shadow': design.shadow.dialog,
+  '--bubble-star-restart-shadow': design.shadow.restart,
+  '--bubble-star-hud-settings-ink': design.colors.hudSettingsInk,
   '--bubble-star-pipe-stem-background': `linear-gradient(90deg, ${design.colors.pipeStemStops[0]} 0 18%, ${design.colors.pipeStemStops[1]} 28% 45%, ${design.colors.pipeStemStops[2]} 58% 100%)`,
   '--bubble-star-pipe-mouth-background': `linear-gradient(90deg, ${design.colors.pipeMouthStops[0]} 0 16%, ${design.colors.pipeMouthStops[1]} 27% 43%, ${design.colors.pipeMouthStops[2]} 58% 100%)`,
   '--bubble-star-settings-background': `linear-gradient(145deg, ${design.colors.settingsStops[0]}, ${design.colors.settingsStops[1]})`,
-  '--bubble-star-home-shadow': '0 18px 0 rgb(40 51 95 / 14%), 0 24px 44px rgb(40 51 95 / 18%)',
-  '--bubble-star-game-shadow': '0 12px 0 rgb(40 51 95 / 14%), 0 18px 34px rgb(40 51 95 / 18%)',
-  '--bubble-star-mobile-game-shadow': '0 7px 0 rgb(40 51 95 / 14%)',
-  '--bubble-star-dialog-shadow-raised': '0 12px 0 rgb(0 0 0 / 18%)',
+  '--bubble-star-home-shadow': `0 18px 0 ${design.shadow.raised}, 0 24px 44px ${design.shadow.deep}`,
+  '--bubble-star-game-shadow': `0 12px 0 ${design.shadow.raised}, 0 18px 34px ${design.shadow.deep}`,
+  '--bubble-star-mobile-game-shadow': `0 7px 0 ${design.shadow.raised}`,
+  '--bubble-star-dialog-shadow-raised': `0 12px 0 ${design.shadow.dialog}`,
   '--bubble-star-primary-shadow': `0 6px 0 ${design.colors.primaryDark}`,
   '--bubble-star-settings-shadow-raised': `0 6px 0 ${design.colors.settingsShadow}`,
   '--bubble-star-hud-settings-shadow': `0 4px 0 ${design.colors.settingsShadow}`,
-  '--bubble-star-option-shadow': '0 4px 0 rgb(40 51 95 / 12%)',
-  '--bubble-star-control-shadow-raised': '0 4px 0 rgb(40 51 95 / 16%)',
-  '--bubble-star-subtle-control-shadow': '0 6px 0 rgb(40 51 95 / 16%)',
-  '--bubble-star-restart-shadow-raised': '0 6px 0 #bd4a3d',
-  '--bubble-star-title-shadow': '0 4px 0 rgb(255 255 255 / 65%)',
+  '--bubble-star-option-shadow': `0 4px 0 ${design.shadow.light}`,
+  '--bubble-star-control-shadow-raised': `0 4px 0 ${design.shadow.control}`,
+  '--bubble-star-subtle-control-shadow': `0 6px 0 ${design.shadow.control}`,
+  '--bubble-star-restart-shadow-raised': `0 6px 0 ${design.shadow.restart}`,
+  '--bubble-star-title-shadow': `0 4px 0 ${design.colors.titleHighlight}`,
   '--bubble-star-font-family': design.fontFamily,
   '--bubble-star-min-page-width': '320px',
   '--bubble-star-min-hit-size': `${design.control.minimumHitSize}px`,
@@ -103,4 +108,7 @@ export const bubbleStarCssVariables: Readonly<Record<BubbleStarCssVariable, stri
   '--bubble-star-update-max-width': '330px',
   '--bubble-star-button-ms': `${design.animation.buttonMs}ms`,
   '--bubble-star-pipe-reveal-ms': `${design.animation.pipeRevealMs}ms`,
-})
+  })
+}
+
+export const bubbleStarCssVariables = createBubbleStarCssVariables()

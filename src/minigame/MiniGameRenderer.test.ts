@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BubbleStarSnapshot } from '../game/BubbleStarEngine'
 import type { Canvas2D, CanvasGradient2D } from '../game/canvas2d'
 import { BUBBLE_STAR_UI_DESIGN } from '../ui/bubbleStarUiDesign'
-import type { MiniGameLayout, Rect } from './layout'
+import { calculateMiniGameLayout, type MiniGameLayout, type Rect } from './layout'
 import { MiniGameRenderer, type MiniGameView } from './MiniGameRenderer'
 
 const rect = (x: number, y: number, width: number, height: number): Rect => ({
@@ -69,17 +69,25 @@ interface FillRectRecord {
   style: string | object
 }
 
+interface TextRecord {
+  value: string
+  x: number
+  y: number
+  font: string
+}
+
 interface Recording {
   fillRects: FillRectRecord[]
   gradients: GradientRecord[]
   paths: PathRecord[]
+  texts: TextRecord[]
 }
 
 const createRecordingContext = ({ gradients = true } = {}): {
   context: Canvas2D
   recording: Recording
 } => {
-  const recording: Recording = { fillRects: [], gradients: [], paths: [] }
+  const recording: Recording = { fillRects: [], gradients: [], paths: [], texts: [] }
   let activePath: PathCommand[] = []
   const context = {
     fillStyle: '',
@@ -122,7 +130,9 @@ const createRecordingContext = ({ gradients = true } = {}): {
       })
     }),
     setLineDash: vi.fn(),
-    fillText: vi.fn(),
+    fillText: vi.fn((value: string, x: number, y: number) => {
+      recording.texts.push({ value, x, y, font: context.font })
+    }),
     shadowOffsetX: 0,
     shadowOffsetY: 0,
   } satisfies Omit<Canvas2D, 'createLinearGradient' | 'createRadialGradient'>
@@ -171,6 +181,29 @@ const pathIsInside = (path: PathRecord, bounds: Rect): boolean => {
     && command.y <= bounds.y + bounds.height
   ))
 }
+
+const textBounds = ({ value, x, y, font }: TextRecord): Rect => {
+  const size = Number(/ ([\d.]+)px /.exec(font)?.[1] ?? 0)
+  const width = [...value].reduce(
+    (total, character) => total + size * (/^[\x00-\x7F]$/.test(character) ? 0.62 : 1),
+    0,
+  )
+  return rect(x - width / 2, y - size / 2, width, size)
+}
+
+const intersects = (left: Rect, right: Rect): boolean => (
+  left.x < right.x + right.width
+  && left.x + left.width > right.x
+  && left.y < right.y + right.height
+  && left.y + left.height > right.y
+)
+
+const fitsInside = (inner: Rect, outer: Rect): boolean => (
+  inner.x >= outer.x
+  && inner.x + inner.width <= outer.x + outer.width
+  && inner.y >= outer.y
+  && inner.y + inner.height <= outer.y + outer.height
+)
 
 describe('MiniGameRenderer', () => {
   it('layers two radial accents over the cream page background', () => {
@@ -342,6 +375,44 @@ describe('MiniGameRenderer', () => {
     ))).toBe(true)
   })
 
+  it('fits game-over typography into the calculated 320x480 mini-game layout', () => {
+    const shortLayout = calculateMiniGameLayout({
+      width: 320,
+      height: 480,
+      pixelRatio: 2,
+      safeArea: { left: 0, top: 20, right: 320, bottom: 460 },
+      menuButton: { left: 230, top: 24, right: 312, bottom: 56 },
+    })
+    const { context, recording } = createRecordingContext()
+    new MiniGameRenderer().render(context, view({
+      layout: shortLayout,
+      screen: 'playing',
+      gameOver: true,
+      score: 123456,
+      highScore: 987654,
+      displayedScore: 987654,
+      snapshot: { ...snapshot, gameOver: true },
+    }))
+
+    const byValue = (value: string) => textBounds(
+      recording.texts.filter(record => record.value === value).at(-1)!,
+    )
+    const title = byValue('游戏结束')
+    const scoreLabel = byValue('本局分数')
+    const scoreValue = byValue('123456')
+    const highLabel = byValue('最高纪录')
+    const highValue = byValue('987654')
+
+    expect(intersects(title, shortLayout.gameOverScoreCard)).toBe(false)
+    expect(intersects(title, shortLayout.gameOverHighScoreCard)).toBe(false)
+    expect(fitsInside(scoreLabel, shortLayout.gameOverScoreCard)).toBe(true)
+    expect(fitsInside(scoreValue, shortLayout.gameOverScoreCard)).toBe(true)
+    expect(intersects(scoreLabel, scoreValue)).toBe(false)
+    expect(fitsInside(highLabel, shortLayout.gameOverHighScoreCard)).toBe(true)
+    expect(fitsInside(highValue, shortLayout.gameOverHighScoreCard)).toBe(true)
+    expect(intersects(highLabel, highValue)).toBe(false)
+  })
+
   it('renders fatal errors after every other overlay', () => {
     const { context } = createRecordingContext()
     new MiniGameRenderer().render(context, view({
@@ -354,6 +425,58 @@ describe('MiniGameRenderer', () => {
 
     const texts = vi.mocked(context.fillText).mock.calls.map(([text]) => text)
     expect(texts.at(-1)).toBe('启动失败')
+  })
+
+  it('reads shared border and shadow colors instead of renderer-local literals', () => {
+    const colors = BUBBLE_STAR_UI_DESIGN.colors as unknown as Record<string, string>
+    const shadow = BUBBLE_STAR_UI_DESIGN.shadow as unknown as Record<string, string>
+    const originals = {
+      whiteBorder: colors.whiteBorder,
+      subtleBorder: colors.subtleBorder,
+      raised: shadow.raised,
+      dialog: shadow.dialog,
+      control: shadow.control,
+    }
+
+    try {
+      Object.assign(colors, {
+        whiteBorder: '#010203',
+        subtleBorder: '#040506',
+      })
+      Object.assign(shadow, {
+        raised: '#070809',
+        dialog: '#0a0b0c',
+        control: '#0d0e0f',
+      })
+
+      const home = createRecordingContext()
+      new MiniGameRenderer().render(home.context, view())
+      expect(home.recording.paths.some(path => path.fill === '#070809')).toBe(true)
+      expect(home.recording.paths.some(path => path.stroke === '#040506')).toBe(true)
+
+      const playing = createRecordingContext()
+      new MiniGameRenderer().render(playing.context, view({
+        screen: 'playing',
+        snapshot: null,
+      }))
+      expect(playing.recording.paths.some(path => path.fill === '#070809')).toBe(true)
+      expect(playing.recording.paths.some(path => path.stroke === '#010203')).toBe(true)
+
+      const settings = createRecordingContext()
+      new MiniGameRenderer().render(settings.context, view({ settingsOpen: true }))
+      expect(settings.recording.paths.some(path => path.fill === '#0a0b0c')).toBe(true)
+      expect(settings.recording.paths.some(path => path.fill === '#0d0e0f')).toBe(true)
+    } finally {
+      Object.assign(colors, {
+        whiteBorder: originals.whiteBorder,
+        subtleBorder: originals.subtleBorder,
+      })
+      Object.assign(shadow, {
+        raised: originals.raised,
+        dialog: originals.dialog,
+        control: originals.control,
+      })
+    }
   })
 
   it('falls back to solid colors when canvas gradients are unavailable', () => {

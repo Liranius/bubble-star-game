@@ -95,7 +95,7 @@ describe('playing layout styles', () => {
     expect(rule('.intro-screen')).toContain('var(--bubble-star-home-radius)')
     expect(rule('.pipe-preview')).toContain('var(--bubble-star-pipe-width)')
     expect(rule('.pipe-preview__stem')).toContain('var(--bubble-star-pipe-stem-background)')
-    expect(rule('.hud-settings-button')).toContain('var(--bubble-star-settings-background)')
+    expect(rule('.hud-settings-button__face')).toContain('var(--bubble-star-settings-background)')
     expect(rule('.game-card')).toContain('var(--bubble-star-game-radius)')
     expect(rule('.settings-overlay')).toContain('var(--bubble-star-modal-overlay)')
     expect(rule('.settings-dialog')).toContain('var(--bubble-star-dialog-max-width)')
@@ -131,6 +131,7 @@ describe('playing layout styles', () => {
     const settingsButton = compact(rule('.settings-button'))
     const dialogHeader = compact(rule('.settings-dialog header'))
     const dialogClose = compact(rule('.settings-dialog header button'))
+    const dialogCloseFace = compact(rule('.settings-dialog__close-face'))
 
     expect(documentShell).not.toContain('320px')
     expect(pageShell).toContain('min-width: var(--bubble-star-min-page-width)')
@@ -143,8 +144,10 @@ describe('playing layout styles', () => {
       .toContain('height: calc(var(--pipe-mouth-top) + var(--bubble-star-pipe-stem-extension))')
     expect(settingsButton).toContain('min-height: var(--bubble-star-settings-button-height)')
     expect(dialogHeader).toContain('var(--bubble-star-dialog-header-control-size)')
-    expect(dialogClose).toContain('width: var(--bubble-star-dialog-header-control-size)')
-    expect(dialogClose).toContain('height: var(--bubble-star-dialog-header-control-size)')
+    expect(dialogClose).toContain('width: var(--bubble-star-min-hit-size)')
+    expect(dialogClose).toContain('height: var(--bubble-star-min-hit-size)')
+    expect(dialogCloseFace).toContain('width: var(--bubble-star-dialog-header-control-size)')
+    expect(dialogCloseFace).toContain('height: var(--bubble-star-dialog-header-control-size)')
   })
 
   it('documents the media-query threshold that CSS cannot read from a custom property', () => {
@@ -239,7 +242,7 @@ describe('playing layout styles', () => {
         <div class="game-hud">
           <span class="pipe-preview__mouth"></span>
           <button class="hud-settings-button" type="button">
-            <svg aria-hidden="true"></svg>
+            <span class="hud-settings-button__face"><svg aria-hidden="true"></svg></span>
           </button>
         </div>
       </main>
@@ -247,28 +250,57 @@ describe('playing layout styles', () => {
     const playing = document.querySelector<HTMLElement>('.page-shell--playing')
     const mouth = document.querySelector<HTMLElement>('.pipe-preview__mouth')
     const button = document.querySelector<HTMLElement>('.hud-settings-button')
+    const face = document.querySelector<HTMLElement>('.hud-settings-button__face')
     const icon = document.querySelector<SVGElement>('.hud-settings-button svg')
 
     expect(playing).not.toBeNull()
     expect(mouth).not.toBeNull()
     expect(button).not.toBeNull()
+    expect(face).not.toBeNull()
     expect(icon).not.toBeNull()
 
     const playingStyle = getComputedStyle(playing!)
     const buttonRule = compact(rule('.hud-settings-button'))
     const buttonStyle = getComputedStyle(button!)
     const iconStyle = getComputedStyle(icon!)
+    const faceStyle = getComputedStyle(face!)
 
     expect(playingStyle.getPropertyValue('--pipe-visible-stem').trim())
       .toBe('var(--bubble-star-pipe-visible-stem)')
     expect(buttonRule)
       .toContain('top: calc(var(--pipe-mouth-bottom) - var(--bubble-star-hud-settings-size))')
-    expect(buttonStyle.width).toBe('var(--bubble-star-hud-settings-size)')
-    expect(buttonStyle.height).toBe('var(--bubble-star-hud-settings-size)')
-    expect(buttonStyle.borderRadius).toBe('var(--bubble-star-hud-settings-radius)')
-    expect(buttonStyle.boxShadow).toBe('var(--bubble-star-hud-settings-shadow)')
+    expect(buttonStyle.width).toBe('var(--bubble-star-min-hit-size)')
+    expect(buttonStyle.height).toBe('var(--bubble-star-min-hit-size)')
+    expect(faceStyle.width).toBe('var(--bubble-star-hud-settings-size)')
+    expect(faceStyle.height).toBe('var(--bubble-star-hud-settings-size)')
+    expect(faceStyle.borderRadius).toBe('var(--bubble-star-hud-settings-radius)')
+    expect(faceStyle.boxShadow).toBe('var(--bubble-star-hud-settings-shadow)')
     expect(iconStyle.width).toBe('var(--bubble-star-icon-size)')
     expect(iconStyle.height).toBe('var(--bubble-star-icon-size)')
+  })
+
+  it('keeps the settings close hit target at 44px around its unchanged 40px face', () => {
+    mountStyles(`
+      <section class="game-over-dialog settings-dialog">
+        <header>
+          <svg aria-hidden="true"></svg><h2>设置</h2>
+          <button type="button" aria-label="关闭设置">
+            <span class="settings-dialog__close-face">×</span>
+          </button>
+        </header>
+      </section>
+    `)
+    const close = document.querySelector<HTMLElement>('.settings-dialog header button')
+    const face = document.querySelector<HTMLElement>('.settings-dialog__close-face')
+
+    expect(close).not.toBeNull()
+    expect(face).not.toBeNull()
+    expect(getComputedStyle(close!).width).toBe('var(--bubble-star-min-hit-size)')
+    expect(getComputedStyle(close!).height).toBe('var(--bubble-star-min-hit-size)')
+    expect(getComputedStyle(face!).width)
+      .toBe('var(--bubble-star-dialog-header-control-size)')
+    expect(getComputedStyle(face!).height)
+      .toBe('var(--bubble-star-dialog-header-control-size)')
   })
 
   it('binds the remaining-height grid to the size container and canvas ratio', () => {
