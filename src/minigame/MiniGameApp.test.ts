@@ -233,6 +233,9 @@ describe('MiniGameApp', () => {
     firstFrame(16)
     expect(harness.engines[0].step).toHaveBeenLastCalledWith(epoch + 16)
     expect(harness.engines[0].getSnapshot).toHaveBeenLastCalledWith(epoch + 16)
+    expect(harness.render).toHaveBeenLastCalledWith(expect.objectContaining({
+      now: epoch + 16,
+    }))
 
     harness.setNow(epoch + 32)
     const secondFrame = [...harness.frameCallbacks.values()][0]
@@ -241,19 +244,30 @@ describe('MiniGameApp', () => {
     expect(harness.engines[0].getSnapshot).toHaveBeenLastCalledWith(epoch + 32)
   })
 
-  it('updates next-star reveal ids except for swaps and forwards sound events', () => {
+  it('timestamps generated next stars, preserves swap timing, and forwards sound events', () => {
     const harness = createHarness()
     harness.app.start()
 
+    harness.setNow(150)
     harness.engineEvents[0].onNextStar({ color: 'mint', tier: 2 }, 'initial')
     expect(harness.app.getView()).toMatchObject({
       nextStar: { color: 'mint', tier: 2 },
       nextRevealId: 1,
+      nextRevealStartedAt: 150,
     })
+    harness.setNow(175)
     harness.engineEvents[0].onNextStar({ color: 'sky', tier: 1 }, 'swapped')
     expect(harness.app.getView()).toMatchObject({
       nextStar: { color: 'sky', tier: 1 },
       nextRevealId: 1,
+      nextRevealStartedAt: 150,
+    })
+    harness.setNow(210)
+    harness.engineEvents[0].onNextStar({ color: 'coral', tier: 1 }, 'generated')
+    expect(harness.app.getView()).toMatchObject({
+      nextStar: { color: 'coral', tier: 1 },
+      nextRevealId: 2,
+      nextRevealStartedAt: 210,
     })
     harness.engineEvents[0].onSound({ kind: 'clear' })
     expect(harness.audio.play).toHaveBeenCalledWith({ kind: 'clear' })

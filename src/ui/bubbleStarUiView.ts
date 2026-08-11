@@ -10,7 +10,7 @@ export interface BubbleStarUiViewInput {
   highScore: number
   nextStar: StarKind
   nextRevealId: number
-  nextRevealStartedAt: number
+  nextRevealStartedAt: number | null
   now: number
   settings: GameSettings
   snapshot: BubbleStarSnapshot | null
