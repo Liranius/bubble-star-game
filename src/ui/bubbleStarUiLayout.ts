@@ -223,24 +223,32 @@ export const calculateBubbleStarUiLayout = (
   )
   const homeContent = insetRect(homeCard, 24 * scale)
   const homeGap = 10 * scale
-  const startHeight = Math.min(
-    homeContent.height,
+  const startHeight = Math.max(
+    design.control.minimumHitSize,
     design.control.primaryHeight * scale,
   )
-  const startButton = createRect(
-    homeContent.x + homeContent.width * 0.18,
-    homeContent.y + Math.max(0, homeContent.height - startHeight),
+  const startWidth = Math.max(
+    design.control.minimumHitSize,
     homeContent.width * 0.64,
+  )
+  const startButton = createRect(
+    homeContent.x + (homeContent.width - startWidth) / 2,
+    homeContent.y + Math.max(0, homeContent.height - startHeight),
+    startWidth,
     startHeight,
   )
-  const homeSettingsHeight = Math.min(
-    Math.max(0, startButton.y - homeContent.y - homeGap),
-    Math.max(design.control.minimumHitSize, 48 * scale),
+  const homeSettingsHeight = Math.max(
+    design.control.minimumHitSize,
+    48 * scale,
+  )
+  const homeSettingsWidth = Math.max(
+    design.control.minimumHitSize,
+    homeContent.width,
   )
   const homeSettingsButton = createRect(
-    homeContent.x,
+    homeContent.x + (homeContent.width - homeSettingsWidth) / 2,
     Math.max(homeContent.y, startButton.y - homeGap - homeSettingsHeight),
-    homeContent.width,
+    homeSettingsWidth,
     homeSettingsHeight,
   )
 
@@ -250,10 +258,9 @@ export const calculateBubbleStarUiLayout = (
     Math.min(safeContent.height, design.layout.dialogHeight * scale),
   )
   const dialogContent = insetRect(dialog, 20 * scale)
-  const closeSize = Math.min(
-    Math.max(design.control.minimumHitSize, 40 * scale),
-    dialog.width,
-    dialog.height,
+  const closeSize = Math.max(
+    design.control.minimumHitSize,
+    40 * scale,
   )
   const closeButton = createRect(
     dialog.x + Math.max(0, dialog.width - closeSize - 12 * scale),
@@ -261,30 +268,47 @@ export const calculateBubbleStarUiLayout = (
     closeSize,
     closeSize,
   )
-  const toggleHeight = Math.min(
-    dialogContent.height,
+  const toggleHeight = Math.max(
+    design.control.minimumHitSize,
     design.control.optionHeight * scale,
   )
-  const soundToggle = createRect(
-    dialogContent.x,
-    dialog.y + dialog.height * 0.34,
+  const toggleWidth = Math.max(
+    design.control.minimumHitSize,
     dialogContent.width,
+  )
+  const dialogControlGap = 10 * scale
+  const soundToggleY = Math.max(
+    dialog.y + dialog.height * 0.34,
+    closeButton.y + closeButton.height + dialogControlGap,
+  )
+  const soundToggle = createRect(
+    dialogContent.x + (dialogContent.width - toggleWidth) / 2,
+    soundToggleY,
+    toggleWidth,
     toggleHeight,
+  )
+  const previewToggleY = Math.max(
+    dialog.y + dialog.height * 0.56,
+    soundToggle.y + soundToggle.height + dialogControlGap,
   )
   const previewToggle = createRect(
-    dialogContent.x,
-    dialog.y + dialog.height * 0.56,
-    dialogContent.width,
+    dialogContent.x + (dialogContent.width - toggleWidth) / 2,
+    previewToggleY,
+    toggleWidth,
     toggleHeight,
   )
-  const restartHeight = Math.min(
-    dialogContent.height,
+  const restartHeight = Math.max(
+    design.control.minimumHitSize,
     design.control.primaryHeight * scale,
   )
-  const restartButton = createRect(
-    dialogContent.x,
-    dialogContent.y + Math.max(0, dialogContent.height - restartHeight),
+  const restartWidth = Math.max(
+    design.control.minimumHitSize,
     dialogContent.width,
+  )
+  const restartButton = createRect(
+    dialogContent.x + (dialogContent.width - restartWidth) / 2,
+    dialogContent.y + Math.max(0, dialogContent.height - restartHeight),
+    restartWidth,
     restartHeight,
   )
   const scoreCardGap = Math.min(dialogContent.width, 10 * scale)

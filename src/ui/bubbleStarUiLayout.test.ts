@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { calculateBubbleStarUiLayout } from './bubbleStarUiLayout'
+import {
+  calculateBubbleStarUiLayout,
+  type Rect,
+} from './bubbleStarUiLayout'
+
+const overlaps = (left: Rect, right: Rect): boolean =>
+  left.x < right.x + right.width
+  && left.x + left.width > right.x
+  && left.y < right.y + right.height
+  && left.y + left.height > right.y
 
 describe('calculateBubbleStarUiLayout', () => {
   it('matches the reference mobile structure at 390x844', () => {
@@ -44,5 +53,42 @@ describe('calculateBubbleStarUiLayout', () => {
     expect(layout.gameOverScoreCard.x + layout.gameOverScoreCard.width)
       .toBeLessThan(layout.gameOverHighScoreCard.x)
     expect(layout.gameOverScoreCard.y).toBe(layout.gameOverHighScoreCard.y)
+  })
+
+  it.each([
+    [375, 667, 56],
+    [320, 480, 56],
+  ])('keeps interactive regions accessible and separate at %sx%s', (
+    width,
+    height,
+    topReserved,
+  ) => {
+    const layout = calculateBubbleStarUiLayout({
+      width, height, topReserved,
+      safeInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+    })
+    const interactiveRegions = [
+      layout.board,
+      layout.swapButton,
+      layout.settingsButton,
+      layout.homeSettingsButton,
+      layout.startButton,
+      layout.closeButton,
+      layout.soundToggle,
+      layout.previewToggle,
+      layout.restartButton,
+    ]
+
+    for (const region of interactiveRegions) {
+      expect(region.width).toBeGreaterThanOrEqual(44)
+      expect(region.height).toBeGreaterThanOrEqual(44)
+    }
+    expect(overlaps(layout.homeSettingsButton, layout.startButton)).toBe(false)
+    expect(overlaps(layout.swapButton, layout.settingsButton)).toBe(false)
+    expect(overlaps(layout.swapButton, layout.board)).toBe(false)
+    expect(overlaps(layout.settingsButton, layout.board)).toBe(false)
+    expect(overlaps(layout.closeButton, layout.soundToggle)).toBe(false)
+    expect(overlaps(layout.closeButton, layout.previewToggle)).toBe(false)
+    expect(overlaps(layout.soundToggle, layout.previewToggle)).toBe(false)
   })
 })
