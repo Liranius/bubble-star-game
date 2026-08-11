@@ -151,7 +151,10 @@ if (
     const result = await writeMiniGameConfig(process.argv[2] ?? 'dist/minigame', {
       appid: process.env.WECHAT_MINIGAME_APP_ID,
     })
-    console.log(`wrote WeChat Mini Game config for ${result.appid}`)
+    const target = result.appid === 'touristappid'
+      ? 'touristappid'
+      : 'configured AppID'
+    console.log(`wrote WeChat Mini Game config for ${target}`)
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     process.exitCode = 1
