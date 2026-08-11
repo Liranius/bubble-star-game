@@ -273,6 +273,33 @@ describe('MiniGameApp', () => {
     expect(harness.audio.play).toHaveBeenCalledWith({ kind: 'clear' })
   })
 
+  it('settles a reveal when preview is rapidly disabled and re-enabled without replaying swaps', () => {
+    const harness = createHarness()
+    harness.app.start()
+    harness.setNow(150)
+    harness.engineEvents[0].onNextStar({ color: 'mint', tier: 2 }, 'generated')
+
+    harness.tap(layout.settingsButton)
+    harness.setNow(200)
+    harness.tap(layout.previewToggle, 2)
+    harness.setNow(225)
+    harness.tap(layout.previewToggle, 3)
+
+    expect(harness.app.getView()).toMatchObject({
+      settings: { showNext: true },
+      nextRevealId: 1,
+      nextRevealStartedAt: null,
+    })
+
+    harness.setNow(250)
+    harness.engineEvents[0].onNextStar({ color: 'sky', tier: 1 }, 'swapped')
+    expect(harness.app.getView()).toMatchObject({
+      nextStar: { color: 'sky', tier: 1 },
+      nextRevealId: 1,
+      nextRevealStartedAt: null,
+    })
+  })
+
   it.each([
     ['settings', () => center(layout.settingsButton), 'open-settings'],
     ['swap', () => center(layout.swapButton), 'swap'],

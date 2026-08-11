@@ -207,9 +207,11 @@ export class MiniGameApp {
         })
         break
       case 'toggle-preview':
+        const showNext = !this.view.settings.showNext
+        if (showNext) this.view.nextRevealStartedAt = null
         this.updateSettings({
           ...this.view.settings,
-          showNext: !this.view.settings.showNext,
+          showNext,
         })
         break
       case 'restart':

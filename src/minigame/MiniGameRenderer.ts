@@ -26,6 +26,7 @@ export type MiniGameView = BubbleStarUiView & { layout: MiniGameLayout }
 
 const DESIGN = BUBBLE_STAR_UI_DESIGN
 const COLORS = DESIGN.colors
+const MOBILE_BREAKPOINT = 760
 
 const centerX = (rect: Rect): number => rect.x + rect.width / 2
 const centerY = (rect: Rect): number => rect.y + rect.height / 2
@@ -224,13 +225,16 @@ export class MiniGameRenderer {
   }
 
   private drawPlaying(context: Canvas2D, view: MiniGameView): void {
-    const { board, boardFrame, pipe, score, settingsButton } = view.layout
+    const { board, boardFrame, pipe, score, settingsButton, viewport } = view.layout
+    const mobile = viewport.width <= MOBILE_BREAKPOINT
+    const boardRadius = mobile ? DESIGN.radius.mobileGameCard : DESIGN.radius.gameCard
+    const boardShadowOffset = mobile ? 7 : 12
 
     fillRoundedPanel(context, {
       ...boardFrame,
-      y: boardFrame.y + 12,
-    }, DESIGN.radius.gameCard, 'rgba(40, 51, 95, 0.14)')
-    fillRoundedPanel(context, boardFrame, DESIGN.radius.gameCard, COLORS.paper)
+      y: boardFrame.y + boardShadowOffset,
+    }, boardRadius, 'rgba(40, 51, 95, 0.14)')
+    fillRoundedPanel(context, boardFrame, boardRadius, COLORS.paper)
 
     if (view.snapshot && board.width > 0 && board.height > 0) {
       context.save()
