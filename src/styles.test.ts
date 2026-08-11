@@ -118,6 +118,38 @@ describe('playing layout styles', () => {
     expect(body).toContain('min-height: 100vh')
     expect(dynamicBody).toContain('min-height: 100dvh')
     expect(dynamicPlaying).toContain('height: 100dvh')
+    expect(dynamicPlaying).toContain('min-height: 100dvh')
+  })
+
+  it('sources shared shell, pipe, max-width, and control geometry from the contract', () => {
+    const documentShell = compact(rule('html,\nbody,\n#root'))
+    const pageShell = compact(rule('.page-shell'))
+    const playing = compact(rule('.page-shell--playing'))
+    const appShell = compact(rule('.page-shell--playing .app-shell'))
+    const score = compact(rule('.hud-score'))
+    const stem = compact(rule('.pipe-preview__stem'))
+    const settingsButton = compact(rule('.settings-button'))
+    const dialogHeader = compact(rule('.settings-dialog header'))
+    const dialogClose = compact(rule('.settings-dialog header button'))
+
+    expect(documentShell).not.toContain('320px')
+    expect(pageShell).toContain('min-width: var(--bubble-star-min-page-width)')
+    expect(playing).toContain('--pipe-visible-stem: var(--bubble-star-pipe-visible-stem)')
+    expect(playing).toContain('--hud-height: calc(var(--safe-top) + var(--bubble-star-hud-height))')
+    expect(appShell).toContain('width: min(100%, var(--bubble-star-app-max-width))')
+    expect(score).toContain('width: calc(50% - var(--bubble-star-pipe-half-width))')
+    expect(stem).toContain('left: var(--bubble-star-pipe-stem-inset)')
+    expect(stem)
+      .toContain('height: calc(var(--pipe-mouth-top) + var(--bubble-star-pipe-stem-extension))')
+    expect(settingsButton).toContain('min-height: var(--bubble-star-settings-button-height)')
+    expect(dialogHeader).toContain('var(--bubble-star-dialog-header-control-size)')
+    expect(dialogClose).toContain('width: var(--bubble-star-dialog-header-control-size)')
+    expect(dialogClose).toContain('height: var(--bubble-star-dialog-header-control-size)')
+  })
+
+  it('documents the media-query threshold that CSS cannot read from a custom property', () => {
+    expect(styles).toContain('Media queries cannot use CSS custom properties; keep 760px aligned with --bubble-star-app-max-width.')
+    expect(styles).toContain('@media (max-width: 760px)')
   })
 
   it('uses a short pipe stem when the computed top safe area is zero', () => {
@@ -147,7 +179,8 @@ describe('playing layout styles', () => {
 
     const playingStyle = getComputedStyle(playing!)
     expect(playingStyle.getPropertyValue('--safe-top').trim()).toBe('0px')
-    expect(playingStyle.getPropertyValue('--pipe-visible-stem').trim()).toBe('16px')
+    expect(playingStyle.getPropertyValue('--pipe-visible-stem').trim())
+      .toBe('var(--bubble-star-pipe-visible-stem)')
     expect(playingStyle.getPropertyValue('--pipe-mouth-top').trim())
       .toBe('var(--pipe-visible-stem)')
     expect(getComputedStyle(pipe!).inset).toBe('0 auto auto 50%')
@@ -168,7 +201,8 @@ describe('playing layout styles', () => {
       .toContain('--pipe-mouth-top: calc(var(--safe-top) + var(--pipe-visible-stem))')
     expect(enhancedPlaying)
       .toContain('--pipe-mouth-bottom: calc(var(--pipe-mouth-top) + var(--bubble-star-pipe-mouth-height))')
-    expect(enhancedPlaying).toContain('--hud-height: calc(var(--pipe-mouth-bottom) + 58px)')
+    expect(enhancedPlaying)
+      .toContain('--hud-height: calc(var(--safe-top) + var(--bubble-star-hud-height))')
   })
 
   it('occludes true-size bubbles behind one stable pipe', () => {
@@ -179,10 +213,10 @@ describe('playing layout styles', () => {
     const ball = compact(rule('.pipe-preview__ball'))
 
     expect(pipe).toContain('width: var(--bubble-star-pipe-width)')
-    expect(score).toContain('width: calc(50% - 62px)')
+    expect(score).toContain('width: calc(50% - var(--bubble-star-pipe-half-width))')
     expect(ball).toContain('z-index: 3')
     expect(stem).toContain('z-index: 4')
-    expect(stem).toContain('left: 5px')
+    expect(stem).toContain('left: var(--bubble-star-pipe-stem-inset)')
     expect(stem).toContain('width: var(--bubble-star-pipe-stem-width)')
     expect(mouth).toContain('z-index: 5')
     expect(mouth).toContain('width: var(--bubble-star-pipe-width)')
@@ -225,15 +259,16 @@ describe('playing layout styles', () => {
     const buttonStyle = getComputedStyle(button!)
     const iconStyle = getComputedStyle(icon!)
 
-    expect(playingStyle.getPropertyValue('--pipe-visible-stem').trim()).toBe('16px')
+    expect(playingStyle.getPropertyValue('--pipe-visible-stem').trim())
+      .toBe('var(--bubble-star-pipe-visible-stem)')
     expect(buttonRule)
       .toContain('top: calc(var(--pipe-mouth-bottom) - var(--bubble-star-hud-settings-size))')
     expect(buttonStyle.width).toBe('var(--bubble-star-hud-settings-size)')
     expect(buttonStyle.height).toBe('var(--bubble-star-hud-settings-size)')
     expect(buttonStyle.borderRadius).toBe('var(--bubble-star-hud-settings-radius)')
     expect(buttonStyle.boxShadow).toBe('var(--bubble-star-hud-settings-shadow)')
-    expect(iconStyle.width).toBe('20px')
-    expect(iconStyle.height).toBe('20px')
+    expect(iconStyle.width).toBe('var(--bubble-star-icon-size)')
+    expect(iconStyle.height).toBe('var(--bubble-star-icon-size)')
   })
 
   it('binds the remaining-height grid to the size container and canvas ratio', () => {

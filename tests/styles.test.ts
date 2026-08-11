@@ -54,7 +54,8 @@ describe('pipe preview styling', () => {
     const mouth = compact(rule('.pipe-preview__mouth'))
 
     expect(stem).toContain('top: 0')
-    expect(stem).toContain('height: calc(var(--pipe-mouth-top) + 6px)')
+    expect(stem)
+      .toContain('height: calc(var(--pipe-mouth-top) + var(--bubble-star-pipe-stem-extension))')
     expect(stem).toContain('width: var(--bubble-star-pipe-stem-width)')
     expect(mouth).toContain('top: var(--pipe-mouth-top)')
     expect(mouth).toContain('width: var(--bubble-star-pipe-width)')
@@ -93,9 +94,9 @@ describe('responsive interface polish', () => {
     const compactPhone = findBlock(styles, /@media\s*\(\s*max-width\s*:\s*420px\s*\)/)
 
     expect(compact(rule('.settings-button svg', compactPhone)))
-      .toContain('width: 20px')
+      .toContain('width: var(--bubble-star-icon-size)')
     expect(compact(rule('.settings-button svg', compactPhone)))
-      .toContain('height: 20px')
+      .toContain('height: var(--bubble-star-icon-size)')
   })
 
   it('styles native setting checkboxes without removing focus visibility', () => {
@@ -124,7 +125,7 @@ describe('responsive interface polish', () => {
     const mobilePlaying = compact(rule('.page-shell--playing', mobile))
 
     expect(playing).toContain('overflow: hidden')
-    expect(playing).toContain('--hud-height: calc(var(--pipe-mouth-bottom) + 58px)')
+    expect(playing).toContain('--hud-height: calc(var(--safe-top) + var(--bubble-star-hud-height))')
     expect(gameSlot).toContain('container-type: size')
     expect(mobilePlaying)
       .toContain('padding-bottom: max(8px, env(safe-area-inset-bottom))')

@@ -10,7 +10,6 @@
 html,
 body,
 #root {
-  min-width: 320px;
   min-height: 100%;
   margin: 0;
 }
@@ -53,6 +52,7 @@ button:focus-visible {
 
 .page-shell {
   width: 100%;
+  min-width: var(--bubble-star-min-page-width);
   min-height: 100vh;
   margin-inline: auto;
   color: var(--bubble-star-ink);
@@ -140,8 +140,8 @@ button:focus-visible {
 .intro-screen__option svg,
 .settings-button svg {
   display: block;
-  width: 20px;
-  height: 20px;
+  width: var(--bubble-star-icon-size);
+  height: var(--bubble-star-icon-size);
   flex: 0 0 auto;
 }
 
@@ -160,7 +160,7 @@ button:focus-visible {
 
 .intro-screen__start {
   margin-top: clamp(10px, 2vh, 14px);
-  min-width: 180px;
+  min-width: var(--bubble-star-start-min-width);
   min-height: var(--bubble-star-primary-height);
   padding: 12px 24px;
   color: var(--bubble-star-paper);
@@ -170,10 +170,10 @@ button:focus-visible {
 
 .page-shell--playing {
   --safe-top: 0px;
-  --pipe-visible-stem: 16px;
+  --pipe-visible-stem: var(--bubble-star-pipe-visible-stem);
   --pipe-mouth-top: var(--pipe-visible-stem);
   --pipe-mouth-bottom: calc(var(--pipe-mouth-top) + var(--bubble-star-pipe-mouth-height));
-  --hud-height: calc(var(--pipe-mouth-bottom) + 58px);
+  --hud-height: calc(var(--safe-top) + var(--bubble-star-hud-height));
   height: 100vh;
   overflow: hidden;
   padding: 0 16px 16px;
@@ -184,13 +184,14 @@ button:focus-visible {
     --safe-top: env(safe-area-inset-top, 0px);
     --pipe-mouth-top: calc(var(--safe-top) + var(--pipe-visible-stem));
     --pipe-mouth-bottom: calc(var(--pipe-mouth-top) + var(--bubble-star-pipe-mouth-height));
-    --hud-height: calc(var(--pipe-mouth-bottom) + 58px);
+    --hud-height: calc(var(--safe-top) + var(--bubble-star-hud-height));
   }
 }
 
 @supports (height: 100dvh) {
   .page-shell--playing {
     height: 100dvh;
+    min-height: 100dvh;
   }
 }
 
@@ -198,7 +199,7 @@ button:focus-visible {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: var(--hud-height) minmax(0, 1fr);
-  width: min(100%, 760px);
+  width: min(100%, var(--bubble-star-app-max-width));
   height: 100%;
   margin-inline: auto;
   gap: 0;
@@ -234,7 +235,7 @@ button:focus-visible {
   top: var(--safe-top);
   left: 0;
   display: grid;
-  width: calc(50% - 62px);
+  width: calc(50% - var(--bubble-star-pipe-half-width));
   height: calc(var(--pipe-mouth-bottom) - var(--safe-top));
   place-items: center;
 }
@@ -258,9 +259,9 @@ button:focus-visible {
   position: absolute;
   z-index: 4;
   top: 0;
-  left: 5px;
+  left: var(--bubble-star-pipe-stem-inset);
   width: var(--bubble-star-pipe-stem-width);
-  height: calc(var(--pipe-mouth-top) + 6px);
+  height: calc(var(--pipe-mouth-top) + var(--bubble-star-pipe-stem-extension));
   border: var(--bubble-star-pipe-border) solid var(--bubble-star-pipe-dark);
   border-top: 0;
   background: var(--bubble-star-pipe-stem-background);
@@ -356,8 +357,8 @@ button:focus-visible {
 }
 
 .hud-settings-button svg {
-  width: 20px;
-  height: 20px;
+  width: var(--bubble-star-icon-size);
+  height: var(--bubble-star-icon-size);
 }
 
 .pipe-preview__swap,
@@ -376,7 +377,7 @@ button:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 48px;
+  min-height: var(--bubble-star-settings-button-height);
   padding: 10px 18px;
   background: var(--bubble-star-warm-yellow);
   box-shadow: var(--bubble-star-settings-shadow-raised);
@@ -513,7 +514,10 @@ button:focus-visible {
 
 .settings-dialog header {
   display: grid;
-  grid-template-columns: 40px 1fr 40px;
+  grid-template-columns:
+    var(--bubble-star-dialog-header-control-size)
+    1fr
+    var(--bubble-star-dialog-header-control-size);
   align-items: center;
   margin-bottom: 18px;
   color: var(--bubble-star-primary);
@@ -528,8 +532,8 @@ button:focus-visible {
 }
 
 .settings-dialog header button {
-  width: 40px;
-  height: 40px;
+  width: var(--bubble-star-dialog-header-control-size);
+  height: var(--bubble-star-dialog-header-control-size);
   padding: 0;
   color: var(--bubble-star-ink);
   background: var(--bubble-star-cream);
@@ -567,8 +571,8 @@ button:focus-visible {
 
 .settings-option__check {
   display: grid;
-  width: 26px;
-  height: 26px;
+  width: var(--bubble-star-checkbox-size);
+  height: var(--bubble-star-checkbox-size);
   flex: 0 0 auto;
   place-items: center;
   border: var(--bubble-star-pipe-border) solid var(--bubble-star-ink);
@@ -627,6 +631,7 @@ button:focus-visible {
   font-weight: 700;
 }
 
+/* Media queries cannot use CSS custom properties; keep 760px aligned with --bubble-star-app-max-width. */
 @media (max-width: 760px) {
   .page-shell--playing {
     padding-top: 0;
@@ -663,8 +668,8 @@ button:focus-visible {
 
 @media (max-width: 420px) {
   .settings-button svg {
-    width: 20px;
-    height: 20px;
+    width: var(--bubble-star-icon-size);
+    height: var(--bubble-star-icon-size);
   }
 }
 
