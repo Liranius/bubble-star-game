@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import {
   lstat,
   mkdir,
@@ -9,6 +10,7 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { verifyMiniGameBuild } from './verify-minigame-build.mjs'
 
@@ -94,6 +96,22 @@ test('accepts a real expected AppID with hexadecimal letters in either case', as
   const project = JSON.stringify({ ...JSON.parse(projectConfig), appid })
   await withMiniGameBuild(validMiniGameBuild({ 'project.config.json': project }), async root => {
     await assert.doesNotReject(verifyMiniGameBuild(root, { expectedAppid: appid }))
+  })
+})
+
+test('CLI verifies a configured AppID without echoing its value', async () => {
+  const appid = 'wx0123456789abcDEF'
+  const project = JSON.stringify({ ...JSON.parse(projectConfig), appid })
+  await withMiniGameBuild(validMiniGameBuild({ 'project.config.json': project }), async root => {
+    const script = fileURLToPath(new URL('./verify-minigame-build.mjs', import.meta.url))
+    const result = spawnSync(process.execPath, [script, root], {
+      encoding: 'utf8',
+      env: { ...process.env, WECHAT_MINIGAME_APP_ID: appid },
+    })
+
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stdout, /configured AppID/)
+    assert.doesNotMatch(result.stdout, new RegExp(appid, 'i'))
   })
 })
 
