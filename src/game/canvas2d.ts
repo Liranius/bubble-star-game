@@ -1,3 +1,7 @@
+export interface CanvasGradient2D {
+  addColorStop(offset: number, color: string): void
+}
+
 export interface Canvas2D {
   fillStyle: string | object
   font: string
@@ -6,6 +10,8 @@ export interface Canvas2D {
   lineWidth: number
   shadowBlur: number
   shadowColor: string
+  shadowOffsetX?: number
+  shadowOffsetY?: number
   strokeStyle: string | object
   textAlign: string
   textBaseline: string
@@ -20,6 +26,7 @@ export interface Canvas2D {
   closePath(): void
   moveTo(x: number, y: number): void
   lineTo(x: number, y: number): void
+  quadraticCurveTo?(cpx: number, cpy: number, x: number, y: number): void
   arc(
     x: number,
     y: number,
@@ -44,4 +51,18 @@ export interface Canvas2D {
   stroke(): void
   setLineDash(segments: number[]): void
   fillText(text: string, x: number, y: number, maxWidth?: number): void
+  createLinearGradient?(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+  ): CanvasGradient2D
+  createRadialGradient?(
+    x0: number,
+    y0: number,
+    r0: number,
+    x1: number,
+    y1: number,
+    r1: number,
+  ): CanvasGradient2D
 }

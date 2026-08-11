@@ -6,6 +6,11 @@ import type { WxApi } from './wxApi'
 const createContext = () => ({
   setTransform: vi.fn(),
   clearRect: vi.fn(),
+  quadraticCurveTo: vi.fn(),
+  createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+  createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+  shadowOffsetX: 0,
+  shadowOffsetY: 0,
 })
 
 const createWxMock = (pixelRatio = 3) => {
