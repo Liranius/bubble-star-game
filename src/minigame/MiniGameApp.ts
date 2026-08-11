@@ -12,9 +12,10 @@ import { readHighScore, recordHighScore, writeHighScore } from '../game/scoreSto
 import type { StarKind } from '../game/starConfig'
 import { readHasStarted, writeHasStarted } from '../game/visitStorage'
 import type { KeyValueStorage } from '../platform/keyValueStorage'
+import { createBubbleStarUiView } from '../ui/bubbleStarUiView'
 import { resolveMiniGameHit, type MiniGameHitAction, type MiniGameScreen } from './hitMap'
 import { toBoardPoint, type MiniGameLayout } from './layout'
-import type { MiniGameView } from './MiniGameRenderer'
+import type { MiniGameView, MiniGameViewState } from './MiniGameRenderer'
 
 const DEFAULT_NEXT_STAR: StarKind = { color: 'coral', tier: 1 }
 
@@ -43,7 +44,7 @@ export interface MiniGameAppDependencies {
 }
 
 export class MiniGameApp {
-  private view: MiniGameView
+  private view: MiniGameViewState
   private engine: BubbleStarEnginePort | null = null
   private started = false
   private destroyed = false
@@ -68,6 +69,8 @@ export class MiniGameApp {
       highScore: 0,
       nextStar: { ...DEFAULT_NEXT_STAR },
       nextRevealId: 0,
+      nextRevealStartedAt: null,
+      now: dependencies.now(),
       settings: { ...DEFAULT_GAME_SETTINGS },
       snapshot: null,
       fatalError: null,
@@ -158,7 +161,7 @@ export class MiniGameApp {
   }
 
   getView(): MiniGameView {
-    return this.view
+    return this.createView()
   }
 
   private canAcceptTouch(): boolean {
@@ -248,7 +251,10 @@ export class MiniGameApp {
       onNextStar: (star, reason) => {
         if (!this.isCurrentEngine(generation)) return
         this.view.nextStar = { ...star }
-        if (reason !== 'swapped') this.view.nextRevealId += 1
+        if (reason !== 'swapped') {
+          this.view.nextRevealId += 1
+          this.view.nextRevealStartedAt = this.dependencies.now()
+        }
         this.publish()
       },
       onGameOver: () => {
@@ -321,8 +327,17 @@ export class MiniGameApp {
 
   private publish(now = this.dependencies.now()): void {
     if (!this.started || this.destroyed) return
+    this.view.now = now
     this.refreshSnapshot(now)
-    this.dependencies.render(this.view)
+    this.dependencies.render(this.createView())
+  }
+
+  private createView(): MiniGameView {
+    const { layout, ...input } = this.view
+    return {
+      ...createBubbleStarUiView(input),
+      layout,
+    }
   }
 
   private scheduleFrame(): void {

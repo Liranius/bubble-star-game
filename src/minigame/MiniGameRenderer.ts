@@ -1,76 +1,34 @@
 import {
   BUBBLE_STAR_DESIGN_HEIGHT,
   BUBBLE_STAR_DESIGN_WIDTH,
-  type BubbleStarSnapshot,
 } from '../game/BubbleStarEngine'
 import { drawBubbleStarBoard } from '../game/BubbleStarBoardRenderer'
 import type { Canvas2D } from '../game/canvas2d'
-import type { GameSettings } from '../game/gameSettings'
 import { drawBubbleStar } from '../game/starDrawing'
-import type { StarKind } from '../game/starConfig'
+import { getStarTier } from '../game/starConfig'
+import {
+  drawCheckbox,
+  drawGearIcon,
+  drawPageBackground,
+  drawPipe,
+  drawRaisedButton,
+  fillRoundedPanel,
+} from '../ui/bubbleStarCanvasPrimitives'
+import { BUBBLE_STAR_UI_DESIGN } from '../ui/bubbleStarUiDesign'
+import type {
+  BubbleStarUiView,
+  BubbleStarUiViewInput,
+} from '../ui/bubbleStarUiView'
 import type { MiniGameLayout, Rect } from './layout'
 
-export interface MiniGameView {
-  layout: MiniGameLayout
-  screen: 'home' | 'playing'
-  settingsOpen: boolean
-  gameOver: boolean
-  score: number
-  highScore: number
-  nextStar: StarKind
-  nextRevealId: number
-  settings: GameSettings
-  snapshot: BubbleStarSnapshot | null
-  fatalError: string | null
-}
+export type MiniGameViewState = BubbleStarUiViewInput & { layout: MiniGameLayout }
+export type MiniGameView = BubbleStarUiView & { layout: MiniGameLayout }
 
-const COLORS = {
-  background: '#eef3ff',
-  paper: '#fbfcff',
-  ink: '#28335f',
-  muted: 'rgba(40, 51, 95, 0.78)',
-  primary: '#7161d9',
-  primaryDark: '#5747bd',
-  softBlue: '#7dd3fc',
-  boardFrame: '#ffffff',
-  overlay: 'rgba(40, 51, 95, 0.76)',
-} as const
+const DESIGN = BUBBLE_STAR_UI_DESIGN
+const COLORS = DESIGN.colors
 
-const roundRect = (context: Canvas2D, rect: Rect, radius: number): void => {
-  const safeRadius = Math.max(0, Math.min(radius, rect.width / 2, rect.height / 2))
-  const right = rect.x + rect.width
-  const bottom = rect.y + rect.height
-  context.beginPath()
-  context.moveTo(rect.x + safeRadius, rect.y)
-  context.lineTo(right - safeRadius, rect.y)
-  context.arc(right - safeRadius, rect.y + safeRadius, safeRadius, -Math.PI / 2, 0)
-  context.lineTo(right, bottom - safeRadius)
-  context.arc(right - safeRadius, bottom - safeRadius, safeRadius, 0, Math.PI / 2)
-  context.lineTo(rect.x + safeRadius, bottom)
-  context.arc(rect.x + safeRadius, bottom - safeRadius, safeRadius, Math.PI / 2, Math.PI)
-  context.lineTo(rect.x, rect.y + safeRadius)
-  context.arc(rect.x + safeRadius, rect.y + safeRadius, safeRadius, Math.PI, Math.PI * 1.5)
-  context.closePath()
-}
-
-const fillRounded = (
-  context: Canvas2D,
-  rect: Rect,
-  radius: number,
-  fill: string,
-  stroke?: string,
-): void => {
-  context.save()
-  roundRect(context, rect, radius)
-  context.fillStyle = fill
-  context.fill()
-  if (stroke) {
-    context.strokeStyle = stroke
-    context.lineWidth = 2
-    context.stroke()
-  }
-  context.restore()
-}
+const centerX = (rect: Rect): number => rect.x + rect.width / 2
+const centerY = (rect: Rect): number => rect.y + rect.height / 2
 
 const text = (
   context: Canvas2D,
@@ -79,64 +37,100 @@ const text = (
   y: number,
   size: number,
   color: string = COLORS.ink,
-  weight = 600,
+  weight = 700,
 ): void => {
   context.save()
   context.fillStyle = color
-  context.font = `${weight} ${Math.max(10, size)}px system-ui, sans-serif`
+  context.font = `${weight} ${Math.max(10, size)}px ${DESIGN.fontFamily}`
   context.textAlign = 'center'
   context.textBaseline = 'middle'
   context.fillText(value, x, y)
   context.restore()
 }
 
-const centerX = (rect: Rect): number => rect.x + rect.width / 2
-const centerY = (rect: Rect): number => rect.y + rect.height / 2
+const horizontalGradient = (
+  context: Canvas2D,
+  rect: Rect,
+  start: string,
+  end: string,
+): string | object => {
+  if (!context.createLinearGradient) return start
+  const gradient = context.createLinearGradient(
+    rect.x,
+    rect.y,
+    rect.x + rect.width,
+    rect.y + rect.height,
+  )
+  gradient.addColorStop(0, start)
+  gradient.addColorStop(1, end)
+  return gradient
+}
 
-const drawButton = (
+const drawDialog = (context: Canvas2D, rect: Rect): void => {
+  fillRoundedPanel(context, { ...rect, y: rect.y + 12 }, DESIGN.radius.dialog, 'rgba(0, 0, 0, 0.18)')
+  fillRoundedPanel(
+    context,
+    rect,
+    DESIGN.radius.dialog,
+    COLORS.paper,
+    COLORS.warmYellow,
+    DESIGN.border.dialog,
+  )
+}
+
+const drawPrimaryButton = (
   context: Canvas2D,
   rect: Rect,
   label: string,
-  fill = COLORS.primary,
 ): void => {
-  fillRounded(context, rect, Math.min(18, rect.height / 2), fill)
-  text(context, label, centerX(rect), centerY(rect), Math.min(20, rect.height * 0.38), COLORS.paper, 700)
+  const radius = Math.min(18, rect.height / 2)
+  drawRaisedButton(
+    context,
+    rect,
+    radius,
+    COLORS.primary,
+    COLORS.primaryDark,
+    6,
+  )
+  text(
+    context,
+    label,
+    centerX(rect),
+    centerY(rect),
+    Math.min(20, rect.height * 0.38),
+    COLORS.paper,
+    900,
+  )
 }
 
-const drawToggle = (
+const drawOption = (
   context: Canvas2D,
   rect: Rect,
   label: string,
   enabled: boolean,
 ): void => {
-  fillRounded(context, rect, 14, '#f2f5fa', '#d7deea')
+  fillRoundedPanel(
+    context,
+    rect,
+    DESIGN.radius.option,
+    COLORS.cream,
+    'rgba(40, 51, 95, 0.10)',
+    2,
+  )
+  const checkboxSize = Math.min(26, Math.max(0, rect.height - 16))
+  const checkbox = {
+    x: rect.x + 14,
+    y: centerY(rect) - checkboxSize / 2,
+    width: checkboxSize,
+    height: checkboxSize,
+  }
+  drawCheckbox(context, checkbox, enabled)
   context.save()
   context.fillStyle = COLORS.ink
-  context.font = `600 ${Math.max(12, rect.height * 0.3)}px system-ui, sans-serif`
+  context.font = `800 ${Math.min(16, rect.height * 0.3)}px ${DESIGN.fontFamily}`
   context.textAlign = 'left'
   context.textBaseline = 'middle'
-  context.fillText(label, rect.x + 16, centerY(rect))
-  context.restore()
-
-  const track: Rect = {
-    x: rect.x + rect.width - Math.min(58, rect.width * 0.23) - 12,
-    y: centerY(rect) - Math.min(15, rect.height * 0.3),
-    width: Math.min(58, rect.width * 0.23),
-    height: Math.min(30, rect.height * 0.6),
-  }
-  fillRounded(context, track, track.height / 2, enabled ? COLORS.primary : COLORS.softBlue)
-  context.save()
-  context.fillStyle = COLORS.paper
-  context.beginPath()
-  const radius = Math.max(3, track.height / 2 - 3)
-  context.arc(
-    enabled ? track.x + track.width - track.height / 2 : track.x + track.height / 2,
-    centerY(track),
-    radius,
-    0,
-    Math.PI * 2,
-  )
-  context.fill()
+  context.fillText(label, checkbox.x + checkbox.width + 12, centerY(rect))
   context.restore()
 }
 
@@ -144,8 +138,7 @@ export class MiniGameRenderer {
   render(context: Canvas2D, view: MiniGameView): void {
     const { viewport } = view.layout
     context.clearRect(viewport.x, viewport.y, viewport.width, viewport.height)
-    context.fillStyle = COLORS.background
-    context.fillRect(viewport.x, viewport.y, viewport.width, viewport.height)
+    drawPageBackground(context, viewport)
 
     if (view.screen === 'home') {
       this.drawHome(context, view)
@@ -159,42 +152,85 @@ export class MiniGameRenderer {
   }
 
   private drawHome(context: Canvas2D, view: MiniGameView): void {
-    const { homeCard, settingsButton, startButton } = view.layout
-    fillRounded(context, homeCard, 30, COLORS.paper, '#ffffff')
-    const titleY = homeCard.y + homeCard.height * 0.23
-    text(context, '星光碰碰乐', centerX(homeCard), homeCard.y + homeCard.height * 0.1, 15, COLORS.primaryDark, 700)
-    text(context, '气泡星星', centerX(homeCard), titleY, Math.min(38, homeCard.width * 0.12), COLORS.ink, 800)
+    const {
+      homeCard,
+      homeSettingsButton,
+      startButton,
+    } = view.layout
+    const scale = Math.max(0, Math.min(1, homeCard.width / 320, homeCard.height / 390))
+
+    fillRoundedPanel(
+      context,
+      { ...homeCard, y: homeCard.y + 18 * scale },
+      DESIGN.radius.homeCard * scale,
+      'rgba(40, 51, 95, 0.14)',
+    )
+    fillRoundedPanel(
+      context,
+      homeCard,
+      DESIGN.radius.homeCard * scale,
+      COLORS.paperTranslucent,
+      COLORS.paper,
+      DESIGN.border.homeCard * scale,
+    )
+
+    const eyebrow = {
+      x: centerX(homeCard) - 66 * scale,
+      y: homeCard.y + 23 * scale,
+      width: 132 * scale,
+      height: 28 * scale,
+    }
+    fillRoundedPanel(context, eyebrow, eyebrow.height / 2, COLORS.primary)
+    text(context, '星光碰碰乐', centerX(eyebrow), centerY(eyebrow), 13 * scale, COLORS.paper, 900)
+    text(context, '气泡星星', centerX(homeCard), homeCard.y + 88 * scale, 42 * scale, COLORS.ink, 900)
     text(
       context,
       '移动位置，点击投放，同色同阶星星即可合成',
       centerX(homeCard),
-      homeCard.y + homeCard.height * 0.42,
-      Math.min(14, homeCard.width * 0.044),
-      COLORS.muted,
-      500,
-    )
-    text(
-      context,
-      `历史最高分  ${view.highScore}`,
-      centerX(homeCard),
-      homeCard.y + homeCard.height * 0.58,
-      18,
-      COLORS.ink,
+      homeCard.y + 142 * scale,
+      13 * scale,
+      COLORS.mutedInk,
       700,
     )
-    drawButton(context, startButton, '开始游戏')
-    fillRounded(context, settingsButton, settingsButton.height / 2, COLORS.paper, '#d7deea')
-    text(context, '设置', centerX(settingsButton), centerY(settingsButton), Math.min(13, settingsButton.width * 0.28), COLORS.ink, 600)
+    text(context, '历史最高分', centerX(homeCard) - 26 * scale, homeCard.y + 188 * scale, 14 * scale, COLORS.mutedInk, 700)
+    text(context, String(view.highScore), centerX(homeCard) + 58 * scale, homeCard.y + 188 * scale, 20 * scale, COLORS.primary, 900)
+
+    drawRaisedButton(
+      context,
+      homeSettingsButton,
+      Math.min(16, homeSettingsButton.height / 2),
+      COLORS.cream,
+      'rgba(40, 51, 95, 0.12)',
+      4,
+      'rgba(40, 51, 95, 0.10)',
+    )
+    const homeGearSize = Math.min(20, homeSettingsButton.height * 0.42)
+    drawGearIcon(context, {
+      x: centerX(homeSettingsButton) - 38,
+      y: centerY(homeSettingsButton) - homeGearSize / 2,
+      width: homeGearSize,
+      height: homeGearSize,
+    }, COLORS.ink)
+    text(
+      context,
+      '设置',
+      centerX(homeSettingsButton) + 12,
+      centerY(homeSettingsButton),
+      Math.min(15, homeSettingsButton.height * 0.3),
+      COLORS.ink,
+      800,
+    )
+    drawPrimaryButton(context, startButton, '开始游戏')
   }
 
   private drawPlaying(context: Canvas2D, view: MiniGameView): void {
-    const { board, score, pipe, settingsButton } = view.layout
-    fillRounded(context, {
-      x: board.x - 3,
-      y: board.y - 3,
-      width: board.width + 6,
-      height: board.height + 6,
-    }, 16, COLORS.boardFrame)
+    const { board, boardFrame, pipe, score, settingsButton } = view.layout
+
+    fillRoundedPanel(context, {
+      ...boardFrame,
+      y: boardFrame.y + 12,
+    }, DESIGN.radius.gameCard, 'rgba(40, 51, 95, 0.14)')
+    fillRoundedPanel(context, boardFrame, DESIGN.radius.gameCard, COLORS.paper)
 
     if (view.snapshot && board.width > 0 && board.height > 0) {
       context.save()
@@ -207,54 +243,137 @@ export class MiniGameRenderer {
       context.restore()
     }
 
-    fillRounded(context, score, 16, COLORS.paper)
-    text(context, String(Math.max(view.score, view.highScore)), centerX(score), centerY(score), Math.min(28, score.height * 0.45), COLORS.ink, 800)
+    text(
+      context,
+      String(view.displayedScore),
+      centerX(score),
+      centerY(score),
+      Math.min(32, score.height * 0.62),
+      COLORS.primary,
+      900,
+    )
 
-    fillRounded(context, pipe, 18, '#d9e8f7', '#ffffff')
-    if (view.settings.showNext) {
-      const radius = Math.max(0, Math.min(pipe.width, pipe.height) * 0.22)
-      const starScale = radius / 24
-      drawBubbleStar(context, centerX(pipe), centerY(pipe), view.nextStar, 0, 1, starScale)
-    } else {
-      text(context, '下一颗已隐藏', centerX(pipe), centerY(pipe), Math.min(13, pipe.height * 0.18), COLORS.muted, 600)
+    if (view.settings.showNext && pipe.width > 0 && pipe.height > 0) {
+      this.drawNextStar(context, view)
     }
+    drawPipe(context, pipe)
 
-    fillRounded(context, settingsButton, settingsButton.height / 2, COLORS.paper, '#d7deea')
-    text(context, '设置', centerX(settingsButton), centerY(settingsButton), Math.min(13, settingsButton.width * 0.28), COLORS.ink, 600)
+    const visualSize = Math.min(
+      DESIGN.control.hudSettingsVisualSize,
+      settingsButton.width,
+      settingsButton.height,
+    )
+    const visualRect = {
+      x: settingsButton.x + settingsButton.width - visualSize,
+      y: settingsButton.y,
+      width: visualSize,
+      height: visualSize,
+    }
+    drawRaisedButton(
+      context,
+      visualRect,
+      DESIGN.radius.hudSettings,
+      horizontalGradient(
+        context,
+        visualRect,
+        COLORS.settingsStops[0],
+        COLORS.settingsStops[1],
+      ),
+      COLORS.settingsShadow,
+      4,
+      'rgba(255, 255, 255, 0.75)',
+    )
+    const gearInset = visualSize * 0.22
+    drawGearIcon(context, {
+      x: visualRect.x + gearInset,
+      y: visualRect.y + gearInset,
+      width: visualSize - gearInset * 2,
+      height: visualSize - gearInset * 2,
+    }, COLORS.ink)
   }
 
-  private drawOverlay(context: Canvas2D, view: MiniGameView): void {
+  private drawNextStar(context: Canvas2D, view: MiniGameView): void {
+    const { pipe } = view.layout
+    const pipeScale = Math.max(0, Math.min(pipe.width / 124, pipe.height / 35))
+    const diameter = getStarTier(view.nextStar.tier).radius * 2 * pipeScale
+    const offset = view.nextStar.tier === 1 ? diameter / 3 : diameter / 2
+    const restingY = pipe.y + (16 + 19) * pipeScale - offset + diameter / 2
+    const startedAt = view.nextRevealStartedAt
+    const elapsed = startedAt === null ? DESIGN.animation.pipeRevealMs : view.now - startedAt
+    const revealing = elapsed >= 0 && elapsed < DESIGN.animation.pipeRevealMs
+    const progress = Math.min(1, Math.max(0, elapsed / DESIGN.animation.pipeRevealMs))
+
+    context.save()
+    if (revealing) context.translate(0, -diameter * (1 - progress))
+    drawBubbleStar(context, centerX(pipe), restingY, view.nextStar, 0, 1, pipeScale)
+    context.restore()
+  }
+
+  private drawOverlay(context: Canvas2D, view: MiniGameView, color: string): void {
     const { viewport } = view.layout
-    context.fillStyle = COLORS.overlay
+    context.save()
+    context.fillStyle = color
     context.fillRect(viewport.x, viewport.y, viewport.width, viewport.height)
+    context.restore()
   }
 
   private drawGameOver(context: Canvas2D, view: MiniGameView): void {
-    this.drawOverlay(context, view)
-    const { dialog, restartButton } = view.layout
-    fillRounded(context, dialog, 26, COLORS.paper)
-    text(context, '游戏结束', centerX(dialog), dialog.y + dialog.height * 0.2, 30, COLORS.ink, 800)
-    text(context, `本局分数  ${view.score}`, centerX(dialog), dialog.y + dialog.height * 0.42, 19, COLORS.ink, 700)
-    text(context, `最高纪录  ${view.highScore}`, centerX(dialog), dialog.y + dialog.height * 0.56, 19, COLORS.primaryDark, 700)
-    drawButton(context, restartButton, '再玩一次')
+    this.drawOverlay(context, view, COLORS.gameOverOverlay)
+    const {
+      dialog,
+      gameOverHighScoreCard,
+      gameOverScoreCard,
+      restartButton,
+    } = view.layout
+    drawDialog(context, dialog)
+    text(context, '游戏结束', centerX(dialog), dialog.y + 54, 32, COLORS.primary, 900)
+    this.drawScoreCard(context, gameOverScoreCard, '本局分数', view.score)
+    this.drawScoreCard(context, gameOverHighScoreCard, '最高纪录', view.highScore)
+    drawPrimaryButton(context, restartButton, '再玩一次')
+  }
+
+  private drawScoreCard(
+    context: Canvas2D,
+    rect: Rect,
+    label: string,
+    value: number,
+  ): void {
+    fillRoundedPanel(context, rect, 15, COLORS.cream)
+    text(context, label, centerX(rect), rect.y + rect.height * 0.34, 12, COLORS.ink, 800)
+    text(context, String(value), centerX(rect), rect.y + rect.height * 0.7, 24, COLORS.primary, 900)
   }
 
   private drawSettings(context: Canvas2D, view: MiniGameView): void {
-    this.drawOverlay(context, view)
-    const { dialog, closeButton, soundToggle, previewToggle } = view.layout
-    fillRounded(context, dialog, 26, COLORS.paper)
-    text(context, '设置', centerX(dialog), dialog.y + dialog.height * 0.18, 30, COLORS.ink, 800)
-    fillRounded(context, closeButton, closeButton.height / 2, '#eef2f7')
+    this.drawOverlay(context, view, COLORS.modalOverlay)
+    const { closeButton, dialog, previewToggle, soundToggle } = view.layout
+    drawDialog(context, dialog)
+
+    const headerY = dialog.y + 49
+    drawGearIcon(context, {
+      x: dialog.x + 22,
+      y: headerY - 12,
+      width: 24,
+      height: 24,
+    }, COLORS.primary)
+    text(context, '设置', centerX(dialog), headerY, 30, COLORS.primary, 900)
+    drawRaisedButton(
+      context,
+      closeButton,
+      Math.min(12, closeButton.height / 2),
+      COLORS.cream,
+      'rgba(40, 51, 95, 0.16)',
+      4,
+    )
     text(context, '×', centerX(closeButton), centerY(closeButton), 25, COLORS.ink, 500)
-    drawToggle(context, soundToggle, '开启音效', view.settings.soundEnabled)
-    drawToggle(context, previewToggle, '展示下一个', view.settings.showNext)
+    drawOption(context, soundToggle, '开启音效', view.settings.soundEnabled)
+    drawOption(context, previewToggle, '展示下一个', view.settings.showNext)
   }
 
   private drawFatalError(context: Canvas2D, view: MiniGameView): void {
-    this.drawOverlay(context, view)
-    const rect = view.layout.dialog
-    fillRounded(context, rect, 26, COLORS.paper)
-    text(context, '无法启动游戏', centerX(rect), rect.y + rect.height * 0.38, 27, COLORS.primaryDark, 800)
-    text(context, view.fatalError ?? '', centerX(rect), rect.y + rect.height * 0.58, 16, COLORS.ink, 600)
+    this.drawOverlay(context, view, COLORS.modalOverlay)
+    const { dialog } = view.layout
+    drawDialog(context, dialog)
+    text(context, '无法启动游戏', centerX(dialog), dialog.y + dialog.height * 0.38, 27, COLORS.primary, 900)
+    text(context, view.fatalError ?? '', centerX(dialog), dialog.y + dialog.height * 0.58, 16, COLORS.ink, 700)
   }
 }
