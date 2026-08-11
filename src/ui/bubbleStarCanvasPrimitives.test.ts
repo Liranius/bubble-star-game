@@ -92,7 +92,7 @@ describe('bubble star Canvas primitives', () => {
     drawPageBackground(context, { x: 0, y: 0, width: 390, height: 844 })
 
     expect(context.createRadialGradient).toHaveBeenCalledTimes(2)
-    const radialCalls = vi.mocked(context.createRadialGradient).mock.calls
+    const radialCalls = vi.mocked(context.createRadialGradient!).mock.calls
     expect(radialCalls[0][5]).toBeCloseTo(787.661425740781)
     expect(radialCalls[1][5]).toBeCloseTo(772.503052680053)
     expect(vi.mocked(radialGradients[0].addColorStop).mock.calls).toEqual([

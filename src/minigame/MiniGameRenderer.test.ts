@@ -246,6 +246,58 @@ describe('MiniGameRenderer', () => {
     expect(context.translate).toHaveBeenCalledWith(0, -12)
   })
 
+  it('keeps a settled next star at rest after preview is re-enabled', () => {
+    const { context } = createRecordingContext()
+    new MiniGameRenderer().render(context, view({
+      screen: 'playing',
+      snapshot,
+      nextRevealStartedAt: null,
+      now: 225,
+    }))
+
+    const negativeVerticalTranslations = vi.mocked(context.translate).mock.calls.filter(
+      ([x, y]) => x === 0 && y < 0,
+    )
+    expect(negativeVerticalTranslations).toEqual([])
+  })
+
+  it.each([
+    [390, 20, 7],
+    [760, 20, 7],
+    [761, 30, 12],
+  ])('uses the PWA board frame geometry at viewport width %d', (
+    viewportWidth,
+    radius,
+    shadowOffset,
+  ) => {
+    const { context, recording } = createRecordingContext()
+    new MiniGameRenderer().render(context, view({
+      layout: {
+        ...layout,
+        viewport: { ...layout.viewport, width: viewportWidth },
+      },
+      screen: 'playing',
+      snapshot: null,
+    }))
+
+    const boardShadow = recording.paths.find(
+      path => path.fill === 'rgba(40, 51, 95, 0.14)',
+    )
+    const boardPanel = recording.paths.find(
+      path => path.fill === BUBBLE_STAR_UI_DESIGN.colors.paper,
+    )
+    expect(boardShadow?.commands[0]).toEqual({
+      kind: 'moveTo',
+      x: layout.boardFrame.x + radius,
+      y: layout.boardFrame.y + shadowOffset,
+    })
+    expect(boardPanel?.commands[0]).toEqual({
+      kind: 'moveTo',
+      x: layout.boardFrame.x + radius,
+      y: layout.boardFrame.y,
+    })
+  })
+
   it('draws a yellow-bordered settings dialog with two square checkboxes', () => {
     const { context, recording } = createRecordingContext()
     new MiniGameRenderer().render(context, view({ settingsOpen: true }))
