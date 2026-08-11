@@ -83,6 +83,23 @@ export const drawRaisedButton = (
   fillRoundedPanel(context, rect, radius, fill, stroke)
 }
 
+const farthestCornerRadius = (
+  rect: CanvasRect,
+  centerX: number,
+  centerY: number,
+): number => {
+  const left = rect.x
+  const top = rect.y
+  const right = rect.x + rect.width
+  const bottom = rect.y + rect.height
+  return Math.max(
+    Math.hypot(centerX - left, centerY - top),
+    Math.hypot(centerX - right, centerY - top),
+    Math.hypot(centerX - left, centerY - bottom),
+    Math.hypot(centerX - right, centerY - bottom),
+  )
+}
+
 export const drawPageBackground = (
   context: Canvas2D,
   rect: CanvasRect,
@@ -92,11 +109,17 @@ export const drawPageBackground = (
   context.fillRect(rect.x, rect.y, rect.width, rect.height)
 
   if (context.createRadialGradient) {
-    const radius = Math.max(rect.width, rect.height)
     const firstX = rect.x + rect.width * 0.12
     const firstY = rect.y + rect.height * 0.16
     const first = addStops(
-      context.createRadialGradient(firstX, firstY, 0, firstX, firstY, radius * 0.32),
+      context.createRadialGradient(
+        firstX,
+        firstY,
+        0,
+        firstX,
+        firstY,
+        farthestCornerRadius(rect, firstX, firstY),
+      ),
       [
         [0, 'rgba(125, 211, 252, 0.34)'],
         [0.11, 'rgba(125, 211, 252, 0.34)'],
@@ -110,7 +133,14 @@ export const drawPageBackground = (
     const secondX = rect.x + rect.width * 0.88
     const secondY = rect.y + rect.height * 0.82
     const second = addStops(
-      context.createRadialGradient(secondX, secondY, 0, secondX, secondY, radius * 0.34),
+      context.createRadialGradient(
+        secondX,
+        secondY,
+        0,
+        secondX,
+        secondY,
+        farthestCornerRadius(rect, secondX, secondY),
+      ),
       [
         [0, 'rgba(167, 121, 233, 0.30)'],
         [0.12, 'rgba(167, 121, 233, 0.30)'],
