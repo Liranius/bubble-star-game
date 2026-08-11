@@ -23,17 +23,21 @@ const layout: MiniGameLayout = {
   safeContent: rect(0, 0, 400, 800),
   hud: rect(0, 0, 400, 120),
   board: rect(0, 100, 400, 700),
+  boardFrame: rect(0, 100, 400, 700),
   score: rect(0, 0, 100, 100),
   pipe: rect(130, 80, 140, 100),
   swapButton: rect(130, 80, 140, 100),
   settingsButton: rect(350, 90, 50, 50),
   homeCard: rect(40, 180, 320, 400),
+  homeSettingsButton: rect(70, 410, 260, 50),
   startButton: rect(100, 500, 200, 60),
   dialog: rect(40, 200, 320, 360),
   closeButton: rect(310, 210, 40, 40),
   soundToggle: rect(70, 320, 260, 50),
   previewToggle: rect(70, 400, 260, 50),
   restartButton: rect(100, 480, 200, 60),
+  gameOverScoreCard: rect(70, 320, 125, 64),
+  gameOverHighScoreCard: rect(205, 320, 125, 64),
 }
 
 const center = (value: Rect): Point => ({

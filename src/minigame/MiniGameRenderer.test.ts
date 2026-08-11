@@ -16,17 +16,21 @@ const layout: MiniGameLayout = {
   safeContent: rect(8, 100, 374, 736),
   hud: rect(8, 100, 374, 96),
   board: rect(8, 196, 374, 570),
+  boardFrame: rect(8, 196, 374, 570),
   score: rect(8, 100, 90, 80),
   pipe: rect(133, 100, 124, 80),
   swapButton: rect(133, 100, 124, 80),
   settingsButton: rect(338, 100, 44, 44),
   homeCard: rect(35, 250, 320, 390),
+  homeSettingsButton: rect(55, 466, 280, 52),
   startButton: rect(93, 546, 204, 56),
   dialog: rect(35, 270, 320, 350),
   closeButton: rect(299, 282, 44, 44),
   soundToggle: rect(55, 389, 280, 52),
   previewToggle: rect(55, 466, 280, 52),
   restartButton: rect(93, 536, 204, 56),
+  gameOverScoreCard: rect(55, 389, 135, 64),
+  gameOverHighScoreCard: rect(200, 389, 135, 64),
 }
 
 const snapshot: BubbleStarSnapshot = {

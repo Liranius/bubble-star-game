@@ -1,0 +1,366 @@
+import { BUBBLE_STAR_UI_DESIGN } from './bubbleStarUiDesign'
+
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface Point {
+  x: number
+  y: number
+}
+
+export interface BubbleStarUiLayoutInput {
+  width: number
+  height: number
+  safeInsets: {
+    top: number
+    right: number
+    bottom: number
+    left: number
+  }
+  topReserved: number
+}
+
+export interface BubbleStarUiLayout {
+  viewport: Rect
+  safeContent: Rect
+  hud: Rect
+  board: Rect
+  boardFrame: Rect
+  score: Rect
+  pipe: Rect
+  swapButton: Rect
+  settingsButton: Rect
+  homeCard: Rect
+  homeSettingsButton: Rect
+  startButton: Rect
+  dialog: Rect
+  closeButton: Rect
+  soundToggle: Rect
+  previewToggle: Rect
+  restartButton: Rect
+  gameOverScoreCard: Rect
+  gameOverHighScoreCard: Rect
+}
+
+const finiteNonNegative = (value: number): number =>
+  Number.isFinite(value) ? Math.max(0, value) : 0
+
+const createRect = (
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): Rect => ({
+  x: finiteNonNegative(x),
+  y: finiteNonNegative(y),
+  width: finiteNonNegative(width),
+  height: finiteNonNegative(height),
+})
+
+const centeredRect = (
+  container: Rect,
+  width: number,
+  height: number,
+): Rect => createRect(
+  container.x + (container.width - width) / 2,
+  container.y + (container.height - height) / 2,
+  width,
+  height,
+)
+
+const insetRect = (rect: Rect, inset: number): Rect => {
+  const horizontalInset = Math.min(rect.width / 2, finiteNonNegative(inset))
+  const verticalInset = Math.min(rect.height / 2, finiteNonNegative(inset))
+  return createRect(
+    rect.x + horizontalInset,
+    rect.y + verticalInset,
+    rect.width - horizontalInset * 2,
+    rect.height - verticalInset * 2,
+  )
+}
+
+const emptyLayout = (viewport: Rect, safeContent: Rect): BubbleStarUiLayout => {
+  const empty = createRect(safeContent.x, safeContent.y, 0, 0)
+  return {
+    viewport,
+    safeContent,
+    hud: { ...empty },
+    board: { ...empty },
+    boardFrame: { ...empty },
+    score: { ...empty },
+    pipe: { ...empty },
+    swapButton: { ...empty },
+    settingsButton: { ...empty },
+    homeCard: { ...empty },
+    homeSettingsButton: { ...empty },
+    startButton: { ...empty },
+    dialog: { ...empty },
+    closeButton: { ...empty },
+    soundToggle: { ...empty },
+    previewToggle: { ...empty },
+    restartButton: { ...empty },
+    gameOverScoreCard: { ...empty },
+    gameOverHighScoreCard: { ...empty },
+  }
+}
+
+export const calculateBubbleStarUiLayout = (
+  input: BubbleStarUiLayoutInput,
+): BubbleStarUiLayout => {
+  const design = BUBBLE_STAR_UI_DESIGN
+  const width = finiteNonNegative(input.width)
+  const height = finiteNonNegative(input.height)
+  const safeTopInset = finiteNonNegative(input.safeInsets.top)
+  const safeRightInset = finiteNonNegative(input.safeInsets.right)
+  const safeBottomInset = finiteNonNegative(input.safeInsets.bottom)
+  const safeLeftInset = finiteNonNegative(input.safeInsets.left)
+  const topReserved = finiteNonNegative(input.topReserved)
+  const edgeInset = design.layout.edgeInset
+  const viewport = createRect(0, 0, width, height)
+  const safeLeft = Math.min(width, safeLeftInset + edgeInset)
+  const safeTop = Math.min(height, Math.max(safeTopInset, topReserved) + edgeInset)
+  const safeRight = Math.max(
+    safeLeft,
+    Math.min(width, width - safeRightInset - edgeInset),
+  )
+  const safeBottom = Math.max(
+    safeTop,
+    Math.min(height, height - safeBottomInset - edgeInset),
+  )
+  const safeContent = createRect(
+    safeLeft,
+    safeTop,
+    safeRight - safeLeft,
+    safeBottom - safeTop,
+  )
+
+  if (safeContent.width === 0 || safeContent.height === 0) {
+    return emptyLayout(viewport, safeContent)
+  }
+
+  const scale = Math.max(0, Math.min(
+    1,
+    safeContent.width / design.layout.referenceWidth,
+    safeContent.height / design.layout.referenceHeight,
+  ))
+  const hudHeight = design.layout.hudHeight * scale
+  const hud = createRect(
+    safeContent.x,
+    safeContent.y,
+    safeContent.width,
+    Math.min(safeContent.height, hudHeight),
+  )
+  const pipeWidth = Math.min(hud.width, design.layout.pipeWidth * scale)
+  const pipe = createRect(
+    hud.x + (hud.width - pipeWidth) / 2,
+    hud.y,
+    pipeWidth,
+    hud.height,
+  )
+  const score = createRect(
+    hud.x,
+    hud.y,
+    Math.max(0, pipe.x - hud.x - edgeInset),
+    Math.min(
+      hud.height,
+      (design.layout.pipeStemHeight + design.layout.pipeMouthHeight) * scale,
+    ),
+  )
+  const settingsSize = Math.max(
+    design.control.minimumHitSize,
+    design.control.hudSettingsVisualSize * scale,
+  )
+  const settingsButton = createRect(
+    hud.x + Math.max(0, hud.width - settingsSize),
+    hud.y,
+    settingsSize,
+    settingsSize,
+  )
+
+  const boardAreaTop = Math.min(
+    safeContent.y + safeContent.height,
+    hud.y + hud.height + edgeInset,
+  )
+  const boardArea = createRect(
+    safeContent.x,
+    boardAreaTop,
+    safeContent.width,
+    safeContent.y + safeContent.height - boardAreaTop,
+  )
+  const boardBorder = (width <= 420
+    ? design.border.mobileGameCard
+    : design.border.gameCard) * scale
+  const maximumFrameWidth = Math.min(
+    boardArea.width,
+    design.layout.maxGameCardWidth * scale,
+  )
+  const boardScale = Math.max(0, Math.min(
+    Math.max(0, maximumFrameWidth - boardBorder * 2) / design.game.designWidth,
+    Math.max(0, boardArea.height - boardBorder * 2) / design.game.designHeight,
+  ))
+  const boardWidth = design.game.designWidth * boardScale
+  const boardHeight = design.game.designHeight * boardScale
+  const boardFrame = centeredRect(
+    boardArea,
+    boardWidth + boardBorder * 2,
+    boardHeight + boardBorder * 2,
+  )
+  const board = createRect(
+    boardFrame.x + boardBorder,
+    boardFrame.y + boardBorder,
+    boardWidth,
+    boardHeight,
+  )
+
+  const homeCard = centeredRect(
+    safeContent,
+    Math.min(safeContent.width, design.layout.maxHomeWidth * scale),
+    Math.min(safeContent.height, design.layout.homeHeight * scale),
+  )
+  const homeContent = insetRect(homeCard, 24 * scale)
+  const homeGap = 10 * scale
+  const startHeight = Math.min(
+    homeContent.height,
+    design.control.primaryHeight * scale,
+  )
+  const startButton = createRect(
+    homeContent.x + homeContent.width * 0.18,
+    homeContent.y + Math.max(0, homeContent.height - startHeight),
+    homeContent.width * 0.64,
+    startHeight,
+  )
+  const homeSettingsHeight = Math.min(
+    Math.max(0, startButton.y - homeContent.y - homeGap),
+    Math.max(design.control.minimumHitSize, 48 * scale),
+  )
+  const homeSettingsButton = createRect(
+    homeContent.x,
+    Math.max(homeContent.y, startButton.y - homeGap - homeSettingsHeight),
+    homeContent.width,
+    homeSettingsHeight,
+  )
+
+  const dialog = centeredRect(
+    safeContent,
+    Math.min(safeContent.width, design.layout.maxDialogWidth * scale),
+    Math.min(safeContent.height, design.layout.dialogHeight * scale),
+  )
+  const dialogContent = insetRect(dialog, 20 * scale)
+  const closeSize = Math.min(
+    Math.max(design.control.minimumHitSize, 40 * scale),
+    dialog.width,
+    dialog.height,
+  )
+  const closeButton = createRect(
+    dialog.x + Math.max(0, dialog.width - closeSize - 12 * scale),
+    dialog.y + Math.min(12 * scale, Math.max(0, dialog.height - closeSize)),
+    closeSize,
+    closeSize,
+  )
+  const toggleHeight = Math.min(
+    dialogContent.height,
+    design.control.optionHeight * scale,
+  )
+  const soundToggle = createRect(
+    dialogContent.x,
+    dialog.y + dialog.height * 0.34,
+    dialogContent.width,
+    toggleHeight,
+  )
+  const previewToggle = createRect(
+    dialogContent.x,
+    dialog.y + dialog.height * 0.56,
+    dialogContent.width,
+    toggleHeight,
+  )
+  const restartHeight = Math.min(
+    dialogContent.height,
+    design.control.primaryHeight * scale,
+  )
+  const restartButton = createRect(
+    dialogContent.x,
+    dialogContent.y + Math.max(0, dialogContent.height - restartHeight),
+    dialogContent.width,
+    restartHeight,
+  )
+  const scoreCardGap = Math.min(dialogContent.width, 10 * scale)
+  const scoreCardWidth = Math.max(0, (dialogContent.width - scoreCardGap) / 2)
+  const scoreCardY = dialog.y + Math.min(dialog.height, 90 * scale)
+  const scoreCardHeight = Math.min(
+    Math.max(0, restartButton.y - scoreCardY - 20 * scale),
+    64 * scale,
+  )
+  const gameOverScoreCard = createRect(
+    dialogContent.x,
+    scoreCardY,
+    scoreCardWidth,
+    scoreCardHeight,
+  )
+  const gameOverHighScoreCard = createRect(
+    dialogContent.x + scoreCardWidth + scoreCardGap,
+    scoreCardY,
+    scoreCardWidth,
+    scoreCardHeight,
+  )
+
+  return {
+    viewport,
+    safeContent,
+    hud,
+    board,
+    boardFrame,
+    score,
+    pipe,
+    swapButton: { ...pipe },
+    settingsButton,
+    homeCard,
+    homeSettingsButton,
+    startButton,
+    dialog,
+    closeButton,
+    soundToggle,
+    previewToggle,
+    restartButton,
+    gameOverScoreCard,
+    gameOverHighScoreCard,
+  }
+}
+
+export const contains = (rect: Rect, point: Point): boolean =>
+  point.x >= rect.x
+  && point.x <= rect.x + rect.width
+  && point.y >= rect.y
+  && point.y <= rect.y + rect.height
+
+export const toBoardPoint = (
+  layout: BubbleStarUiLayout,
+  point: Point,
+): Point => {
+  const mappedX = layout.board.width === 0
+    ? 0
+    : (point.x - layout.board.x) * BUBBLE_STAR_UI_DESIGN.game.designWidth
+      / layout.board.width
+  const mappedY = layout.board.height === 0
+    ? 0
+    : (point.y - layout.board.y) * BUBBLE_STAR_UI_DESIGN.game.designHeight
+      / layout.board.height
+  const stabilize = (value: number, maximum: number): number => {
+    const nearestInteger = Math.round(value)
+    const tolerance = Number.EPSILON * Math.max(1, maximum) * 4
+    return Math.abs(value - nearestInteger) <= tolerance ? nearestInteger : value
+  }
+  return {
+    x: Math.min(
+      BUBBLE_STAR_UI_DESIGN.game.designWidth,
+      Math.max(0, stabilize(mappedX, BUBBLE_STAR_UI_DESIGN.game.designWidth)),
+    ),
+    y: Math.min(
+      BUBBLE_STAR_UI_DESIGN.game.designHeight,
+      Math.max(0, stabilize(mappedY, BUBBLE_STAR_UI_DESIGN.game.designHeight)),
+    ),
+  }
+}

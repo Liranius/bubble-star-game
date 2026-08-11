@@ -29,6 +29,16 @@ describe('calculateMiniGameLayout', () => {
       layout.safeContent.y + layout.safeContent.height,
     )
     expect(layout.board.width / layout.board.height).toBeCloseTo(420 / 640)
+    expect(layout.boardFrame.x).toBeLessThanOrEqual(layout.board.x)
+    expect(layout.boardFrame.y).toBeLessThanOrEqual(layout.board.y)
+    expect(layout.boardFrame.x + layout.boardFrame.width)
+      .toBeGreaterThanOrEqual(layout.board.x + layout.board.width)
+    expect(layout.homeSettingsButton.x).toBeGreaterThanOrEqual(layout.homeCard.x)
+    expect(layout.homeSettingsButton.x + layout.homeSettingsButton.width)
+      .toBeLessThanOrEqual(layout.homeCard.x + layout.homeCard.width)
+    expect(layout.gameOverScoreCard.x + layout.gameOverScoreCard.width)
+      .toBeLessThan(layout.gameOverHighScoreCard.x)
+    expect(layout.gameOverScoreCard.y).toBe(layout.gameOverHighScoreCard.y)
   })
 
   it('maps viewport touches into design coordinates and clamps outside points', () => {
