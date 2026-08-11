@@ -70,7 +70,9 @@ with a real account requires a registered WeChat Mini Game AppID.
 The Web/PWA build and deployment commands remain unchanged and independent of
 the Mini Game upload path. See the dedicated
 [WeChat Mini Game release guide](docs/wechat-minigame-release.md) for account,
-device-acceptance, credential, upload, review, and publication steps.
+device-acceptance, credential, upload, review, and publication steps, and use
+the [PWA / WeChat Mini Game UI parity acceptance matrix](docs/wechat-minigame-ui-parity-acceptance.md)
+for reproducible two-size visual comparisons.
 
 ## One-time server preparation
 
