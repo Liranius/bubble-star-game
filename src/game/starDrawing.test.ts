@@ -10,12 +10,17 @@ const createContext = () => ({
   fill: vi.fn(),
   lineTo: vi.fn(),
   moveTo: vi.fn(),
+  quadraticCurveTo: vi.fn(),
   restore: vi.fn(),
   rotate: vi.fn(),
   save: vi.fn(),
   scale: vi.fn(),
   stroke: vi.fn(),
   translate: vi.fn(),
+  createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+  createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+  shadowOffsetX: 0,
+  shadowOffsetY: 0,
 }) as unknown as Canvas2D
 
 describe('starDrawing', () => {

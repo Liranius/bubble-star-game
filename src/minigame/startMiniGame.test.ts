@@ -24,6 +24,7 @@ const createContext = () => ({
   closePath: vi.fn(),
   moveTo: vi.fn(),
   lineTo: vi.fn(),
+  quadraticCurveTo: vi.fn(),
   arc: vi.fn(),
   ellipse: vi.fn(),
   clearRect: vi.fn(),
@@ -32,6 +33,10 @@ const createContext = () => ({
   stroke: vi.fn(),
   setLineDash: vi.fn(),
   fillText: vi.fn(),
+  createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+  createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+  shadowOffsetX: 0,
+  shadowOffsetY: 0,
 })
 
 const createWxHarness = () => {

@@ -1,0 +1,151 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { Canvas2D, CanvasGradient2D } from '../game/canvas2d'
+import {
+  drawCheckbox,
+  drawGearIcon,
+  drawPageBackground,
+  drawPipe,
+  drawRaisedButton,
+  fillRoundedPanel,
+} from './bubbleStarCanvasPrimitives'
+
+const createGradient = (): CanvasGradient2D => ({
+  addColorStop: vi.fn(),
+})
+
+const createRecordingContext = () => {
+  const linearGradient = createGradient()
+  const radialGradients = [createGradient(), createGradient()]
+  const context: Canvas2D = {
+    arc: vi.fn(),
+    beginPath: vi.fn(),
+    clearRect: vi.fn(),
+    closePath: vi.fn(),
+    ellipse: vi.fn(),
+    fill: vi.fn(),
+    fillRect: vi.fn(),
+    fillText: vi.fn(),
+    lineTo: vi.fn(),
+    moveTo: vi.fn(),
+    quadraticCurveTo: vi.fn(),
+    restore: vi.fn(),
+    rotate: vi.fn(),
+    save: vi.fn(),
+    scale: vi.fn(),
+    setLineDash: vi.fn(),
+    setTransform: vi.fn(),
+    stroke: vi.fn(),
+    translate: vi.fn(),
+    createLinearGradient: vi.fn(() => linearGradient),
+    createRadialGradient: vi.fn()
+      .mockReturnValueOnce(radialGradients[0])
+      .mockReturnValueOnce(radialGradients[1]),
+    fillStyle: '',
+    font: '',
+    globalAlpha: 1,
+    lineJoin: 'miter',
+    lineWidth: 1,
+    shadowBlur: 0,
+    shadowColor: '',
+    shadowOffsetX: 0,
+    shadowOffsetY: 0,
+    strokeStyle: '',
+    textAlign: 'start',
+    textBaseline: 'alphabetic',
+  }
+  return { context, linearGradient, radialGradients }
+}
+
+describe('bubble star Canvas primitives', () => {
+  it('fills a rounded panel through the portable quadratic path', () => {
+    const { context } = createRecordingContext()
+
+    fillRoundedPanel(context, { x: 10, y: 20, width: 80, height: 40 }, 12, '#fbfcff')
+
+    expect(context.moveTo).toHaveBeenCalledWith(22, 20)
+    expect(context.quadraticCurveTo).toHaveBeenCalledWith(90, 20, 90, 32)
+    expect(context.fill).toHaveBeenCalledOnce()
+  })
+
+  it('draws an offset layer before the raised button face', () => {
+    const { context } = createRecordingContext()
+
+    drawRaisedButton(
+      context,
+      { x: 10, y: 20, width: 80, height: 40 },
+      12,
+      '#7161d9',
+      '#5747bd',
+      6,
+    )
+
+    expect(vi.mocked(context.moveTo).mock.calls[0]).toEqual([22, 26])
+    expect(vi.mocked(context.moveTo).mock.calls[1]).toEqual([22, 20])
+    expect(context.fill).toHaveBeenCalledTimes(2)
+  })
+
+  it('draws the page background with both shared radial accents', () => {
+    const { context, radialGradients } = createRecordingContext()
+
+    drawPageBackground(context, { x: 0, y: 0, width: 390, height: 844 })
+
+    expect(context.createRadialGradient).toHaveBeenCalledTimes(2)
+    expect(radialGradients[0].addColorStop).toHaveBeenCalledWith(0, 'rgba(125, 211, 252, 0.34)')
+    expect(radialGradients[1].addColorStop).toHaveBeenCalledWith(0, 'rgba(167, 121, 233, 0.30)')
+    expect(context.fillRect).toHaveBeenCalledTimes(3)
+  })
+
+  it('falls back to deterministic solid page layers without radial gradients', () => {
+    const { context } = createRecordingContext()
+    context.createRadialGradient = undefined
+
+    drawPageBackground(context, { x: 0, y: 0, width: 390, height: 844 })
+
+    expect(context.fillRect).toHaveBeenCalledTimes(1)
+    expect(context.fillStyle).toBe('#eef3ff')
+  })
+
+  it('draws the pipe with the shared green gradient and dark border', () => {
+    const { context, linearGradient } = createRecordingContext()
+
+    drawPipe(context, { x: 100, y: 0, width: 124, height: 93 })
+
+    expect(context.createLinearGradient).toHaveBeenCalled()
+    expect(linearGradient.addColorStop).toHaveBeenCalledWith(0, '#31a95d')
+    expect(linearGradient.addColorStop).toHaveBeenCalledWith(1, '#3fbd69')
+    expect(context.stroke).toHaveBeenCalled()
+  })
+
+  it('draws the portable normalized gear outline used by Canvas', () => {
+    const { context } = createRecordingContext()
+
+    drawGearIcon(context, { x: 0, y: 0, width: 24, height: 24 }, '#28335f')
+
+    expect(context.moveTo).toHaveBeenCalledWith(10, 2)
+    expect(context.lineTo).toHaveBeenCalledWith(14, 2)
+    expect(context.arc).toHaveBeenCalledWith(12, 12, 2.5, 0, Math.PI * 2)
+  })
+
+  it('scales the normalized gear outline into its destination rectangle', () => {
+    const { context } = createRecordingContext()
+
+    drawGearIcon(context, { x: 20, y: 30, width: 48, height: 12 }, '#28335f')
+
+    expect(context.moveTo).toHaveBeenCalledWith(40, 31)
+    expect(context.lineTo).toHaveBeenCalledWith(48, 31)
+    expect(context.arc).toHaveBeenCalledWith(44, 36, 1.25, 0, Math.PI * 2)
+  })
+
+  it('draws a checked square only when enabled', () => {
+    const checked = createRecordingContext().context
+    const unchecked = createRecordingContext().context
+
+    drawCheckbox(checked, { x: 0, y: 0, width: 26, height: 26 }, true)
+    drawCheckbox(unchecked, { x: 0, y: 0, width: 26, height: 26 }, false)
+
+    expect(vi.mocked(checked.lineTo).mock.calls.length)
+      .toBe(vi.mocked(unchecked.lineTo).mock.calls.length + 2)
+    expect(checked.stroke).toHaveBeenCalledTimes(2)
+    expect(unchecked.stroke).toHaveBeenCalledTimes(1)
+  })
+})
