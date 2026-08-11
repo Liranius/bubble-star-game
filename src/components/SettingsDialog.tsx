@@ -77,7 +77,7 @@ export function SettingsDialog({
           <SettingsIcon />
           <h2 id="settings-title">设置</h2>
           <button ref={closeButtonRef} type="button" aria-label="关闭设置" onClick={onClose}>
-            ×
+            <span className="settings-dialog__close-face" aria-hidden="true">×</span>
           </button>
         </header>
         <div className="settings-dialog__options">

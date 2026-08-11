@@ -38,6 +38,7 @@ describe('SettingsDialog', () => {
     render(<SettingsDialog {...props} />)
     const dialog = screen.getByRole('dialog', { name: '设置' })
     const close = screen.getByRole('button', { name: '关闭设置' })
+    expect(close.querySelector('.settings-dialog__close-face')).toHaveTextContent('×')
     const sound = screen.getByRole('checkbox', { name: '开启音效' })
     const next = screen.getByRole('checkbox', { name: '展示下一个' })
 

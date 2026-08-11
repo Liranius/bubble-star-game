@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Canvas2D, CanvasGradient2D } from '../game/canvas2d'
+import { BUBBLE_STAR_UI_DESIGN } from './bubbleStarUiDesign'
 import {
   drawCheckbox,
   drawGearIcon,
@@ -108,6 +109,33 @@ describe('bubble star Canvas primitives', () => {
       [1, 'transparent'],
     ])
     expect(context.fillRect).toHaveBeenCalledTimes(3)
+  })
+
+  it('reads radial accent colors and stops from the shared contract', () => {
+    const accent = BUBBLE_STAR_UI_DESIGN.background.accents[0] as {
+      color: string
+      solidStop: number
+      transparentStop: number
+    }
+    const original = { ...accent }
+    const { context, radialGradients } = createRecordingContext()
+
+    try {
+      Object.assign(accent, {
+        color: 'rgba(1, 2, 3, 0.40)',
+        solidStop: 0.17,
+        transparentStop: 0.41,
+      })
+      drawPageBackground(context, { x: 0, y: 0, width: 390, height: 844 })
+      expect(vi.mocked(radialGradients[0].addColorStop).mock.calls).toEqual([
+        [0, 'rgba(1, 2, 3, 0.40)'],
+        [0.17, 'rgba(1, 2, 3, 0.40)'],
+        [0.41, 'transparent'],
+        [1, 'transparent'],
+      ])
+    } finally {
+      Object.assign(accent, original)
+    }
   })
 
   it('falls back to deterministic solid page layers without radial gradients', () => {

@@ -345,18 +345,29 @@ button:focus-visible {
   top: calc(var(--pipe-mouth-bottom) - var(--bubble-star-hud-settings-size));
   right: 0;
   display: grid;
+  width: var(--bubble-star-min-hit-size);
+  height: var(--bubble-star-min-hit-size);
+  padding: 0;
+  justify-items: end;
+  align-items: start;
+  color: var(--bubble-star-hud-settings-ink);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.hud-settings-button__face {
+  display: grid;
   width: var(--bubble-star-hud-settings-size);
   height: var(--bubble-star-hud-settings-size);
-  padding: 0;
   place-items: center;
-  color: var(--bubble-star-hud-settings-ink);
   border: var(--bubble-star-pipe-border) solid var(--bubble-star-white-border);
   border-radius: var(--bubble-star-hud-settings-radius);
   background: var(--bubble-star-settings-background);
   box-shadow: var(--bubble-star-hud-settings-shadow);
 }
 
-.hud-settings-button svg {
+.hud-settings-button__face svg {
   width: var(--bubble-star-icon-size);
   height: var(--bubble-star-icon-size);
 }
@@ -532,14 +543,28 @@ button:focus-visible {
 }
 
 .settings-dialog header button {
-  width: var(--bubble-star-dialog-header-control-size);
-  height: var(--bubble-star-dialog-header-control-size);
+  display: grid;
+  width: var(--bubble-star-min-hit-size);
+  height: var(--bubble-star-min-hit-size);
   padding: 0;
+  place-items: center;
+  justify-self: center;
   color: var(--bubble-star-ink);
-  background: var(--bubble-star-cream);
-  box-shadow: var(--bubble-star-control-shadow-raised);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   font-size: 1.6rem;
   line-height: 1;
+}
+
+.settings-dialog__close-face {
+  display: grid;
+  width: var(--bubble-star-dialog-header-control-size);
+  height: var(--bubble-star-dialog-header-control-size);
+  place-items: center;
+  border-radius: var(--bubble-star-pill-radius);
+  background: var(--bubble-star-cream);
+  box-shadow: var(--bubble-star-control-shadow-raised);
 }
 
 .settings-dialog__options {

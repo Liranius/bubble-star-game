@@ -26,4 +26,40 @@ describe('BUBBLE_STAR_UI_DESIGN', () => {
     expect(GEAR_OUTLINE.every(point => point.x >= 0 && point.x <= 24)).toBe(true)
     expect(GEAR_OUTLINE.every(point => point.y >= 0 && point.y <= 24)).toBe(true)
   })
+
+  it('owns cross-renderer accents, translucent borders, and shadow colors', () => {
+    const design = BUBBLE_STAR_UI_DESIGN as typeof BUBBLE_STAR_UI_DESIGN & {
+      background?: { accents: unknown }
+      shadow?: unknown
+    }
+    expect(design.background?.accents).toEqual([
+      {
+        centerX: 0.12,
+        centerY: 0.16,
+        color: 'rgba(125, 211, 252, 0.34)',
+        solidStop: 0.11,
+        transparentStop: 0.32,
+      },
+      {
+        centerX: 0.88,
+        centerY: 0.82,
+        color: 'rgba(167, 121, 233, 0.30)',
+        solidStop: 0.12,
+        transparentStop: 0.34,
+      },
+    ])
+    expect(BUBBLE_STAR_UI_DESIGN.colors).toEqual(expect.objectContaining({
+      whiteBorder: 'rgba(255, 255, 255, 0.75)',
+      starBorder: 'rgba(255, 255, 255, 0.90)',
+      subtleBorder: 'rgba(40, 51, 95, 0.10)',
+    }))
+    expect(design.shadow).toEqual({
+      light: 'rgba(40, 51, 95, 0.12)',
+      raised: 'rgba(40, 51, 95, 0.14)',
+      deep: 'rgba(40, 51, 95, 0.18)',
+      control: 'rgba(40, 51, 95, 0.16)',
+      dialog: 'rgba(0, 0, 0, 0.18)',
+      restart: '#bd4a3d',
+    })
+  })
 })

@@ -15,6 +15,24 @@ export const GEAR_OUTLINE: readonly UiPoint[] = [
 ]
 
 export const BUBBLE_STAR_UI_DESIGN = {
+  background: {
+    accents: [
+      {
+        centerX: 0.12,
+        centerY: 0.16,
+        color: 'rgba(125, 211, 252, 0.34)',
+        solidStop: 0.11,
+        transparentStop: 0.32,
+      },
+      {
+        centerX: 0.88,
+        centerY: 0.82,
+        color: 'rgba(167, 121, 233, 0.30)',
+        solidStop: 0.12,
+        transparentStop: 0.34,
+      },
+    ],
+  },
   colors: {
     cream: '#eef3ff',
     paper: '#fbfcff',
@@ -32,6 +50,20 @@ export const BUBBLE_STAR_UI_DESIGN = {
     pipeMouthStops: ['#269b50', '#86eea5', '#47c872'],
     settingsStops: ['#ffe57f', '#ffc94f'],
     settingsShadow: '#d99c3f',
+    whiteBorder: 'rgba(255, 255, 255, 0.75)',
+    starBorder: 'rgba(255, 255, 255, 0.90)',
+    starHighlight: 'rgba(255, 255, 255, 0.62)',
+    titleHighlight: 'rgba(255, 255, 255, 0.65)',
+    subtleBorder: 'rgba(40, 51, 95, 0.10)',
+    hudSettingsInk: '#31572c',
+  },
+  shadow: {
+    light: 'rgba(40, 51, 95, 0.12)',
+    raised: 'rgba(40, 51, 95, 0.14)',
+    deep: 'rgba(40, 51, 95, 0.18)',
+    control: 'rgba(40, 51, 95, 0.16)',
+    dialog: 'rgba(0, 0, 0, 0.18)',
+    restart: '#bd4a3d',
   },
   control: {
     minimumHitSize: 44,

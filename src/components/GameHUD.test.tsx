@@ -26,7 +26,9 @@ describe('GameHUD', () => {
       name: '交换当前星星与待命星星：葡萄紫 · 三阶',
     })
     const settings = screen.getByRole('button', { name: '设置' })
-    expect(settings.querySelector('svg')).toHaveAttribute('width', '25')
+    const settingsFace = settings.querySelector('.hud-settings-button__face')
+    expect(settingsFace).toBeInTheDocument()
+    expect(settingsFace?.querySelector('svg')).toHaveAttribute('width', '25')
     fireEvent.click(swap)
     fireEvent.click(settings)
     expect(onSwap).toHaveBeenCalledOnce()
