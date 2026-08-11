@@ -3,6 +3,8 @@ import { BUBBLE_STAR_UI_DESIGN } from './bubbleStarUiDesign'
 type BubbleStarCssVariable = `--bubble-star-${string}`
 
 const design = BUBBLE_STAR_UI_DESIGN
+const pipeStemInset = 5
+const pipeStemExtension = 6
 
 export const bubbleStarCssVariables: Readonly<Record<BubbleStarCssVariable, string>> = Object.freeze({
   '--bubble-star-cream': design.colors.cream,
@@ -63,7 +65,12 @@ export const bubbleStarCssVariables: Readonly<Record<BubbleStarCssVariable, stri
   '--bubble-star-min-hit-size': `${design.control.minimumHitSize}px`,
   '--bubble-star-primary-height': `${design.control.primaryHeight}px`,
   '--bubble-star-option-height': `${design.control.optionHeight}px`,
+  '--bubble-star-settings-button-height': '48px',
   '--bubble-star-hud-settings-size': `${design.control.hudSettingsVisualSize}px`,
+  '--bubble-star-dialog-header-control-size': '40px',
+  '--bubble-star-icon-size': '20px',
+  '--bubble-star-checkbox-size': '26px',
+  '--bubble-star-start-min-width': '180px',
   '--bubble-star-home-radius': `${design.radius.homeCard}px`,
   '--bubble-star-game-radius': `${design.radius.gameCard}px`,
   '--bubble-star-mobile-game-radius': `${design.radius.mobileGameCard}px`,
@@ -80,9 +87,14 @@ export const bubbleStarCssVariables: Readonly<Record<BubbleStarCssVariable, stri
   '--bubble-star-dialog-border': `${design.border.dialog}px`,
   '--bubble-star-pipe-border': `${design.border.pipe}px`,
   '--bubble-star-home-max-width': `${design.layout.maxHomeWidth}px`,
+  '--bubble-star-app-max-width': '760px',
   '--bubble-star-game-max-width': `${design.layout.maxGameCardWidth}px`,
   '--bubble-star-pipe-width': `${design.layout.pipeWidth}px`,
-  '--bubble-star-pipe-stem-width': `${design.layout.pipeWidth - 10}px`,
+  '--bubble-star-pipe-stem-width': `${design.layout.pipeWidth - (pipeStemInset * 2)}px`,
+  '--bubble-star-pipe-half-width': `${design.layout.pipeWidth / 2}px`,
+  '--bubble-star-pipe-stem-inset': `${pipeStemInset}px`,
+  '--bubble-star-pipe-stem-extension': `${pipeStemExtension}px`,
+  '--bubble-star-pipe-visible-stem': `${design.layout.pipeStemHeight - pipeStemExtension}px`,
   '--bubble-star-pipe-mouth-height': `${design.layout.pipeMouthHeight}px`,
   '--bubble-star-game-aspect-ratio': `${design.game.designWidth} / ${design.game.designHeight}`,
   '--bubble-star-hud-height': `${design.layout.hudHeight}px`,
