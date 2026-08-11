@@ -31,7 +31,7 @@
 - Create: `src/ui/bubbleStarUiView.test.ts`
 
 **Interfaces:**
-- Produces: `BUBBLE_STAR_UI_DESIGN`, `GEAR_OUTLINE`, `BubbleStarUiView`, `BubbleStarUiViewInput`, and `createBubbleStarUiView(input)`.
+- Produces: `BUBBLE_STAR_UI_DESIGN`, `SETTINGS_ICON_PATH`, `GEAR_OUTLINE`, `BubbleStarUiView`, `BubbleStarUiViewInput`, and `createBubbleStarUiView(input)`.
 - Consumes: existing `GameSettings`, `StarKind`, and `BubbleStarSnapshot` types.
 
 - [ ] **Step 1: Write failing visual-contract tests**
@@ -40,7 +40,7 @@ Create `src/ui/bubbleStarUiDesign.test.ts`:
 
 ```ts
 import { describe, expect, it } from 'vitest'
-import { BUBBLE_STAR_UI_DESIGN, GEAR_OUTLINE } from './bubbleStarUiDesign'
+import { BUBBLE_STAR_UI_DESIGN, GEAR_OUTLINE, SETTINGS_ICON_PATH } from './bubbleStarUiDesign'
 
 describe('BUBBLE_STAR_UI_DESIGN', () => {
   it('preserves the current PWA palette and geometry', () => {
@@ -62,6 +62,7 @@ describe('BUBBLE_STAR_UI_DESIGN', () => {
   })
 
   it('defines one closed normalized gear outline for DOM and Canvas', () => {
+    expect(SETTINGS_ICON_PATH).toBe('M12 3.5a2 2 0 0 1 1.9 1.38l.2.62a7 7 0 0 1 1.37.8l.64-.14a2 2 0 0 1 2.13.94l.5.86a2 2 0 0 1-.23 2.32l-.44.49a7 7 0 0 1 0 1.58l.44.49a2 2 0 0 1 .23 2.32l-.5.86a2 2 0 0 1-2.13.94l-.64-.14a7 7 0 0 1-1.37.8l-.2.62a2 2 0 0 1-1.9 1.38h-1a2 2 0 0 1-1.9-1.38l-.2-.62a7 7 0 0 1-1.37-.8l-.64.14a2 2 0 0 1-2.13-.94l-.5-.86a2 2 0 0 1 .23-2.32l.44-.49a7 7 0 0 1 0-1.58l-.44-.49a2 2 0 0 1-.23-2.32l.5-.86a2 2 0 0 1 2.13-.94l.64.14a7 7 0 0 1 1.37-.8l.2-.62A2 2 0 0 1 11 3.5h1Z')
     expect(GEAR_OUTLINE.length).toBeGreaterThanOrEqual(16)
     expect(GEAR_OUTLINE.every(point => point.x >= 0 && point.x <= 24)).toBe(true)
     expect(GEAR_OUTLINE.every(point => point.y >= 0 && point.y <= 24)).toBe(true)
@@ -84,6 +85,8 @@ export interface UiPoint {
   x: number
   y: number
 }
+
+export const SETTINGS_ICON_PATH = 'M12 3.5a2 2 0 0 1 1.9 1.38l.2.62a7 7 0 0 1 1.37.8l.64-.14a2 2 0 0 1 2.13.94l.5.86a2 2 0 0 1-.23 2.32l-.44.49a7 7 0 0 1 0 1.58l.44.49a2 2 0 0 1 .23 2.32l-.5.86a2 2 0 0 1-2.13.94l-.64-.14a7 7 0 0 1-1.37.8l-.2.62a2 2 0 0 1-1.9 1.38h-1a2 2 0 0 1-1.9-1.38l-.2-.62a7 7 0 0 1-1.37-.8l-.64.14a2 2 0 0 1-2.13-.94l-.5-.86a2 2 0 0 1 .23-2.32l.44-.49a7 7 0 0 1 0-1.58l-.44-.49a2 2 0 0 1-.23-2.32l.5-.86a2 2 0 0 1 2.13-.94l.64.14a7 7 0 0 1 1.37-.8l.2-.62A2 2 0 0 1 11 3.5h1Z'
 
 export const GEAR_OUTLINE: readonly UiPoint[] = [
   { x: 10, y: 2 }, { x: 14, y: 2 }, { x: 15, y: 5 }, { x: 18, y: 4 },
@@ -305,7 +308,7 @@ Implement `calculateBubbleStarUiLayout` using `BUBBLE_STAR_UI_DESIGN` values. Th
 2. Set the safe top to `max(safeInsets.top, topReserved) + edgeInset`.
 3. Scale controls by `min(1, safeWidth / 390, safeHeight / 710)` without producing negative values.
 4. Reserve the `93 × scale` HUD before fitting a centered `420:640` board.
-5. Put `homeSettingsButton` inside `homeCard`, between the record line and start button.
+5. Put a full-width `homeSettingsButton` inside `homeCard`, between the record line and start button, with room for both the gear and the visible “设置” label.
 6. Represent the HUD settings control with a minimum `44 × 44` hit rectangle; the renderer centers the `35 × 35` visual inside it.
 7. Put the two game-over score cards in equal columns with a `10 × scale` gap.
 8. Return safe zero rectangles when the viewport has no usable area.
@@ -386,7 +389,7 @@ it('draws the pipe with the shared green gradient and dark border', () => {
   expect(context.stroke).toHaveBeenCalled()
 })
 
-it('draws the same normalized gear outline used by the DOM icon', () => {
+it('draws the portable normalized gear outline used by Canvas', () => {
   drawGearIcon(context, { x: 0, y: 0, width: 24, height: 24 }, '#28335f')
   expect(context.moveTo).toHaveBeenCalledWith(10, 2)
   expect(context.lineTo).toHaveBeenCalledWith(14, 2)
@@ -477,18 +480,15 @@ Extend the recording context to capture fill/stroke styles, gradients, rectangle
 - fatal errors rendered last;
 - solid-color fallback when gradient methods are absent.
 
-Include this explicit home assertion:
+Include explicit assertions that home renders both the gear path and visible “设置” label inside `layout.homeSettingsButton`, while playing renders the gear-only HUD control without a visible “设置” label:
 
 ```ts
-expect(context.translate).not.toHaveBeenCalledWith(
-  layout.settingsButton.x,
-  layout.settingsButton.y,
-)
-expect(context.fillText).not.toHaveBeenCalledWith(
-  '设置',
-  expect.any(Number),
-  expect.any(Number),
-)
+renderer.render(context, view({ screen: 'home' }))
+expect(context.fillText).toHaveBeenCalledWith('设置', expect.any(Number), expect.any(Number))
+
+vi.mocked(context.fillText).mockClear()
+renderer.render(context, view({ screen: 'playing', snapshot }))
+expect(context.fillText).not.toHaveBeenCalledWith('设置', expect.any(Number), expect.any(Number))
 ```
 
 The gear path, not the word “设置”, is the visible settings affordance.
@@ -560,7 +560,7 @@ git commit -m "feat: align mini game UI with PWA"
 - Modify: `tests/styles.test.ts`
 
 **Interfaces:**
-- Produces: `bubbleStarCssVariables: Record<`--bubble-star-${string}`, string>` and shared `GEAR_OUTLINE` DOM rendering.
+- Produces: `bubbleStarCssVariables: Record<`--bubble-star-${string}`, string>` and the canonical `SETTINGS_ICON_PATH` DOM rendering.
 - `App` builds one `BubbleStarUiView` and passes its derived fields to existing semantic components.
 
 - [ ] **Step 1: Write failing CSS-variable mapping tests**
@@ -599,9 +599,9 @@ Map every UI color and key geometry value used by `styles.css`. Export a frozen 
 
 Create one `uiView = createBubbleStarUiView(...)` from current React state, with `now: 0`, `nextRevealStartedAt: null`, and `snapshot: null`. Apply `style={bubbleStarCssVariables}` to both top-level `<main>` elements using a narrow cast to `CSSProperties`. Pass `uiView.displayedScore`, `uiView.nextStar`, and other existing props to components. Do not alter motion permission, PWA update, settings, restart, persistence, or focus behavior.
 
-- [ ] **Step 5: Make the DOM gear consume `GEAR_OUTLINE`**
+- [ ] **Step 5: Make the DOM gear consume the canonical path without changing its appearance**
 
-Replace the hard-coded SVG path with one `<polygon>` whose `points` are generated from `GEAR_OUTLINE`, plus the existing center `<circle>`. Preserve `viewBox="0 0 24 24"`, `currentColor`, `aria-hidden`, and the public `size` prop.
+Import `SETTINGS_ICON_PATH` and use it as the existing `<path d={SETTINGS_ICON_PATH}>` value. Preserve the existing center `<circle>`, `viewBox="0 0 24 24"`, stroke widths, line joins, `currentColor`, `aria-hidden`, and the public `size` prop so the PWA icon is visually unchanged. The normalized `GEAR_OUTLINE` remains a Canvas-compatible fallback only.
 
 - [ ] **Step 6: Write failing raw-CSS contract assertions**
 
