@@ -125,6 +125,20 @@ describe('App', () => {
     expect(localStorage.getItem(HAS_STARTED_KEY)).toBe('1')
   })
 
+  it('applies the shared visual contract to both top-level page shells', async () => {
+    render(<App />)
+    const homeShell = document.querySelector<HTMLElement>('.page-shell--intro')
+    expect(homeShell?.style.getPropertyValue('--bubble-star-primary')).toBe('#7161d9')
+    expect(homeShell?.style.getPropertyValue('--bubble-star-pipe-width')).toBe('124px')
+
+    fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
+    await screen.findByLabelText('气泡星星游戏区域')
+
+    const playingShell = document.querySelector<HTMLElement>('.page-shell--playing')
+    expect(playingShell?.style.getPropertyValue('--bubble-star-primary')).toBe('#7161d9')
+    expect(playingShell?.style.getPropertyValue('--bubble-star-pipe-width')).toBe('124px')
+  })
+
   it('offers an update on the first-visit home screen', () => {
     pwaUpdate.updateAvailable = true
     render(<App />)

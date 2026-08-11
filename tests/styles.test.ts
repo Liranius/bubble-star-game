@@ -40,24 +40,24 @@ describe('container-query unit fallback', () => {
 
     expect(fallbacks).toHaveLength(2)
     expect(desktop)
-      .toContain('width: min(100%, var(--game-card-fallback-width, 440px))')
+      .toContain('width: min(100%, var(--game-card-fallback-width, var(--bubble-star-game-max-width)))')
     expect(phone)
-      .toContain('width: min(100%, var(--game-card-fallback-width, 440px))')
+      .toContain('width: min(100%, var(--game-card-fallback-width, var(--bubble-star-game-max-width)))')
     expect(fallbacks.join('\n')).not.toMatch(/\d+(?:\.\d+)?(?:d?vh)/)
     expect(fallbacks.join('\n')).not.toContain('max-block-size')
   })
 })
 
 describe('pipe preview styling', () => {
-  it('uses a physical-top stem and a 124px cutout-aware mouth', () => {
+  it('uses a physical-top stem and a shared cutout-aware mouth', () => {
     const stem = compact(rule('.pipe-preview__stem'))
     const mouth = compact(rule('.pipe-preview__mouth'))
 
     expect(stem).toContain('top: 0')
     expect(stem).toContain('height: calc(var(--pipe-mouth-top) + 6px)')
-    expect(stem).toContain('width: 114px')
+    expect(stem).toContain('width: var(--bubble-star-pipe-stem-width)')
     expect(mouth).toContain('top: var(--pipe-mouth-top)')
-    expect(mouth).toContain('width: 124px')
+    expect(mouth).toContain('width: var(--bubble-star-pipe-width)')
     expect(mouth).not.toContain('box-shadow')
     expect(mouth).not.toContain('inset')
   })
@@ -69,7 +69,8 @@ describe('pipe preview styling', () => {
     expect(ball).toContain('top: calc(var(--pipe-mouth-bottom) - var(--preview-ball-offset))')
     expect(ball).toContain('width: var(--preview-ball-size)')
     expect(ball).toContain('height: var(--preview-ball-size)')
-    expect(revealing).toContain('animation: pipe-preview-reveal 0.5s linear both')
+    expect(revealing)
+      .toContain('animation: pipe-preview-reveal var(--bubble-star-pipe-reveal-ms) linear both')
   })
 
   it('hides the ball while keeping the empty pipe', () => {
@@ -79,6 +80,15 @@ describe('pipe preview styling', () => {
 })
 
 describe('responsive interface polish', () => {
+  it('keeps shared palette literals and mini-game switches out of Web CSS', () => {
+    expect(styles).not.toMatch(/#(?:7161d9|ffd166|eef3ff)\b/i)
+    expect(styles).not.toContain('.settings-switch')
+    expect(rule('.intro-screen')).toContain('var(--bubble-star-home-shadow)')
+    expect(rule('.game-card')).toContain('var(--bubble-star-game-shadow)')
+    expect(rule('.settings-option')).toContain('var(--bubble-star-option-radius)')
+    expect(rule('.game-over-dialog')).toContain('var(--bubble-star-dialog-radius)')
+  })
+
   it('keeps one compact settings action and 20px SVG on phones', () => {
     const compactPhone = findBlock(styles, /@media\s*\(\s*max-width\s*:\s*420px\s*\)/)
 
