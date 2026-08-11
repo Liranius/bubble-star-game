@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { GameCanvas, type GameCanvasHandle } from './components/GameCanvas'
 import { GameHUD } from './components/GameHUD'
 import { GameOverDialog } from './components/GameOverDialog'
@@ -20,6 +20,8 @@ import {
 import { useGameCardFallbackSize } from './hooks/useGameCardFallbackSize'
 import { usePwaUpdate } from './hooks/usePwaUpdate'
 import { getBrowserStorage } from './platform/keyValueStorage'
+import { bubbleStarCssVariables } from './ui/bubbleStarCssVariables'
+import { createBubbleStarUiView } from './ui/bubbleStarUiView'
 
 type AppScreen = 'home' | 'playing'
 
@@ -148,16 +150,31 @@ export function App() {
     && !settingsOpen
     && (screen === 'home' || gameOver)
   const modalOpen = gameOver || settingsOpen || updateDialogOpen
+  const uiView = createBubbleStarUiView({
+    screen,
+    settingsOpen,
+    gameOver,
+    score,
+    highScore,
+    nextStar,
+    nextRevealId,
+    nextRevealStartedAt: null,
+    now: 0,
+    settings,
+    snapshot: null,
+    fatalError: null,
+  })
+  const uiStyle = bubbleStarCssVariables as CSSProperties
 
   if (screen === 'home') {
     return (
-      <main className="page-shell page-shell--intro">
+      <main className="page-shell page-shell--intro" style={uiStyle}>
         <div
           inert={phoneLandscape || settingsOpen || updateDialogOpen || undefined}
           aria-hidden={phoneLandscape || settingsOpen || updateDialogOpen || undefined}
         >
           <IntroScreen
-            highScore={highScore}
+            highScore={uiView.highScore}
             starting={starting}
             onOpenSettings={() => setSettingsOpen(true)}
             onStart={handleStart}
@@ -165,7 +182,7 @@ export function App() {
         </div>
         {settingsOpen && (
           <SettingsDialog
-            settings={settings}
+            settings={uiView.settings}
             focusEnabled={!phoneLandscape}
             onChange={handleSettingsChange}
             onClose={() => setSettingsOpen(false)}
@@ -184,7 +201,7 @@ export function App() {
   }
 
   return (
-    <main className="page-shell page-shell--playing">
+    <main className="page-shell page-shell--playing" style={uiStyle}>
       <div
         className="app-shell"
         inert={phoneLandscape || undefined}
@@ -192,10 +209,10 @@ export function App() {
       >
         <div className="hud-region" inert={modalOpen} aria-hidden={modalOpen || undefined}>
           <GameHUD
-            displayedScore={Math.max(score, highScore)}
-            nextStar={nextStar}
-            nextRevealId={nextRevealId}
-            showNext={settings.showNext}
+            displayedScore={uiView.displayedScore}
+            nextStar={uiView.nextStar}
+            nextRevealId={uiView.nextRevealId}
+            showNext={uiView.settings.showNext}
             onSwap={() => gameCanvasRef.current?.swapCurrentAndNext()}
             onOpenSettings={() => setSettingsOpen(true)}
           />
@@ -206,8 +223,8 @@ export function App() {
               <GameCanvas
                 ref={gameCanvasRef}
                 restartKey={restartKey}
-                muted={!settings.soundEnabled}
-                previewEnabled={settings.showNext}
+                muted={!uiView.settings.soundEnabled}
+                previewEnabled={uiView.settings.showNext}
                 paused={phoneLandscape || settingsOpen || updateDialogOpen}
                 beforeFirstDrop={ensureMotionPermission}
                 onScore={handleScore}
@@ -217,8 +234,8 @@ export function App() {
             </div>
             {gameOver && !updateDialogOpen && (
               <GameOverDialog
-                score={score}
-                highScore={highScore}
+                score={uiView.score}
+                highScore={uiView.highScore}
                 focusEnabled={!phoneLandscape}
                 onRestart={handleRestart}
               />
@@ -228,7 +245,7 @@ export function App() {
       </div>
       {settingsOpen && !gameOver && (
         <SettingsDialog
-          settings={settings}
+          settings={uiView.settings}
           focusEnabled={!phoneLandscape}
           onChange={handleSettingsChange}
           onClose={() => setSettingsOpen(false)}

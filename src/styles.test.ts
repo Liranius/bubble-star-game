@@ -81,17 +81,27 @@ describe('playing layout styles', () => {
     expect(orientationLevel).toBeGreaterThan(overlayLevel)
   })
 
-  it('paints the viewport canvas from one root backdrop', () => {
-    mountStyles('<div id="root"></div>')
-    const rootStyle = getComputedStyle(document.documentElement)
+  it('paints the full viewport from the page shell backdrop', () => {
+    mountStyles('<main class="page-shell"></main>')
+    const pageShell = compact(rule('.page-shell'))
     const bodyStyle = getComputedStyle(document.body)
-    const reactRoot = document.querySelector<HTMLElement>('#root')
 
-    expect(rootStyle.getPropertyValue('--page-background')).toContain('radial-gradient')
-    expect(rootStyle.background).toBe('var(--page-background)')
+    expect(pageShell).toContain('min-height: 100vh')
+    expect(pageShell).toContain('background: var(--bubble-star-page-background)')
     expect(bodyStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)')
-    expect(reactRoot).not.toBeNull()
-    expect(getComputedStyle(reactRoot!).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+  })
+
+  it('uses shared variables for every parity-critical Web surface', () => {
+    expect(rule('.intro-screen')).toContain('var(--bubble-star-home-radius)')
+    expect(rule('.pipe-preview')).toContain('var(--bubble-star-pipe-width)')
+    expect(rule('.pipe-preview__stem')).toContain('var(--bubble-star-pipe-stem-background)')
+    expect(rule('.hud-settings-button')).toContain('var(--bubble-star-settings-background)')
+    expect(rule('.game-card')).toContain('var(--bubble-star-game-radius)')
+    expect(rule('.settings-overlay')).toContain('var(--bubble-star-modal-overlay)')
+    expect(rule('.settings-dialog')).toContain('var(--bubble-star-dialog-max-width)')
+    expect(rule('.game-over-overlay')).toContain('var(--bubble-star-game-over-overlay)')
+    expect(styles).not.toContain('.settings-switch')
+    expect(styles).not.toMatch(/#(?:7161d9|ffd166|eef3ff)\b/i)
   })
 
   it('overrides the body and playing shell with the dynamic visible viewport', () => {
@@ -143,7 +153,7 @@ describe('playing layout styles', () => {
     expect(getComputedStyle(pipe!).inset).toBe('0 auto auto 50%')
     expect(getComputedStyle(stem!).top).toBe('0px')
     expect(getComputedStyle(mouth!).top).toBe('var(--pipe-mouth-top)')
-    expect(getComputedStyle(mouth!).width).toBe('124px')
+    expect(getComputedStyle(mouth!).width).toBe('var(--bubble-star-pipe-width)')
   })
 
   it('extends the pipe outlet below a supported top safe area', () => {
@@ -156,7 +166,8 @@ describe('playing layout styles', () => {
     expect(enhancedPlaying).toContain('--safe-top: env(safe-area-inset-top, 0px)')
     expect(enhancedPlaying)
       .toContain('--pipe-mouth-top: calc(var(--safe-top) + var(--pipe-visible-stem))')
-    expect(enhancedPlaying).toContain('--pipe-mouth-bottom: calc(var(--pipe-mouth-top) + 19px)')
+    expect(enhancedPlaying)
+      .toContain('--pipe-mouth-bottom: calc(var(--pipe-mouth-top) + var(--bubble-star-pipe-mouth-height))')
     expect(enhancedPlaying).toContain('--hud-height: calc(var(--pipe-mouth-bottom) + 58px)')
   })
 
@@ -167,14 +178,14 @@ describe('playing layout styles', () => {
     const mouth = compact(rule('.pipe-preview__mouth'))
     const ball = compact(rule('.pipe-preview__ball'))
 
-    expect(pipe).toContain('width: 124px')
+    expect(pipe).toContain('width: var(--bubble-star-pipe-width)')
     expect(score).toContain('width: calc(50% - 62px)')
     expect(ball).toContain('z-index: 3')
     expect(stem).toContain('z-index: 4')
     expect(stem).toContain('left: 5px')
-    expect(stem).toContain('width: 114px')
+    expect(stem).toContain('width: var(--bubble-star-pipe-stem-width)')
     expect(mouth).toContain('z-index: 5')
-    expect(mouth).toContain('width: 124px')
+    expect(mouth).toContain('width: var(--bubble-star-pipe-width)')
   })
 
   it('suppresses native HUD tap highlights without removing focus visibility', () => {
@@ -210,22 +221,17 @@ describe('playing layout styles', () => {
     expect(icon).not.toBeNull()
 
     const playingStyle = getComputedStyle(playing!)
-    const mouthStyle = getComputedStyle(mouth!)
+    const buttonRule = compact(rule('.hud-settings-button'))
     const buttonStyle = getComputedStyle(button!)
     const iconStyle = getComputedStyle(icon!)
-    const stemHeight = Number.parseFloat(
-      playingStyle.getPropertyValue('--pipe-visible-stem'),
-    )
-    const buttonTopAtZeroSafeArea = stemHeight
-      + Number.parseFloat(mouthStyle.height)
-      - Number.parseFloat(buttonStyle.height)
 
-    expect(buttonTopAtZeroSafeArea).toBeGreaterThanOrEqual(0)
-    expect(buttonStyle.top).toBe('calc(var(--pipe-mouth-bottom) - 35px)')
-    expect(buttonStyle.width).toBe('35px')
-    expect(buttonStyle.height).toBe('35px')
-    expect(buttonStyle.borderRadius).toBe('14px')
-    expect(buttonStyle.boxShadow).toBe('0 4px 0 #d99c3f')
+    expect(playingStyle.getPropertyValue('--pipe-visible-stem').trim()).toBe('16px')
+    expect(buttonRule)
+      .toContain('top: calc(var(--pipe-mouth-bottom) - var(--bubble-star-hud-settings-size))')
+    expect(buttonStyle.width).toBe('var(--bubble-star-hud-settings-size)')
+    expect(buttonStyle.height).toBe('var(--bubble-star-hud-settings-size)')
+    expect(buttonStyle.borderRadius).toBe('var(--bubble-star-hud-settings-radius)')
+    expect(buttonStyle.boxShadow).toBe('var(--bubble-star-hud-settings-shadow)')
     expect(iconStyle.width).toBe('20px')
     expect(iconStyle.height).toBe('20px')
   })
@@ -241,7 +247,7 @@ describe('playing layout styles', () => {
     expect(appShell).not.toContain('minmax(180px, 220px)')
     expect(appShell).not.toContain('gap: 22px')
     expect(gameSlot).toContain('container-type: size')
-    expect(canvas).toContain('aspect-ratio: 420 / 640')
+    expect(canvas).toContain('aspect-ratio: var(--bubble-star-game-aspect-ratio)')
   })
 
   it('binds mobile safe padding without restoring the obsolete fixed HUD row', () => {
