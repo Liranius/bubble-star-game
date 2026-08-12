@@ -230,8 +230,10 @@ describe('BubbleStarEngine', () => {
     expect(engine.swapCurrentAndNext()).toBe(false)
   })
 
-  it('applies clamped horizontal and upward shake forces only to active stars', () => {
+  it('applies density-aware force only to active stars and reports empty worlds', () => {
     const { engine, matterEngine } = startEngine()
+    expect(engine.shake(1, 1)).toBe(false)
+
     const consumed = starBody(101, 180, { color: 'sky', tier: 1 })
     consumed.plugin.game.consumed = true
     const active = starBody(102, 220, { color: 'gold', tier: 2 })
@@ -239,10 +241,10 @@ describe('BubbleStarEngine', () => {
 
     expect(engine.shake(-1, 2)).toBe(true)
     expect(matter.api.Body.applyForce).toHaveBeenCalledOnce()
-    const [body, position, force] = matter.api.Body.applyForce.mock.calls[0]
-    expect([body, position]).toEqual([active, active.position])
-    expect(force.x).toBeCloseTo(-0.0024)
-    expect(force.y).toBeCloseTo(-0.00054)
+    expect(matter.api.Body.applyForce).toHaveBeenCalledWith(active, active.position, {
+      x: expect.closeTo(-0.0144),
+      y: expect.closeTo(-0.00324),
+    })
     engine.setPaused(true, 1_100)
     expect(engine.shake(1, 1)).toBe(false)
     engine.destroy()

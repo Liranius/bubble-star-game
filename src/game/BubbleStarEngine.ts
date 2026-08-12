@@ -12,6 +12,7 @@ import {
 } from './effects'
 import { CollisionLedger, DangerTracker, getStarCollisionResult } from './gameRules'
 import type { ShakeDirection } from './shakeDetection'
+import { applyShakeForce } from './shakePhysics'
 import {
   getStarTier,
   randomStarKind,
@@ -25,7 +26,7 @@ import {
 } from './starGeneration'
 import { getWaitingStarY } from './waitingStarLayout'
 
-const { Body, Bodies, Composite, Engine, Events, World } = Matter
+const { Bodies, Composite, Engine, Events, World } = Matter
 
 export const BUBBLE_STAR_DESIGN_WIDTH = 420
 export const BUBBLE_STAR_DESIGN_HEIGHT = 640
@@ -235,16 +236,11 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
   shake(direction: ShakeDirection, strength: number): boolean {
     if (!this.engine || this.destroyed || this.gameOver || this.paused) return false
 
-    const safeStrength = Math.min(1.5, Math.max(0.75, strength))
-    for (const body of Composite.allBodies(this.engine.world)) {
+    const activeBodies = Composite.allBodies(this.engine.world).filter(body => {
       const data = starData(body)
-      if (!data || data.consumed) continue
-      Body.applyForce(body, body.position, {
-        x: direction * body.mass * 0.0008 * safeStrength,
-        y: -body.mass * 0.00018 * safeStrength,
-      })
-    }
-    return true
+      return data !== null && !data.consumed
+    })
+    return applyShakeForce(activeBodies, direction, strength)
   }
 
   setPreviewEnabled(enabled: boolean): void {
