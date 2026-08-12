@@ -71,8 +71,44 @@ describe('calculateMiniGameLayout', () => {
     const layout = calculateMiniGameLayout(input)
 
     expect(layout.settingsButton.y).toBeGreaterThanOrEqual(input.menuButton.bottom + 8)
+    expect(layout.swapButton.width).toBeGreaterThanOrEqual(44)
+    expect(layout.swapButton.height).toBeGreaterThanOrEqual(44)
     expect(overlaps(layout.settingsButton, layout.swapButton)).toBe(false)
     expect(overlaps(layout.settingsButton, layout.board)).toBe(false)
+    expect(layout.board.width).toBeGreaterThan(0)
+    expect(layout.board.height).toBeGreaterThan(0)
+  })
+
+  it('ignores a dimension-valid menu rectangle fully below the viewport', () => {
+    const input = {
+      width: 390,
+      height: 844,
+      pixelRatio: 3,
+      safeArea: { left: 0, top: 47, right: 390, bottom: 810 },
+      menuButton: { left: 296, top: 900, right: 383, bottom: 932 },
+    }
+    const layout = calculateMiniGameLayout(input)
+
+    expect(layout.safeContent.y).toBe(input.safeArea.top + 8)
+    expect(layout.board.width).toBeGreaterThan(0)
+    expect(layout.board.height).toBeGreaterThan(0)
+  })
+
+  it('clamps a partially offscreen menu rectangle before reserving its bottom', () => {
+    const input = {
+      width: 390,
+      height: 844,
+      pixelRatio: 3,
+      safeArea: { left: 0, top: 47, right: 390, bottom: 810 },
+      menuButton: { left: 296, top: 820, right: 420, bottom: 900 },
+    }
+    const layout = calculateMiniGameLayout(input)
+
+    expect(layout.safeContent.y).toBe(input.height)
+    expect(layout.safeContent.height).toBe(0)
+    for (const rect of Object.values(layout)) {
+      expect(rect.y).toBeLessThanOrEqual(input.height)
+    }
   })
 
   it.each([

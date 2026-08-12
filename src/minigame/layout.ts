@@ -56,10 +56,7 @@ export const calculateMiniGameLayout = (
       bottom: Math.max(0, input.height - input.safeArea.bottom),
       left: input.safeArea.left,
     },
-    topReserved: Math.max(
-      input.safeArea.top,
-      topRightReserved ? input.menuButton.bottom : input.safeArea.top,
-    ),
+    topReserved: input.safeArea.top,
     topRightReserved,
   })
 }
