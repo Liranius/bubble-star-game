@@ -1,20 +1,22 @@
 import type { GameSoundEvent } from '../game/BubbleStarEngine'
+import { createGameOverPcm, GAME_OVER_PCM_SAMPLE_RATE } from '../game/gameOverPcm'
 import { toneFor } from '../game/toneConfig'
 import type { MiniGameAudioPort } from './MiniGameApp'
 import type { WxApi } from './wxApi'
 
 type MiniGameAudioContext = ReturnType<WxApi['createWebAudioContext']>
 type MiniGameOscillator = ReturnType<MiniGameAudioContext['createOscillator']>
+type MiniGameBufferSource = ReturnType<MiniGameAudioContext['createBufferSource']>
 type MiniGameGain = ReturnType<MiniGameAudioContext['createGain']>
 
-interface ActiveTone {
-  oscillator: MiniGameOscillator
-  gain: MiniGameGain
+interface ActiveSource {
+  source: MiniGameOscillator | MiniGameBufferSource
+  gain?: MiniGameGain
 }
 
 export class WxToneAudio implements MiniGameAudioPort {
   private context: MiniGameAudioContext | null = null
-  private readonly activeTones = new Set<ActiveTone>()
+  private readonly activeSources = new Set<ActiveSource>()
   private muted = false
   private destroyed = false
   private unavailable = false
@@ -23,17 +25,22 @@ export class WxToneAudio implements MiniGameAudioPort {
 
   play(event: GameSoundEvent): void {
     if (this.muted || this.destroyed) return
+    if (event.kind === 'game-over') {
+      const context = this.getContext()
+      if (context) this.playGameOver(context)
+      return
+    }
     const tone = toneFor(event)
     if (!tone) return
     const context = this.getContext()
     if (!context) return
 
-    let active: ActiveTone | null = null
+    let active: ActiveSource | null = null
     let started = false
     try {
       const oscillator = context.createOscillator()
       const gain = context.createGain()
-      active = { oscillator, gain }
+      active = { source: oscillator, gain }
       const now = context.currentTime
       oscillator.type = tone.wave
       oscillator.frequency.setValueAtTime(tone.frequency, now)
@@ -45,15 +52,15 @@ export class WxToneAudio implements MiniGameAudioPort {
       gain.gain.exponentialRampToValueAtTime(0.0001, now + tone.duration)
       oscillator.connect(gain)
       gain.connect(context.destination)
-      this.activeTones.add(active)
-      oscillator.onended = () => this.release(active as ActiveTone)
+      this.activeSources.add(active)
+      oscillator.onended = () => this.release(active as ActiveSource)
       oscillator.start(now)
       started = true
       oscillator.stop(now + tone.duration)
     } catch {
       if (active) {
         if (started) {
-          try { active.oscillator.stop() } catch { /* teardown is best effort */ }
+          try { active.source.stop() } catch { /* teardown is best effort */ }
         }
         this.release(active)
       }
@@ -63,7 +70,7 @@ export class WxToneAudio implements MiniGameAudioPort {
   setMuted(muted: boolean): void {
     if (this.destroyed) return
     this.muted = muted
-    if (muted) this.stopActiveTones()
+    if (muted) this.stopActiveSources()
   }
 
   suspend(): void {
@@ -80,7 +87,7 @@ export class WxToneAudio implements MiniGameAudioPort {
   destroy(): void {
     if (this.destroyed) return
     this.destroyed = true
-    this.stopActiveTones()
+    this.stopActiveSources()
     const context = this.context
     this.context = null
     if (!context) return
@@ -123,16 +130,37 @@ export class WxToneAudio implements MiniGameAudioPort {
     }
   }
 
-  private stopActiveTones(): void {
-    for (const active of [...this.activeTones]) {
-      try { active.oscillator.stop() } catch { /* it may already have stopped */ }
+  private playGameOver(context: MiniGameAudioContext): void {
+    let active: ActiveSource | null = null
+    try {
+      const samples = createGameOverPcm()
+      const buffer = context.createBuffer(1, samples.length, GAME_OVER_PCM_SAMPLE_RATE) as
+        ReturnType<MiniGameAudioContext['createBuffer']> & {
+          copyToChannel(source: Float32Array, channelNumber: number): void
+        }
+      buffer.copyToChannel(samples, 0)
+      const source = context.createBufferSource()
+      source.buffer = buffer
+      source.connect(context.destination)
+      active = { source }
+      this.activeSources.add(active)
+      source.onended = () => this.release(active as ActiveSource)
+      source.start(context.currentTime)
+    } catch {
+      if (active) this.release(active)
+    }
+  }
+
+  private stopActiveSources(): void {
+    for (const active of [...this.activeSources]) {
+      try { active.source.stop() } catch { /* it may already have stopped */ }
       this.release(active)
     }
   }
 
-  private release(active: ActiveTone): void {
-    this.activeTones.delete(active)
-    try { active.oscillator.disconnect() } catch { /* teardown is best effort */ }
-    try { active.gain.disconnect() } catch { /* teardown is best effort */ }
+  private release(active: ActiveSource): void {
+    this.activeSources.delete(active)
+    try { active.source.disconnect() } catch { /* teardown is best effort */ }
+    try { active.gain?.disconnect() } catch { /* teardown is best effort */ }
   }
 }

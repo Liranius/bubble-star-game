@@ -3,6 +3,17 @@ import { WxToneAudio } from './WxToneAudio'
 import type { WxApi } from './wxApi'
 
 const createAudioHarness = () => {
+  const buffer = {
+    copyToChannel: vi.fn(),
+  }
+  const bufferSource = {
+    buffer: null,
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    onended: null as (() => void) | null,
+    start: vi.fn(),
+    stop: vi.fn(),
+  }
   const oscillator = {
     connect: vi.fn(),
     disconnect: vi.fn(),
@@ -27,6 +38,8 @@ const createAudioHarness = () => {
     currentTime: 4,
     destination: {},
     state: 'suspended',
+    createBuffer: vi.fn(() => buffer),
+    createBufferSource: vi.fn(() => bufferSource),
     createOscillator: vi.fn(() => oscillator),
     createGain: vi.fn(() => gain),
     resume: vi.fn(() => Promise.resolve()),
@@ -36,6 +49,8 @@ const createAudioHarness = () => {
   const createWebAudioContext = vi.fn(() => context)
   return {
     audio: new WxToneAudio({ createWebAudioContext } as unknown as WxApi),
+    buffer,
+    bufferSource,
     context,
     createWebAudioContext,
     gain,
@@ -57,6 +72,34 @@ describe('WxToneAudio', () => {
     expect(harness.oscillator.frequency.exponentialRampToValueAtTime).toHaveBeenCalledWith(980, 4.22)
     expect(harness.oscillator.start).toHaveBeenCalledWith(4)
     expect(harness.oscillator.stop).toHaveBeenCalledWith(4.22)
+  })
+
+  it('plays game over from the shared PCM buffer', () => {
+    const harness = createAudioHarness()
+
+    harness.audio.play({ kind: 'game-over' })
+
+    expect(harness.context.createBuffer).toHaveBeenCalledWith(1, 18_522, 44_100)
+    expect(harness.buffer.copyToChannel).toHaveBeenCalledWith(expect.any(Float32Array), 0)
+    expect(harness.bufferSource.start).toHaveBeenCalledWith(4)
+    expect(harness.context.createOscillator).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['mute', (audio: WxToneAudio) => audio.setMuted(true)],
+    ['destroy', (audio: WxToneAudio) => audio.destroy()],
+  ])('stops oscillator and PCM sources during %s cleanup', (_name, cleanup) => {
+    const harness = createAudioHarness()
+    harness.audio.play({ kind: 'clear' })
+    harness.audio.play({ kind: 'game-over' })
+
+    cleanup(harness.audio)
+
+    expect(harness.oscillator.stop).toHaveBeenLastCalledWith()
+    expect(harness.oscillator.disconnect).toHaveBeenCalledTimes(1)
+    expect(harness.gain.disconnect).toHaveBeenCalledTimes(1)
+    expect(harness.bufferSource.stop).toHaveBeenCalledWith()
+    expect(harness.bufferSource.disconnect).toHaveBeenCalledTimes(1)
   })
 
   it('stops and disconnects active nodes on mute and closes on destroy', () => {
