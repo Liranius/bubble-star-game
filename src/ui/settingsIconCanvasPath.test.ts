@@ -68,5 +68,8 @@ describe('settings icon Canvas path', () => {
 
     expect(() => traceSvgPath(context, rect, 'M0 0 A1 1 0 2 0 3 3'))
       .toThrow(/arc flag/)
+
+    expect(() => traceSettingsIconPath(context, rect)).not.toThrow()
+    expect(context.moveTo).toHaveBeenCalledWith(12, 3.5)
   })
 })

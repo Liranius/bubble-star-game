@@ -27,19 +27,22 @@ type CloseCommand = {
 
 type SvgPathCommand = PointCommand | ArcCommand | CloseCommand
 
-const TOKEN_PATTERN = /[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g
+const TOKEN_PATTERN_SOURCE = '[a-zA-Z]|[-+]?(?:\\d*\\.\\d+|\\d+\\.?)(?:[eE][-+]?\\d+)?'
 const SUPPORTED_COMMAND = /^[MmLlHhVvAaZz]$/
 
 const tokenize = (path: string): string[] => {
   const tokens: string[] = []
+  const tokenPattern = new RegExp(TOKEN_PATTERN_SOURCE, 'g')
   let previousEnd = 0
-  for (const match of path.matchAll(TOKEN_PATTERN)) {
-    const index = match.index ?? 0
+  let match = tokenPattern.exec(path)
+  while (match) {
+    const index = match.index
     if (!/^[\s,]*$/.test(path.slice(previousEnd, index))) {
       throw new Error(`Invalid SVG path near: ${path.slice(previousEnd, index + 1)}`)
     }
     tokens.push(match[0])
     previousEnd = index + match[0].length
+    match = tokenPattern.exec(path)
   }
   if (!/^[\s,]*$/.test(path.slice(previousEnd))) {
     throw new Error(`Invalid SVG path near: ${path.slice(previousEnd)}`)
