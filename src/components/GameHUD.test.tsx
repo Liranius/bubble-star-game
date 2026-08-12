@@ -6,21 +6,27 @@ afterEach(cleanup)
 
 describe('GameHUD', () => {
   it('shows a compact score, pipe preview, and settings action', () => {
+    const onToggleScore = vi.fn()
     const onSwap = vi.fn()
     const onOpenSettings = vi.fn()
     render(
       <GameHUD
-        displayedScore={80}
+        displayedScore={30}
+        scoreMode="current"
         nextStar={{ color: 'grape', tier: 3 }}
         nextRevealId={0}
         showNext
+        onToggleScore={onToggleScore}
         onSwap={onSwap}
         onOpenSettings={onOpenSettings}
       />,
     )
 
-    expect(screen.queryByText('最高分')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('最高分 80')).toHaveTextContent('80')
+    const score = screen.getByRole('button', {
+      name: '本局分数 30，点击查看最高分',
+    })
+    expect(score).toHaveTextContent('30')
+    expect(score).not.toHaveTextContent(/本局|最高/)
     expect(screen.queryByText(/葡萄紫|三阶|下一个/)).not.toBeInTheDocument()
     const swap = screen.getByRole('button', {
       name: '交换当前星星与待命星星：葡萄紫 · 三阶',
@@ -29,8 +35,10 @@ describe('GameHUD', () => {
     const settingsFace = settings.querySelector('.hud-settings-button__face')
     expect(settingsFace).toBeInTheDocument()
     expect(settingsFace?.querySelector('svg')).toHaveAttribute('width', '25')
+    fireEvent.click(score)
     fireEvent.click(swap)
     fireEvent.click(settings)
+    expect(onToggleScore).toHaveBeenCalledOnce()
     expect(onSwap).toHaveBeenCalledOnce()
     expect(onOpenSettings).toHaveBeenCalledOnce()
   })
@@ -39,9 +47,11 @@ describe('GameHUD', () => {
     render(
       <GameHUD
         displayedScore={0}
+        scoreMode="current"
         nextStar={{ color: 'grape', tier: 3 }}
         nextRevealId={0}
         showNext={false}
+        onToggleScore={vi.fn()}
         onSwap={vi.fn()}
         onOpenSettings={vi.fn()}
       />,

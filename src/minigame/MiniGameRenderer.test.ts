@@ -221,6 +221,7 @@ const view = (overrides: Partial<MiniGameView> = {}): MiniGameView => ({
   gameOver: false,
   score: 0,
   highScore: 42,
+  scoreDisplayMode: 'current',
   displayedScore: 42,
   nextStar: { color: 'gold', tier: 1 },
   nextRevealId: 0,

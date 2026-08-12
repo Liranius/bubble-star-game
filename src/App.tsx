@@ -21,7 +21,10 @@ import { useGameCardFallbackSize } from './hooks/useGameCardFallbackSize'
 import { usePwaUpdate } from './hooks/usePwaUpdate'
 import { getBrowserStorage } from './platform/keyValueStorage'
 import { bubbleStarCssVariables } from './ui/bubbleStarCssVariables'
-import { createBubbleStarUiView } from './ui/bubbleStarUiView'
+import {
+  createBubbleStarUiView,
+  type ScoreDisplayMode,
+} from './ui/bubbleStarUiView'
 
 type AppScreen = 'home' | 'playing'
 
@@ -33,6 +36,7 @@ export function App() {
   const highScoreRef = useRef(highScore)
   const [score, setScore] = useState(0)
   const scoreRef = useRef(0)
+  const [scoreDisplayMode, setScoreDisplayMode] = useState<ScoreDisplayMode>('current')
   const [nextStar, setNextStar] = useState<StarKind>({ color: 'coral', tier: 1 })
   const [nextRevealId, setNextRevealId] = useState(0)
   const [gameOver, setGameOver] = useState(false)
@@ -126,6 +130,7 @@ export function App() {
     writeHasStarted(getBrowserStorage())
     scoreRef.current = 0
     setScore(0)
+    setScoreDisplayMode('current')
     setGameOver(false)
     setSettingsOpen(false)
     setScreen('playing')
@@ -135,6 +140,7 @@ export function App() {
   const handleRestart = () => {
     scoreRef.current = 0
     setScore(0)
+    setScoreDisplayMode('current')
     setGameOver(false)
     setSettingsOpen(false)
     setRestartKey((key) => key + 1)
@@ -156,6 +162,7 @@ export function App() {
     gameOver,
     score,
     highScore,
+    scoreDisplayMode,
     nextStar,
     nextRevealId,
     nextRevealStartedAt: null,
@@ -210,9 +217,11 @@ export function App() {
         <div className="hud-region" inert={modalOpen} aria-hidden={modalOpen || undefined}>
           <GameHUD
             displayedScore={uiView.displayedScore}
+            scoreMode={uiView.scoreDisplayMode}
             nextStar={uiView.nextStar}
             nextRevealId={uiView.nextRevealId}
             showNext={uiView.settings.showNext}
+            onToggleScore={() => setScoreDisplayMode(mode => mode === 'current' ? 'high' : 'current')}
             onSwap={() => gameCanvasRef.current?.swapCurrentAndNext()}
             onOpenSettings={() => setSettingsOpen(true)}
           />

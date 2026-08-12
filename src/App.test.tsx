@@ -55,6 +55,7 @@ vi.mock('./components/GameCanvas', async () => {
             <div data-testid="game-test-controls">
               <button type="button" onClick={() => props.onScore(30)}>test score 30</button>
               <button type="button" onClick={() => props.onScore(20)}>test score 20</button>
+              <button type="button" onClick={() => props.onScore(10)}>test score 10</button>
               <button type="button" onClick={() => {
                 props.onScore(30)
                 props.onGameOver()
@@ -290,20 +291,20 @@ describe('App', () => {
     render(<App />)
 
     expect(screen.queryByRole('heading', { name: '气泡星星' })).not.toBeInTheDocument()
-    expect(screen.getByLabelText('最高分 0')).toHaveTextContent('0')
+    expect(screen.getByRole('button', { name: /本局分数 0/ })).toHaveTextContent('0')
     expect(localStorage.getItem(HIGH_SCORE_KEY)).toBeNull()
   })
 
-  it('persists a record immediately and displays only the larger score', () => {
+  it('persists a record immediately while displaying the current score', () => {
     localStorage.setItem(HAS_STARTED_KEY, '1')
     localStorage.setItem(HIGH_SCORE_KEY, '40')
     render(<App />)
 
-    expect(screen.getByLabelText('最高分 40')).toHaveTextContent('40')
+    expect(screen.getByRole('button', { name: /本局分数 0/ })).toHaveTextContent('0')
     fireEvent.click(screen.getByRole('button', { name: 'test score 30' }))
-    expect(screen.getByLabelText('最高分 40')).toHaveTextContent('40')
+    expect(screen.getByLabelText('本局分数 30，点击查看最高分')).toHaveTextContent('30')
     fireEvent.click(screen.getByRole('button', { name: 'test score 20' }))
-    expect(screen.getByLabelText('最高分 50')).toHaveTextContent('50')
+    expect(screen.getByRole('button', { name: /本局分数 50/ })).toHaveTextContent('50')
     expect(localStorage.getItem(HIGH_SCORE_KEY)).toBe('50')
   })
 
@@ -316,7 +317,7 @@ describe('App', () => {
     const dialog = screen.getByRole('dialog', { name: '游戏结束' })
     expect(dialog).toHaveTextContent('本局分数30')
     expect(dialog).toHaveTextContent('最高纪录30')
-    expect(screen.getByLabelText('最高分 30')).toHaveTextContent('30')
+    expect(screen.getByLabelText('本局分数 30，点击查看最高分')).toHaveTextContent('30')
     expect(localStorage.getItem(HIGH_SCORE_KEY)).toBe('30')
   })
 
@@ -369,18 +370,22 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: '返回首页' })).not.toBeInTheDocument()
   })
 
-  it('restarts in place and keeps the stored record', () => {
+  it('restarts in place with the current score selected and keeps the stored record', () => {
     localStorage.setItem(HAS_STARTED_KEY, '1')
+    localStorage.setItem(HIGH_SCORE_KEY, '50')
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'test score 30' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'test score 10' }))
+    expect(screen.getByRole('button', { name: /本局分数 10/ })).toHaveTextContent('10')
+    fireEvent.click(screen.getByRole('button', { name: /本局分数 10/ }))
+    expect(screen.getByRole('button', { name: /最高分 50/ })).toHaveTextContent('50')
     fireEvent.click(screen.getByRole('button', { name: 'test game over' }))
-    expect(screen.getByRole('dialog', { name: '游戏结束' })).toHaveTextContent('本局分数30')
-    expect(screen.getByRole('dialog', { name: '游戏结束' })).toHaveTextContent('最高纪录30')
 
     fireEvent.click(screen.getByRole('button', { name: '再玩一次' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('最高分 30')).toHaveTextContent('30')
+    expect(screen.getByRole('button', { name: /本局分数 0/ })).toHaveTextContent('0')
+    expect(localStorage.getItem(HIGH_SCORE_KEY)).toBe('50')
     expect(canvasProps.at(-1)?.restartKey).toBe(1)
   })
 
