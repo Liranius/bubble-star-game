@@ -21,6 +21,7 @@ const createContext = () => ({
   scale: vi.fn(),
   rotate: vi.fn(),
   beginPath: vi.fn(),
+  clip: vi.fn(),
   closePath: vi.fn(),
   moveTo: vi.fn(),
   lineTo: vi.fn(),

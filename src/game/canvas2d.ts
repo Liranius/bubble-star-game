@@ -23,6 +23,7 @@ export interface Canvas2D {
   scale(x: number, y: number): void
   rotate(angle: number): void
   beginPath(): void
+  clip(): void
   closePath(): void
   moveTo(x: number, y: number): void
   lineTo(x: number, y: number): void

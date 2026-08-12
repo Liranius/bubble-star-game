@@ -6,6 +6,7 @@ import type { WxApi } from './wxApi'
 const createContext = () => ({
   setTransform: vi.fn(),
   clearRect: vi.fn(),
+  clip: vi.fn(),
   quadraticCurveTo: vi.fn(),
   createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
   createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
