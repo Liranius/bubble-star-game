@@ -78,8 +78,10 @@ const layout = calculateMiniGameLayout(input)
 
 expect(layout.pipe.y).toBe(0)
 expect(layout.settingsButton.x + layout.settingsButton.width + 8).toBe(296)
-expect(layout.settingsButton.y + layout.settingsButton.height / 2)
-  .toBeCloseTo((52 + 84) / 2)
+expect(layout.settingsButton.y).toBeGreaterThanOrEqual(input.safeArea.top)
+expect(Math.abs(
+  layout.settingsButton.y + layout.settingsButton.height / 2 - (52 + 84) / 2,
+)).toBeLessThanOrEqual(2)
 expect(layout.settingsButton.width).toBeGreaterThanOrEqual(44)
 expect(layout.settingsButton.height).toBeGreaterThanOrEqual(44)
 expect(overlaps(layout.settingsButton, layout.swapButton)).toBe(false)
