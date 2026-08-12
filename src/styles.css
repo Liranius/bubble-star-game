@@ -237,7 +237,14 @@ button:focus-visible {
   display: grid;
   width: calc(50% - var(--bubble-star-pipe-half-width));
   height: calc(var(--pipe-mouth-bottom) - var(--safe-top));
+  padding: 0;
+  border: 0;
+  border-radius: 0;
   place-items: center;
+  color: inherit;
+  background: transparent;
+  box-shadow: none;
+  appearance: none;
 }
 
 .hud-score strong {

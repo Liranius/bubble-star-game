@@ -67,6 +67,7 @@ export class MiniGameApp {
       gameOver: false,
       score: 0,
       highScore: 0,
+      scoreDisplayMode: 'current',
       nextStar: { ...DEFAULT_NEXT_STAR },
       nextRevealId: 0,
       nextRevealStartedAt: null,

@@ -2,12 +2,15 @@ import type { BubbleStarSnapshot } from '../game/BubbleStarEngine'
 import type { GameSettings } from '../game/gameSettings'
 import type { StarKind } from '../game/starConfig'
 
+export type ScoreDisplayMode = 'current' | 'high'
+
 export interface BubbleStarUiViewInput {
   screen: 'home' | 'playing'
   settingsOpen: boolean
   gameOver: boolean
   score: number
   highScore: number
+  scoreDisplayMode: ScoreDisplayMode
   nextStar: StarKind
   nextRevealId: number
   nextRevealStartedAt: number | null
@@ -25,5 +28,5 @@ export const createBubbleStarUiView = (
   input: BubbleStarUiViewInput,
 ): BubbleStarUiView => ({
   ...input,
-  displayedScore: Math.max(input.score, input.highScore),
+  displayedScore: input.scoreDisplayMode === 'high' ? input.highScore : input.score,
 })
