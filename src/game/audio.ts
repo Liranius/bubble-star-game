@@ -44,9 +44,10 @@ export class GameAudio {
     let startAttempted = false
     try {
       const source = context.createBufferSource()
-      active = { source }
-      this.activeSources.add(active)
-      source.onended = () => this.release(active as ActiveSource)
+      const trackedSource: ActiveSource = { source }
+      active = trackedSource
+      this.activeSources.add(trackedSource)
+      source.onended = () => this.release(trackedSource)
 
       const samples = createGameOverPcm()
       const buffer = context.createBuffer(1, samples.length, GAME_OVER_PCM_SAMPLE_RATE)
@@ -136,7 +137,8 @@ export class GameAudio {
     try {
       const oscillator = context.createOscillator()
       const gain = context.createGain()
-      active = { source: oscillator, gain }
+      const trackedSource: ActiveSource = { source: oscillator, gain }
+      active = trackedSource
       const now = context.currentTime
 
       oscillator.type = tone.wave
@@ -149,9 +151,9 @@ export class GameAudio {
       gain.gain.exponentialRampToValueAtTime(0.0001, now + tone.duration)
       oscillator.connect(gain)
       gain.connect(context.destination)
-      this.activeSources.add(active)
+      this.activeSources.add(trackedSource)
 
-      oscillator.onended = () => this.release(active)
+      oscillator.onended = () => this.release(trackedSource)
       oscillator.start(now)
       started = true
       oscillator.stop(now + tone.duration)
