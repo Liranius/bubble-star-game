@@ -32,7 +32,7 @@ const fixtureLayout = (): MiniGameLayout => ({
 })
 
 describe('resolveMiniGameHit', () => {
-  it('prioritizes settings over the board and maps playing controls', () => {
+  it('maps the bottom utility row and playing controls', () => {
     const layout = fixtureLayout()
 
     expect(resolveMiniGameHit(layout, 'playing', {
@@ -45,6 +45,20 @@ describe('resolveMiniGameHit', () => {
       .toEqual({ kind: 'swap' })
     expect(resolveMiniGameHit(layout, 'playing', center(layout.board)))
       .toEqual({ kind: 'board' })
+  })
+
+  it('prioritizes settings over the board when playing regions overlap', () => {
+    const layout = fixtureLayout()
+    const overlappingLayout = {
+      ...layout,
+      board: { ...layout.settingsButton },
+    }
+
+    expect(resolveMiniGameHit(
+      overlappingLayout,
+      'playing',
+      center(overlappingLayout.settingsButton),
+    )).toEqual({ kind: 'open-settings' })
   })
 
   it('resolves home settings only from the full-width home control', () => {
