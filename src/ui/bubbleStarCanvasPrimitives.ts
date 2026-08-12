@@ -1,5 +1,6 @@
 import type { Canvas2D, CanvasGradient2D } from '../game/canvas2d'
-import { BUBBLE_STAR_UI_DESIGN, GEAR_OUTLINE } from './bubbleStarUiDesign'
+import { BUBBLE_STAR_UI_DESIGN } from './bubbleStarUiDesign'
+import { traceSettingsIconPath } from './settingsIconCanvasPath'
 
 export interface CanvasRect {
   x: number
@@ -222,32 +223,23 @@ export const drawGearIcon = (
   rect: CanvasRect,
   color: string,
 ): void => {
-  const scaleX = rect.width / 24
-  const scaleY = rect.height / 24
+  const geometry = BUBBLE_STAR_UI_DESIGN.settingsIcon
+  const scaleX = rect.width / geometry.viewBoxSize
+  const scaleY = rect.height / geometry.viewBoxSize
   const scale = Math.min(Math.abs(scaleX), Math.abs(scaleY))
-  const point = (index: number) => ({
-    x: rect.x + GEAR_OUTLINE[index].x * scaleX,
-    y: rect.y + GEAR_OUTLINE[index].y * scaleY,
-  })
 
   context.save()
   context.strokeStyle = color
-  context.lineWidth = Math.max(1, scale * 1.5)
+  context.lineWidth = Math.max(1, scale * geometry.strokeWidth)
   context.lineJoin = 'round'
   context.beginPath()
-  const first = point(0)
-  context.moveTo(first.x, first.y)
-  for (let index = 1; index < GEAR_OUTLINE.length; index += 1) {
-    const next = point(index)
-    context.lineTo(next.x, next.y)
-  }
-  context.closePath()
+  traceSettingsIconPath(context, rect)
   context.stroke()
   context.beginPath()
   context.arc(
-    rect.x + rect.width / 2,
-    rect.y + rect.height / 2,
-    2.5 * scale,
+    rect.x + geometry.centerX * scaleX,
+    rect.y + geometry.centerY * scaleY,
+    geometry.centerRadius * scale,
     0,
     Math.PI * 2,
   )

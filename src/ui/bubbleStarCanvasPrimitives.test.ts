@@ -185,26 +185,23 @@ describe('bubble star Canvas primitives', () => {
     expect(context.stroke).toHaveBeenCalled()
   })
 
-  it('draws the portable normalized gear outline used by Canvas', () => {
+  it('draws the canonical rounded PWA gear path on Canvas', () => {
     const { context } = createRecordingContext()
 
     drawGearIcon(context, { x: 0, y: 0, width: 24, height: 24 }, '#28335f')
 
-    expect(context.moveTo).toHaveBeenCalledWith(10, 2)
-    expect(context.lineTo).toHaveBeenCalledWith(14, 2)
-    expect(context.lineTo).toHaveBeenCalledWith(22, 10)
-    expect(context.lineTo).toHaveBeenCalledWith(22, 14)
-    expect(context.arc).toHaveBeenCalledWith(12, 12, 2.5, 0, Math.PI * 2)
+    expect(context.moveTo).toHaveBeenCalledWith(12, 3.5)
+    expect(context.ellipse).toHaveBeenCalled()
+    expect(context.arc).toHaveBeenCalledWith(11.5, 11.56, 2.5, 0, Math.PI * 2)
   })
 
-  it('scales the normalized gear outline into its destination rectangle', () => {
+  it('scales the canonical gear path into its destination rectangle', () => {
     const { context } = createRecordingContext()
 
     drawGearIcon(context, { x: 20, y: 30, width: 48, height: 12 }, '#28335f')
 
-    expect(context.moveTo).toHaveBeenCalledWith(40, 31)
-    expect(context.lineTo).toHaveBeenCalledWith(48, 31)
-    expect(context.arc).toHaveBeenCalledWith(44, 36, 1.25, 0, Math.PI * 2)
+    expect(context.moveTo).toHaveBeenCalledWith(44, 31.75)
+    expect(context.arc).toHaveBeenCalledWith(43, 35.78, 1.25, 0, Math.PI * 2)
   })
 
   it('draws a checked square only when enabled', () => {
