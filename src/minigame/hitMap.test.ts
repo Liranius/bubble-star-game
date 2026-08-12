@@ -12,7 +12,7 @@ const fixtureLayout = (): MiniGameLayout => ({
   safeContent: { x: 8, y: 92, width: 374, height: 710 },
   hud: { x: 8, y: 92, width: 374, height: 80 },
   board: { x: 8, y: 180, width: 374, height: 570 },
-  boardFrame: { x: 3, y: 175, width: 384, height: 580 },
+  boardFrame: { x: 3, y: 175, width: 384, height: 575 },
   score: { x: 20, y: 100, width: 80, height: 44 },
   pipe: { x: 150, y: 92, width: 90, height: 80 },
   swapButton: { x: 150, y: 92, width: 90, height: 80 },
@@ -35,6 +35,8 @@ describe('resolveMiniGameHit', () => {
   it('maps the bottom utility row and playing controls', () => {
     const layout = fixtureLayout()
 
+    expect(layout.utilityBar.y - (layout.boardFrame.y + layout.boardFrame.height))
+      .toBeGreaterThanOrEqual(8)
     expect(resolveMiniGameHit(layout, 'playing', {
       x: layout.utilityBar.x + 20,
       y: layout.utilityBar.y + layout.utilityBar.height / 2,

@@ -86,7 +86,7 @@ const insetRect = (rect: Rect, inset: number): Rect => {
   )
 }
 
-const intersectViewport = (rect: Rect | undefined, viewport: Rect): Rect | undefined => {
+const containedByViewport = (rect: Rect | undefined, viewport: Rect): Rect | undefined => {
   if (!rect || ![
     rect.x,
     rect.y,
@@ -96,12 +96,15 @@ const intersectViewport = (rect: Rect | undefined, viewport: Rect): Rect | undef
     return undefined
   }
 
-  const left = Math.max(viewport.x, rect.x)
-  const top = Math.max(viewport.y, rect.y)
-  const right = Math.min(viewport.x + viewport.width, rect.x + rect.width)
-  const bottom = Math.min(viewport.y + viewport.height, rect.y + rect.height)
-  return right > left && bottom > top
-    ? createRect(left, top, right - left, bottom - top)
+  const right = rect.x + rect.width
+  const bottom = rect.y + rect.height
+  return Number.isFinite(right)
+    && Number.isFinite(bottom)
+    && rect.x >= viewport.x
+    && rect.y >= viewport.y
+    && right <= viewport.x + viewport.width
+    && bottom <= viewport.y + viewport.height
+    ? createRect(rect.x, rect.y, rect.width, rect.height)
     : undefined
 }
 
@@ -145,7 +148,7 @@ export const calculateBubbleStarUiLayout = (
   const topReserved = finiteNonNegative(input.topReserved)
   const edgeInset = design.layout.edgeInset
   const viewport = createRect(0, 0, width, height)
-  const normalizedReserved = intersectViewport(input.topRightReserved, viewport)
+  const normalizedReserved = containedByViewport(input.topRightReserved, viewport)
   const safeBottomLimit = Math.max(
     0,
     Math.min(height, height - safeBottomInset - edgeInset),
@@ -153,48 +156,60 @@ export const calculateBubbleStarUiLayout = (
   const normalizedReservedBottom = normalizedReserved
     ? normalizedReserved.y + normalizedReserved.height
     : 0
-  const reserved = normalizedReserved
+  let reserved = normalizedReserved
     && normalizedReservedBottom + edgeInset < safeBottomLimit
     ? normalizedReserved
     : undefined
-  const reservedBottom = reserved ? reserved.y + reserved.height : 0
   const safeLeft = Math.min(width, safeLeftInset + edgeInset)
-  const safeTop = Math.min(
-    height,
-    Math.max(safeTopInset, topReserved, reservedBottom) + edgeInset,
-  )
   const safeRight = Math.max(
     safeLeft,
     Math.min(width, width - safeRightInset - edgeInset),
   )
-  const safeBottom = Math.max(
-    safeTop,
-    safeBottomLimit,
-  )
-  const safeContent = createRect(
-    safeLeft,
-    safeTop,
-    safeRight - safeLeft,
-    safeBottom - safeTop,
-  )
+  let safeTop = 0
+  let safeBottom = 0
+  let safeContent = viewport
+  const updateSafeContent = (): void => {
+    const reservedBottom = reserved ? reserved.y + reserved.height : 0
+    safeTop = Math.min(
+      height,
+      Math.max(safeTopInset, topReserved, reservedBottom) + edgeInset,
+    )
+    safeBottom = Math.max(safeTop, safeBottomLimit)
+    safeContent = createRect(
+      safeLeft,
+      safeTop,
+      safeRight - safeLeft,
+      safeBottom - safeTop,
+    )
+  }
+  updateSafeContent()
 
   if (safeContent.width === 0 || safeContent.height === 0) {
     return emptyLayout(viewport, safeContent)
   }
 
-  const scale = Math.max(0, Math.min(
+  const calculateScale = (): number => Math.max(0, Math.min(
     1,
     safeContent.width / design.layout.referenceWidth,
     safeContent.height / design.layout.referenceHeight,
   ))
-  const pipeWidth = Math.min(safeContent.width, design.layout.pipeWidth * scale)
+  let scale = calculateScale()
+  let pipeWidth = Math.min(safeContent.width, design.layout.pipeWidth * scale)
+  let pipeScale = pipeWidth / design.layout.pipeWidth
+  let pipeHeight = design.layout.pipeVisibleHeight * pipeScale
+  if (reserved && reserved.y + reserved.height < pipeHeight) {
+    reserved = undefined
+    updateSafeContent()
+    scale = calculateScale()
+    pipeWidth = Math.min(safeContent.width, design.layout.pipeWidth * scale)
+    pipeScale = pipeWidth / design.layout.pipeWidth
+    pipeHeight = design.layout.pipeVisibleHeight * pipeScale
+  }
   const centeredPipeX = safeLeft + (safeRight - safeLeft - pipeWidth) / 2
   const fallbackPipeX = Math.min(
     Math.max(safeLeft, centeredPipeX),
     Math.max(safeLeft, safeRight - pipeWidth),
   )
-  const pipeScale = pipeWidth / design.layout.pipeWidth
-  const pipeHeight = design.layout.pipeVisibleHeight * pipeScale
   const pipeAnchorBottom = reserved
     ? reserved.y + reserved.height
     : Math.max(safeTopInset, topReserved)
