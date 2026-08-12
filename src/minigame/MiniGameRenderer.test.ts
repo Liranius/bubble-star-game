@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { BubbleStarSnapshot } from '../game/BubbleStarEngine'
 import type { Canvas2D, CanvasGradient2D } from '../game/canvas2d'
+import { getStarColor } from '../game/starConfig'
 import { BUBBLE_STAR_UI_DESIGN } from '../ui/bubbleStarUiDesign'
 import { calculateMiniGameLayout, type MiniGameLayout, type Rect } from './layout'
 import { MiniGameRenderer, type MiniGameView } from './MiniGameRenderer'
@@ -159,6 +160,10 @@ const createRecordingContext = ({ gradients = true } = {}): {
     }),
     fill: vi.fn(() => {
       recording.paths.push({ commands: [...activePath], fill: context.fillStyle })
+      if (
+        context.fillStyle === getStarColor('gold').fill
+        && !recording.operations.includes('next-star')
+      ) recording.operations.push('next-star')
       if (context.fillStyle === BUBBLE_STAR_UI_DESIGN.shadow.raised) {
         recording.operations.push('frame-shadow')
       }
@@ -359,6 +364,7 @@ describe('MiniGameRenderer', () => {
       'frame-face',
       'board-cream',
       'score',
+      'next-star',
       'pipe',
       'settings-face',
     ])
@@ -379,6 +385,7 @@ describe('MiniGameRenderer', () => {
       'board-cream',
       'board-restore',
       'score',
+      'next-star',
       'pipe',
       'settings-face',
     ])
