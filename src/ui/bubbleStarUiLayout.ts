@@ -141,8 +141,13 @@ export const calculateBubbleStarUiLayout = (
   const topReserved = finiteNonNegative(input.topReserved)
   const edgeInset = design.layout.edgeInset
   const viewport = createRect(0, 0, width, height)
+  const reserved = intersectViewport(input.topRightReserved, viewport)
+  const reservedBottom = reserved ? reserved.y + reserved.height : 0
   const safeLeft = Math.min(width, safeLeftInset + edgeInset)
-  const safeTop = Math.min(height, Math.max(safeTopInset, topReserved) + edgeInset)
+  const safeTop = Math.min(
+    height,
+    Math.max(safeTopInset, topReserved, reservedBottom) + edgeInset,
+  )
   const safeRight = Math.max(
     safeLeft,
     Math.min(width, width - safeRightInset - edgeInset),
@@ -168,12 +173,12 @@ export const calculateBubbleStarUiLayout = (
     safeContent.height / design.layout.referenceHeight,
   ))
   const hudHeight = design.layout.hudHeight * scale
+  const pipeHeight = Math.max(design.control.minimumHitSize, hudHeight)
   const pipeWidth = Math.min(safeContent.width, design.layout.pipeWidth * scale)
   const settingsSize = Math.max(
     design.control.minimumHitSize,
     design.control.hudSettingsVisualSize * scale,
   )
-  const reserved = intersectViewport(input.topRightReserved, viewport)
   const centeredPipeX = safeLeft + (safeRight - safeLeft - pipeWidth) / 2
   const fallbackPipeX = Math.min(
     Math.max(safeLeft, centeredPipeX),
@@ -197,7 +202,7 @@ export const calculateBubbleStarUiLayout = (
     ? Math.min(Math.max(centeredPipeX, minimumPipeX), maximumPipeX)
     : fallbackPipeX
   const pipeY = 0
-  const pipe = createRect(pipeX, pipeY, pipeWidth, hudHeight)
+  const pipe = createRect(pipeX, pipeY, pipeWidth, pipeHeight)
   const settingsButton = createRect(
     preferredFits ? preferredSettingsX : safeRight - settingsSize,
     preferredFits
