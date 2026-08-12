@@ -286,6 +286,23 @@ test('roadmap records shared-rule mini-game support as implemented only', async 
   assert.doesNotMatch(research, /小程序化|微信小游戏/)
 })
 
+test('direct mini-game credential commands load the ignored local environment file', async () => {
+  const packageJson = JSON.parse(await readRepositoryFile('package.json'))
+
+  assert.equal(
+    packageJson.scripts['write:minigame-config'],
+    'node --env-file-if-exists=.env.local scripts/write-minigame-config.mjs dist/minigame',
+  )
+  assert.equal(
+    packageJson.scripts['verify:minigame-build'],
+    'node --env-file-if-exists=.env.local scripts/verify-minigame-build.mjs dist/minigame',
+  )
+  assert.equal(
+    packageJson.scripts['upload:minigame'],
+    'node --env-file-if-exists=.env.local scripts/upload-minigame.mjs dist/minigame',
+  )
+})
+
 test('test:minigame aggregates every mini-game source and Node tool test', async () => {
   const packageJson = JSON.parse(await readRepositoryFile('package.json'))
   const script = packageJson.scripts['test:minigame']
