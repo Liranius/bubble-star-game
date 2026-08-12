@@ -307,10 +307,10 @@ export class MiniGameRenderer {
 
   private drawNextStar(context: Canvas2D, view: MiniGameView): void {
     const { pipe } = view.layout
-    const pipeScale = Math.max(0, Math.min(pipe.width / 124, pipe.height / 35))
+    const pipeScale = Math.max(0, pipe.width / 124)
     const diameter = getStarTier(view.nextStar.tier).radius * 2 * pipeScale
     const offset = view.nextStar.tier === 1 ? diameter / 3 : diameter / 2
-    const restingY = pipe.y + (16 + 19) * pipeScale - offset + diameter / 2
+    const restingY = pipe.y + pipe.height - offset + diameter / 2
     const startedAt = view.nextRevealStartedAt
     const elapsed = startedAt === null ? DESIGN.animation.pipeRevealMs : view.now - startedAt
     const revealing = elapsed >= 0 && elapsed < DESIGN.animation.pipeRevealMs

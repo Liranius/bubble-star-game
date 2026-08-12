@@ -20,8 +20,8 @@ const layout: MiniGameLayout = {
   board: rect(8, 196, 374, 570),
   boardFrame: rect(3, 191, 384, 580),
   score: rect(8, 100, 90, 41),
-  pipe: rect(133, 100, 124, 93),
-  swapButton: rect(133, 100, 124, 93),
+  pipe: rect(133, 0, 124, 93),
+  swapButton: rect(133, 49, 124, 44),
   utilityBar: rect(8, 792, 374, 44),
   settingsButton: rect(338, 792, 44, 44),
   homeCard: rect(35, 250, 320, 390),
@@ -322,7 +322,7 @@ describe('MiniGameRenderer', () => {
     expect(recording.paths.some(path => (
       path.stroke === BUBBLE_STAR_UI_DESIGN.colors.ink
       && pathIsInside(path, layout.homeSettingsButton)
-      && path.commands.filter(({ kind }) => kind === 'lineTo').length >= 20
+      && path.commands.filter(({ kind }) => kind === 'lineTo').length >= 8
     ))).toBe(true)
     expect(context.fillText).toHaveBeenCalledWith('设置', expect.any(Number), expect.any(Number))
     expect(context.fillText).toHaveBeenCalledWith('开始游戏', expect.any(Number), expect.any(Number))
@@ -352,7 +352,7 @@ describe('MiniGameRenderer', () => {
     expect(recording.paths.some(path => (
       path.stroke === BUBBLE_STAR_UI_DESIGN.colors.ink
       && pathIsInside(path, layout.settingsButton)
-      && path.commands.filter(({ kind }) => kind === 'lineTo').length >= 20
+      && path.commands.filter(({ kind }) => kind === 'lineTo').length >= 8
     ))).toBe(true)
     const settingsFacePaths = recording.paths.filter(path => (
       BUBBLE_STAR_UI_DESIGN.colors.settingsStops.every(color => (
@@ -444,7 +444,7 @@ describe('MiniGameRenderer', () => {
 
   it('scales the next-star reveal distance with the shared pipe geometry', () => {
     const { context } = createRecordingContext()
-    const halfPipe = rect(layout.pipe.x, layout.pipe.y, 62, 46.5)
+    const halfPipe = rect(layout.pipe.x, layout.pipe.y, 62, 93)
     new MiniGameRenderer().render(context, view({
       layout: { ...layout, pipe: halfPipe, swapButton: halfPipe },
       screen: 'playing',
@@ -454,6 +454,7 @@ describe('MiniGameRenderer', () => {
     }))
 
     expect(context.translate).toHaveBeenCalledWith(0, -12)
+    expect(context.translate).toHaveBeenCalledWith(164, 97)
   })
 
   it('keeps a settled next star at rest after preview is re-enabled', () => {

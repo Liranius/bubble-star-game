@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { BUBBLE_STAR_UI_DESIGN } from '../ui/bubbleStarUiDesign'
 import { resolveMiniGameHit } from './hitMap'
 import {
   calculateMiniGameLayout,
@@ -27,11 +26,10 @@ describe('calculateMiniGameLayout', () => {
     const layout = calculateMiniGameLayout(input)
 
     const capsuleBottom = input.menuButton.bottom
-    const pipeScale = layout.pipe.width / BUBBLE_STAR_UI_DESIGN.layout.pipeWidth
-
     expect(layout.pipe.x + layout.pipe.width / 2).toBeCloseTo(input.width / 2)
-    expect(layout.pipe.y + BUBBLE_STAR_UI_DESIGN.layout.pipeVisibleHeight * pipeScale)
-      .toBeCloseTo(capsuleBottom)
+    expect(layout.pipe.y).toBe(0)
+    expect(layout.pipe.y + layout.pipe.height).toBeCloseTo(capsuleBottom)
+    expect(layout.swapButton.y).toBeGreaterThan(layout.pipe.y)
     expect(layout.swapButton.height).toBeGreaterThanOrEqual(44)
     expect(layout.swapButton.x).toBeLessThanOrEqual(layout.pipe.x)
     expect(layout.swapButton.x + layout.swapButton.width)
@@ -83,6 +81,8 @@ describe('calculateMiniGameLayout', () => {
       }
     }
     expect(layout.board.width / layout.board.height).toBeCloseTo(420 / 640)
+    expect(layout.pipe.y).toBe(0)
+    expect(layout.pipe.y + layout.pipe.height).toBeCloseTo(menuBottom)
     expect(layout.settingsButton).toMatchObject({ width: 44, height: 44 })
     expect(layout.swapButton.width).toBeGreaterThanOrEqual(44)
     expect(layout.swapButton.height).toBeGreaterThanOrEqual(44)
@@ -100,7 +100,7 @@ describe('calculateMiniGameLayout', () => {
     })
 
     expect(layout.pipe.x + layout.pipe.width / 2).toBeCloseTo(160)
-    expect(layout.pipe.y).toBeGreaterThanOrEqual(0)
+    expect(layout.pipe.y).toBe(0)
     expect(layout.utilityBar.x + layout.utilityBar.width).toBeLessThanOrEqual(320)
     expect(layout.utilityBar.y + layout.utilityBar.height).toBeLessThanOrEqual(460)
     expect(layout.settingsButton.width).toBe(44)

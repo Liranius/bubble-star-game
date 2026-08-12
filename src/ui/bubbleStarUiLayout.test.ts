@@ -154,11 +154,9 @@ describe('calculateBubbleStarUiLayout', () => {
       topReserved: 84,
       topRightReserved,
     })
-    const pipeScale = layout.pipe.width / BUBBLE_STAR_UI_DESIGN.layout.pipeWidth
-
     expect(layout.pipe.x + layout.pipe.width / 2).toBeCloseTo(390 / 2)
-    expect(layout.pipe.y + BUBBLE_STAR_UI_DESIGN.layout.pipeVisibleHeight * pipeScale)
-      .toBeCloseTo(84)
+    expect(layout.pipe.y).toBe(0)
+    expect(layout.pipe.y + layout.pipe.height).toBeCloseTo(84)
     expect(layout.safeContent.y).toBe(92)
   })
 
@@ -171,11 +169,11 @@ describe('calculateBubbleStarUiLayout', () => {
       topReserved: 84,
       topRightReserved,
     })
-    const pipeScale = layout.pipe.width / BUBBLE_STAR_UI_DESIGN.layout.pipeWidth
-
     expect(layout.pipe.x + layout.pipe.width / 2).toBeCloseTo(390 / 2)
-    expect(layout.pipe.y + BUBBLE_STAR_UI_DESIGN.layout.pipeVisibleHeight * pipeScale)
+    expect(layout.pipe.y).toBe(0)
+    expect(layout.pipe.y + layout.pipe.height)
       .toBeCloseTo(topRightReserved.y + topRightReserved.height)
+    expect(layout.swapButton.y).toBeGreaterThan(layout.pipe.y)
     expect(layout.swapButton.height).toBeGreaterThanOrEqual(44)
     expect(layout.swapButton.x).toBeLessThanOrEqual(layout.pipe.x)
     expect(layout.swapButton.x + layout.swapButton.width)
