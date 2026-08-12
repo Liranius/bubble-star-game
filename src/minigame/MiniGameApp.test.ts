@@ -32,6 +32,7 @@ const layout: MiniGameLayout = {
   homeSettingsButton: rect(70, 410, 260, 50),
   startButton: rect(100, 500, 200, 60),
   dialog: rect(40, 200, 320, 360),
+  settingsDialog: rect(40, 268, 320, 224),
   closeButton: rect(310, 210, 40, 40),
   soundToggle: rect(70, 320, 260, 50),
   previewToggle: rect(70, 400, 260, 50),

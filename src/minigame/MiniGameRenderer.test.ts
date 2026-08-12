@@ -26,9 +26,10 @@ const layout: MiniGameLayout = {
   homeSettingsButton: rect(55, 466, 280, 52),
   startButton: rect(93, 546, 204, 56),
   dialog: rect(35, 270, 320, 350),
-  closeButton: rect(299, 282, 44, 44),
-  soundToggle: rect(55, 389, 280, 52),
-  previewToggle: rect(55, 466, 280, 52),
+  settingsDialog: rect(35, 330, 320, 224),
+  closeButton: rect(291, 342, 44, 44),
+  soundToggle: rect(55, 396, 280, 52),
+  previewToggle: rect(55, 458, 280, 52),
   restartButton: rect(55, 536, 280, 56),
   gameOverScoreCard: rect(55, 360, 135, 64),
   gameOverHighScoreCard: rect(200, 360, 135, 64),
@@ -488,6 +489,38 @@ describe('MiniGameRenderer', () => {
     expect(checkboxStrokes).toHaveLength(2)
     expect(context.fillText).toHaveBeenCalledWith('开启音效', expect.any(Number), expect.any(Number))
     expect(context.fillText).toHaveBeenCalledWith('展示下一个', expect.any(Number), expect.any(Number))
+  })
+
+  it('draws settings entirely from the purpose-specific dialog rectangle', () => {
+    const settingsDialog = rect(45, 100, 300, 224)
+    const gameOverDialog = rect(35, 400, 320, 350)
+    const settingsLayout: MiniGameLayout = {
+      ...layout,
+      dialog: gameOverDialog,
+      settingsDialog,
+      closeButton: rect(289, 112, 44, 44),
+      soundToggle: rect(65, 170, 260, 52),
+      previewToggle: rect(65, 232, 260, 52),
+    }
+    const { context, recording } = createRecordingContext()
+    new MiniGameRenderer().render(context, view({
+      layout: settingsLayout,
+      settingsOpen: true,
+    }))
+
+    const border = recording.paths.find(path => (
+      path.stroke === BUBBLE_STAR_UI_DESIGN.colors.warmYellow
+      && path.lineWidth === BUBBLE_STAR_UI_DESIGN.border.dialog
+    ))
+    expect(border).toBeDefined()
+    expect(pathIsInside(border!, settingsDialog)).toBe(true)
+    expect(pathIsInside(border!, gameOverDialog)).toBe(false)
+
+    for (const value of ['设置', '开启音效', '展示下一个']) {
+      const record = recording.texts.filter(textRecord => textRecord.value === value).at(-1)
+      expect(record).toBeDefined()
+      expect(fitsInside(textBounds(record!), settingsDialog)).toBe(true)
+    }
   })
 
   it('draws the green game-over overlay, separate score cards, and full-width restart action', () => {

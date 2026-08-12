@@ -39,6 +39,7 @@ export interface BubbleStarUiLayout {
   homeSettingsButton: Rect
   startButton: Rect
   dialog: Rect
+  settingsDialog: Rect
   closeButton: Rect
   soundToggle: Rect
   previewToggle: Rect
@@ -119,6 +120,7 @@ const emptyLayout = (viewport: Rect, safeContent: Rect): BubbleStarUiLayout => {
     homeSettingsButton: { ...empty },
     startButton: { ...empty },
     dialog: { ...empty },
+    settingsDialog: { ...empty },
     closeButton: { ...empty },
     soundToggle: { ...empty },
     previewToggle: { ...empty },
@@ -317,54 +319,80 @@ export const calculateBubbleStarUiLayout = (
     homeSettingsHeight,
   )
 
+  const dialogScale = Math.max(0, Math.min(
+    1,
+    safeContent.width / design.layout.maxDialogWidth,
+    safeContent.height / design.layout.dialogHeight,
+  ))
   const dialog = centeredRect(
     safeContent,
-    Math.min(safeContent.width, design.layout.maxDialogWidth * scale),
-    Math.min(safeContent.height, design.layout.dialogHeight * scale),
+    Math.min(safeContent.width, design.layout.maxDialogWidth * dialogScale),
+    Math.min(safeContent.height, design.layout.dialogHeight * dialogScale),
   )
-  const dialogContent = insetRect(dialog, 20 * scale)
+  const dialogContent = insetRect(dialog, 20 * dialogScale)
+  const optionHeight = Math.max(
+    design.control.minimumHitSize,
+    design.control.optionHeight * dialogScale,
+  )
+  const optionGap = design.layout.settingsOptionGap * dialogScale
+  const headerBand = Math.max(
+    design.control.minimumHitSize,
+    design.layout.settingsHeaderHeight * dialogScale,
+  )
+  const settingsPadding = design.layout.settingsDialogPadding * dialogScale
+  const settingsHeaderGap = design.layout.settingsHeaderGap * dialogScale
+  const minimumSettingsHeight = settingsPadding * 2
+    + headerBand
+    + settingsHeaderGap
+    + optionHeight * 2
+    + optionGap
+  const settingsDialog = centeredRect(
+    safeContent,
+    Math.min(safeContent.width, design.layout.maxDialogWidth * dialogScale),
+    Math.min(
+      safeContent.height,
+      Math.max(design.layout.settingsDialogHeight * dialogScale, minimumSettingsHeight),
+    ),
+  )
+  const settingsShortfall = Math.max(0, minimumSettingsHeight - settingsDialog.height)
+  const scalableSettingsSpacing = settingsPadding * 2 + settingsHeaderGap
+  const settingsSpacingScale = scalableSettingsSpacing === 0
+    ? 0
+    : Math.max(0, 1 - settingsShortfall / scalableSettingsSpacing)
+  const effectiveSettingsPadding = settingsPadding * settingsSpacingScale
+  const effectiveSettingsHeaderGap = settingsHeaderGap * settingsSpacingScale
+  const settingsContent = insetRect(settingsDialog, effectiveSettingsPadding)
   const closeSize = Math.max(
     design.control.minimumHitSize,
-    40 * scale,
+    40 * dialogScale,
   )
   const closeButton = createRect(
-    dialog.x + Math.max(0, dialog.width - closeSize - 12 * scale),
-    dialog.y + Math.min(12 * scale, Math.max(0, dialog.height - closeSize)),
+    settingsContent.x + Math.max(0, settingsContent.width - closeSize),
+    settingsContent.y + Math.max(0, (headerBand - closeSize) / 2),
     closeSize,
     closeSize,
-  )
-  const toggleHeight = Math.max(
-    design.control.minimumHitSize,
-    design.control.optionHeight * scale,
   )
   const toggleWidth = Math.max(
     design.control.minimumHitSize,
-    dialogContent.width,
+    settingsContent.width,
   )
-  const dialogControlGap = 10 * scale
-  const soundToggleY = Math.max(
-    dialog.y + dialog.height * 0.34,
-    closeButton.y + closeButton.height + dialogControlGap,
-  )
+  const soundToggleY = settingsContent.y + headerBand + effectiveSettingsHeaderGap
   const soundToggle = createRect(
-    dialogContent.x + (dialogContent.width - toggleWidth) / 2,
+    settingsContent.x + (settingsContent.width - toggleWidth) / 2,
     soundToggleY,
     toggleWidth,
-    toggleHeight,
+    optionHeight,
   )
-  const previewToggleY = Math.max(
-    dialog.y + dialog.height * 0.56,
-    soundToggle.y + soundToggle.height + dialogControlGap,
-  )
+  const previewToggleY = soundToggle.y + soundToggle.height + optionGap
   const previewToggle = createRect(
-    dialogContent.x + (dialogContent.width - toggleWidth) / 2,
+    settingsContent.x + (settingsContent.width - toggleWidth) / 2,
     previewToggleY,
     toggleWidth,
-    toggleHeight,
+    optionHeight,
   )
   const restartHeight = Math.max(
     design.control.minimumHitSize,
-    design.control.primaryHeight * scale,
+    design.control.primaryHeight * dialogScale,
   )
   const restartWidth = Math.max(
     design.control.minimumHitSize,
@@ -376,12 +404,12 @@ export const calculateBubbleStarUiLayout = (
     restartWidth,
     restartHeight,
   )
-  const scoreCardGap = Math.min(dialogContent.width, 10 * scale)
+  const scoreCardGap = Math.min(dialogContent.width, 10 * dialogScale)
   const scoreCardWidth = Math.max(0, (dialogContent.width - scoreCardGap) / 2)
-  const scoreCardY = dialog.y + Math.min(dialog.height, 90 * scale)
+  const scoreCardY = dialog.y + Math.min(dialog.height, 90 * dialogScale)
   const scoreCardHeight = Math.min(
-    Math.max(0, restartButton.y - scoreCardY - 20 * scale),
-    64 * scale,
+    Math.max(0, restartButton.y - scoreCardY - 20 * dialogScale),
+    64 * dialogScale,
   )
   const gameOverScoreCard = createRect(
     dialogContent.x,
@@ -410,6 +438,7 @@ export const calculateBubbleStarUiLayout = (
     homeSettingsButton,
     startButton,
     dialog,
+    settingsDialog,
     closeButton,
     soundToggle,
     previewToggle,

@@ -25,6 +25,14 @@ describe('BUBBLE_STAR_UI_DESIGN', () => {
     expect(BUBBLE_STAR_UI_DESIGN.layout.minimumScoreWidth).toBe(44)
   })
 
+  it('publishes the compact settings-dialog geometry', () => {
+    expect(BUBBLE_STAR_UI_DESIGN.layout.settingsDialogHeight).toBe(224)
+    expect(BUBBLE_STAR_UI_DESIGN.layout.settingsOptionGap).toBe(10)
+    expect(BUBBLE_STAR_UI_DESIGN.layout.settingsHeaderHeight).toBe(44)
+    expect(BUBBLE_STAR_UI_DESIGN.layout.settingsHeaderGap).toBe(18)
+    expect(BUBBLE_STAR_UI_DESIGN.layout.settingsDialogPadding).toBe(20)
+  })
+
   it('defines one closed normalized gear outline for DOM and Canvas', () => {
     expect(SETTINGS_ICON_PATH).toBe('M12 3.5a2 2 0 0 1 1.9 1.38l.2.62a7 7 0 0 1 1.37.8l.64-.14a2 2 0 0 1 2.13.94l.5.86a2 2 0 0 1-.23 2.32l-.44.49a7 7 0 0 1 0 1.58l.44.49a2 2 0 0 1 .23 2.32l-.5.86a2 2 0 0 1-2.13.94l-.64-.14a7 7 0 0 1-1.37.8l-.2.62a2 2 0 0 1-1.9 1.38h-1a2 2 0 0 1-1.9-1.38l-.2-.62a7 7 0 0 1-1.37-.8l-.64.14a2 2 0 0 1-2.13-.94l-.5-.86a2 2 0 0 1 .23-2.32l.44-.49a7 7 0 0 1 0-1.58l-.44-.49a2 2 0 0 1-.23-2.32l.5-.86a2 2 0 0 1 2.13-.94l.64.14a7 7 0 0 1 1.37-.8l.2-.62A2 2 0 0 1 11 3.5h1Z')
     expect(GEAR_OUTLINE.length).toBeGreaterThanOrEqual(16)
