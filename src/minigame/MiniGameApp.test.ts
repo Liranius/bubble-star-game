@@ -170,6 +170,37 @@ const createHarness = ({
 }
 
 describe('MiniGameApp', () => {
+  it('toggles the score display while playing and resets it for a restart', () => {
+    const harness = createHarness({ hasStarted: true, highScore: 50 })
+    harness.app.start()
+    harness.engineEvents[0].onScore(10)
+    expect(harness.app.getView()).toMatchObject({
+      scoreDisplayMode: 'current',
+      displayedScore: 10,
+    })
+
+    harness.tap(layout.score)
+    expect(harness.app.getView()).toMatchObject({
+      scoreDisplayMode: 'high',
+      displayedScore: 50,
+    })
+
+    harness.tap(layout.score, 2)
+    expect(harness.app.getView()).toMatchObject({
+      scoreDisplayMode: 'current',
+      displayedScore: 10,
+    })
+
+    harness.tap(layout.score, 3)
+    harness.engineEvents[0].onGameOver()
+    harness.tap(layout.restartButton, 4)
+    expect(harness.app.getView()).toMatchObject({
+      scoreDisplayMode: 'current',
+      displayedScore: 0,
+    })
+    expect(harness.engines[0].dropAt).not.toHaveBeenCalled()
+  })
+
   it('persists first start, routes one board touch, scores, and restarts', () => {
     const harness = createHarness({ hasStarted: false })
     harness.app.start()

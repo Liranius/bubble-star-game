@@ -63,6 +63,23 @@ describe('resolveMiniGameHit', () => {
     )).toEqual({ kind: 'open-settings' })
   })
 
+  it('toggles score only while playing and before overlapping board routing', () => {
+    const layout = fixtureLayout()
+
+    expect(resolveMiniGameHit(layout, 'playing', center(layout.score)))
+      .toEqual({ kind: 'toggle-score' })
+    expect(resolveMiniGameHit(layout, 'home', center(layout.score)))
+      .toEqual({ kind: 'none' })
+    expect(resolveMiniGameHit(layout, 'settings', center(layout.score)))
+      .toEqual({ kind: 'none' })
+    expect(resolveMiniGameHit(layout, 'game-over', center(layout.score)))
+      .toEqual({ kind: 'none' })
+
+    const overlappingLayout = { ...layout, board: { ...layout.score } }
+    expect(resolveMiniGameHit(overlappingLayout, 'playing', center(layout.score)))
+      .toEqual({ kind: 'toggle-score' })
+  })
+
   it('resolves home settings only from the full-width home control', () => {
     const layout = fixtureLayout()
 
