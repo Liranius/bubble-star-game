@@ -135,4 +135,12 @@ describe('drawBubbleStarBoard', () => {
 
     expect(state).toEqual(original)
   })
+
+  it('uses the shared radial bubble renderer for the waiting star', () => {
+    const context = createRecordingContext()
+
+    drawBubbleStarBoard(context, snapshot())
+
+    expect(context.createRadialGradient).toHaveBeenCalledTimes(2)
+  })
 })

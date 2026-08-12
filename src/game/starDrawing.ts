@@ -15,6 +15,69 @@ export const buildStarPoints = (outerRadius: number): readonly Point[] =>
 
 const STAR_RADIUS_RATIOS = [0, 0.55, 0.63, 0.70] as const
 
+const withAlpha = (hex: string, alpha: number): string => {
+  const value = Number.parseInt(hex.slice(1), 16)
+  return `rgba(${value >> 16}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`
+}
+
+const fillBubbleGlow = (
+  context: Canvas2D,
+  radius: number,
+  alpha: number,
+): void => {
+  if (!context.createRadialGradient) return
+
+  const glowRadius = radius * 1.12
+  const gradient = context.createRadialGradient(0, 0, 0, 0, 0, glowRadius)
+  gradient.addColorStop(0, 'rgba(255, 255, 255, 0)')
+  gradient.addColorStop(0.72, 'rgba(255, 255, 255, 0)')
+  gradient.addColorStop(0.88, 'rgba(255, 255, 255, 0.10)')
+  gradient.addColorStop(0.94, 'rgba(255, 255, 255, 0.16)')
+  gradient.addColorStop(1, 'rgba(255, 255, 255, 0)')
+
+  context.globalAlpha = alpha
+  context.fillStyle = gradient
+  context.beginPath()
+  context.arc(0, 0, glowRadius, 0, Math.PI * 2)
+  context.fill()
+}
+
+const fillBubbleFilm = (
+  context: Canvas2D,
+  radius: number,
+  alpha: number,
+  color: ReturnType<typeof getStarColor>,
+): void => {
+  if (!context.createRadialGradient) {
+    context.globalAlpha = alpha * 0.24
+    context.fillStyle = color.fill
+    context.beginPath()
+    context.arc(0, 0, radius, 0, Math.PI * 2)
+    context.fill()
+    return
+  }
+
+  const gradient = context.createRadialGradient(
+    -radius * 0.22,
+    -radius * 0.26,
+    radius * 0.05,
+    0,
+    0,
+    radius,
+  )
+  gradient.addColorStop(0, 'rgba(255, 255, 255, 0.12)')
+  gradient.addColorStop(0.28, 'rgba(255, 255, 255, 0.06)')
+  gradient.addColorStop(0.58, withAlpha(color.fill, 0.16))
+  gradient.addColorStop(0.86, withAlpha(color.fill, 0.27))
+  gradient.addColorStop(1, withAlpha(color.accent, 0.22))
+
+  context.globalAlpha = alpha
+  context.fillStyle = gradient
+  context.beginPath()
+  context.arc(0, 0, radius, 0, Math.PI * 2)
+  context.fill()
+}
+
 const traceStar = (context: Canvas2D, outerRadius: number): void => {
   const [first, ...rest] = buildStarPoints(outerRadius)
   context.beginPath()
@@ -68,18 +131,11 @@ export const drawBubbleStar = (
   context.save()
   context.translate(x, y)
   context.scale(scale, scale)
-  context.globalAlpha = alpha * 0.24
-  context.fillStyle = color.fill
-  context.beginPath()
-  context.arc(0, 0, radius, 0, Math.PI * 2)
-  context.fill()
+  fillBubbleGlow(context, radius, alpha)
+  fillBubbleFilm(context, radius, alpha, color)
 
   context.globalAlpha = alpha
-  context.strokeStyle = 'rgba(255, 255, 255, 0.88)'
-  context.lineWidth = Math.max(1.5, radius * 0.055)
-  context.stroke()
-
-  context.fillStyle = 'rgba(255, 255, 255, 0.38)'
+  context.fillStyle = 'rgba(255, 255, 255, 0.30)'
   context.beginPath()
   context.ellipse(
     -radius * 0.28,
@@ -91,6 +147,24 @@ export const drawBubbleStar = (
     Math.PI * 2,
   )
   context.fill()
+
+  context.save()
+  context.beginPath()
+  context.arc(0, 0, radius * 0.78, Math.PI * 1.05, Math.PI * 1.48)
+  context.strokeStyle = 'rgba(255, 255, 255, 0.34)'
+  context.lineWidth = Math.max(2, radius * 0.07)
+  context.shadowColor = 'rgba(255, 255, 255, 0.32)'
+  context.shadowBlur = radius * 0.12
+  context.stroke()
+
+  context.beginPath()
+  context.arc(0, 0, radius * 0.8, Math.PI * 0.05, Math.PI * 0.38)
+  context.strokeStyle = withAlpha(color.highlight, 0.20)
+  context.lineWidth = Math.max(2, radius * 0.065)
+  context.shadowColor = withAlpha(color.fill, 0.18)
+  context.shadowBlur = radius * 0.10
+  context.stroke()
+  context.restore()
 
   context.save()
   context.rotate(angle)
