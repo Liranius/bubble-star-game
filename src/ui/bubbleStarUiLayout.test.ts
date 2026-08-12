@@ -30,6 +30,22 @@ describe('calculateBubbleStarUiLayout', () => {
     expect(layout.settingsButton.height).toBeGreaterThanOrEqual(44)
   })
 
+  it('clamps a top-right exclusion to the viewport before placing the HUD', () => {
+    const layout = calculateBubbleStarUiLayout({
+      width: 390,
+      height: 844,
+      safeInsets: { top: 47, right: 0, bottom: 34, left: 0 },
+      topReserved: 84,
+      topRightReserved: { x: 296, y: 52, width: 120, height: 32 },
+    })
+
+    expect(layout.pipe.y).toBe(0)
+    expect(layout.settingsButton.x + layout.settingsButton.width + 8).toBe(296)
+    expect(layout.settingsButton.y).toBe(47)
+    expect(layout.score.width).toBeGreaterThanOrEqual(44)
+    expect(overlaps(layout.swapButton, layout.settingsButton)).toBe(false)
+  })
+
   it.each([
     [375, 667, 56],
     [320, 480, 56],
