@@ -7,6 +7,7 @@ const installAudioContext = () => {
   const start = vi.fn()
   const stop = vi.fn()
   const oscillatorDisconnect = vi.fn()
+  const gainDisconnect = vi.fn()
   const copyToChannel = vi.fn()
   const createBuffer = vi.fn(() => ({ copyToChannel }))
   const bufferSource = {
@@ -18,6 +19,18 @@ const installAudioContext = () => {
     stop: vi.fn(),
   }
   const createBufferSource = vi.fn(() => bufferSource)
+  const oscillator = {
+    connect: vi.fn(),
+    disconnect: oscillatorDisconnect,
+    frequency: {
+      exponentialRampToValueAtTime: rampFrequency,
+      setValueAtTime: setFrequency,
+    },
+    onended: null as (() => void) | null,
+    start,
+    stop,
+    type: 'sine',
+  }
 
   class FakeAudioContext {
     readonly currentTime = 0
@@ -28,24 +41,13 @@ const installAudioContext = () => {
     createBufferSource = createBufferSource
 
     createOscillator() {
-      return {
-        connect: vi.fn(),
-        disconnect: oscillatorDisconnect,
-        frequency: {
-          exponentialRampToValueAtTime: rampFrequency,
-          setValueAtTime: setFrequency,
-        },
-        onended: null as (() => void) | null,
-        start,
-        stop,
-        type: 'sine',
-      }
+      return oscillator
     }
 
     createGain() {
       return {
         connect: vi.fn(),
-        disconnect: vi.fn(),
+        disconnect: gainDisconnect,
         gain: {
           exponentialRampToValueAtTime: vi.fn(),
           setValueAtTime: vi.fn(),
@@ -68,6 +70,8 @@ const installAudioContext = () => {
     copyToChannel,
     createBuffer,
     createBufferSource,
+    gainDisconnect,
+    oscillator,
     oscillatorDisconnect,
     rampFrequency,
     setFrequency,
@@ -165,5 +169,58 @@ describe('GameAudio', () => {
 
     audio.setMuted(true)
     expect(tone.stop).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['buffer creation', (tone: ReturnType<typeof installAudioContext>) => {
+      tone.createBuffer.mockImplementationOnce(() => { throw new Error('buffer failed') })
+    }, 0],
+    ['buffer assignment', (tone: ReturnType<typeof installAudioContext>) => {
+      Object.defineProperty(tone.bufferSource, 'buffer', {
+        configurable: true,
+        set: () => { throw new Error('assignment failed') },
+      })
+    }, 0],
+    ['PCM copy', (tone: ReturnType<typeof installAudioContext>) => {
+      tone.copyToChannel.mockImplementationOnce(() => { throw new Error('copy failed') })
+    }, 0],
+    ['connection', (tone: ReturnType<typeof installAudioContext>) => {
+      tone.bufferSource.connect.mockImplementationOnce(() => { throw new Error('connect failed') })
+    }, 0],
+    ['start', (tone: ReturnType<typeof installAudioContext>) => {
+      tone.bufferSource.start.mockImplementationOnce(() => { throw new Error('start failed') })
+    }, 1],
+  ])('releases a game-over source when %s fails', (_name, fail, expectedStops) => {
+    const tone = installAudioContext()
+    fail(tone)
+    const audio = new GameAudio(false)
+
+    expect(() => audio.playGameOver()).not.toThrow()
+
+    expect(tone.createBufferSource).toHaveBeenCalledTimes(1)
+    expect(tone.bufferSource.stop).toHaveBeenCalledTimes(expectedStops)
+    expect(tone.bufferSource.disconnect).toHaveBeenCalledTimes(1)
+
+    audio.setMuted(true)
+    expect(tone.bufferSource.stop).toHaveBeenCalledTimes(expectedStops)
+    expect(tone.bufferSource.disconnect).toHaveBeenCalledTimes(1)
+  })
+
+  it('releases oscillator and PCM sources when they end naturally', () => {
+    const tone = installAudioContext()
+    const audio = new GameAudio(false)
+    audio.playClear()
+    audio.playGameOver()
+
+    tone.bufferSource.onended?.()
+    tone.oscillator.onended?.()
+
+    expect(tone.bufferSource.disconnect).toHaveBeenCalledTimes(1)
+    expect(tone.oscillatorDisconnect).toHaveBeenCalledTimes(1)
+    expect(tone.gainDisconnect).toHaveBeenCalledTimes(1)
+
+    audio.setMuted(true)
+    expect(tone.bufferSource.stop).not.toHaveBeenCalled()
+    expect(tone.stop).toHaveBeenCalledTimes(1)
   })
 })

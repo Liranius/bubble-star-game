@@ -80,7 +80,7 @@ describe('WxToneAudio', () => {
     harness.audio.play({ kind: 'game-over' })
 
     expect(harness.context.createBuffer).toHaveBeenCalledWith(1, 18_522, 44_100)
-    expect(harness.buffer.copyToChannel).toHaveBeenCalledWith(expect.any(Float32Array), 0)
+    expect(harness.buffer.copyToChannel).toHaveBeenCalledWith(expect.any(Float32Array), 0, 0)
     expect(harness.bufferSource.start).toHaveBeenCalledWith(4)
     expect(harness.context.createOscillator).not.toHaveBeenCalled()
   })
@@ -119,6 +119,20 @@ describe('WxToneAudio', () => {
     expect(harness.context.close).toHaveBeenCalledTimes(1)
   })
 
+  it('suspends the context without tearing down active sources', () => {
+    const harness = createAudioHarness()
+    harness.audio.play({ kind: 'clear' })
+    harness.audio.play({ kind: 'game-over' })
+
+    harness.audio.suspend()
+
+    expect(harness.context.suspend).toHaveBeenCalledTimes(1)
+    expect(harness.oscillator.stop).toHaveBeenCalledTimes(1)
+    expect(harness.oscillator.disconnect).not.toHaveBeenCalled()
+    expect(harness.bufferSource.stop).not.toHaveBeenCalled()
+    expect(harness.bufferSource.disconnect).not.toHaveBeenCalled()
+  })
+
   it('best-effort stops a started oscillator when scheduling its stop throws', () => {
     const harness = createAudioHarness()
     harness.oscillator.stop
@@ -135,6 +149,57 @@ describe('WxToneAudio', () => {
 
     harness.audio.setMuted(true)
     expect(harness.oscillator.stop).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['buffer creation', (harness: ReturnType<typeof createAudioHarness>) => {
+      harness.context.createBuffer.mockImplementationOnce(() => { throw new Error('buffer failed') })
+    }, 0],
+    ['buffer assignment', (harness: ReturnType<typeof createAudioHarness>) => {
+      Object.defineProperty(harness.bufferSource, 'buffer', {
+        configurable: true,
+        set: () => { throw new Error('assignment failed') },
+      })
+    }, 0],
+    ['PCM copy', (harness: ReturnType<typeof createAudioHarness>) => {
+      harness.buffer.copyToChannel.mockImplementationOnce(() => { throw new Error('copy failed') })
+    }, 0],
+    ['connection', (harness: ReturnType<typeof createAudioHarness>) => {
+      harness.bufferSource.connect.mockImplementationOnce(() => { throw new Error('connect failed') })
+    }, 0],
+    ['start', (harness: ReturnType<typeof createAudioHarness>) => {
+      harness.bufferSource.start.mockImplementationOnce(() => { throw new Error('start failed') })
+    }, 1],
+  ])('releases a game-over source when %s fails', (_name, fail, expectedStops) => {
+    const harness = createAudioHarness()
+    fail(harness)
+
+    expect(() => harness.audio.play({ kind: 'game-over' })).not.toThrow()
+
+    expect(harness.context.createBufferSource).toHaveBeenCalledTimes(1)
+    expect(harness.bufferSource.stop).toHaveBeenCalledTimes(expectedStops)
+    expect(harness.bufferSource.disconnect).toHaveBeenCalledTimes(1)
+
+    harness.audio.setMuted(true)
+    expect(harness.bufferSource.stop).toHaveBeenCalledTimes(expectedStops)
+    expect(harness.bufferSource.disconnect).toHaveBeenCalledTimes(1)
+  })
+
+  it('releases oscillator and PCM sources when they end naturally', () => {
+    const harness = createAudioHarness()
+    harness.audio.play({ kind: 'clear' })
+    harness.audio.play({ kind: 'game-over' })
+
+    harness.oscillator.onended?.()
+    harness.bufferSource.onended?.()
+
+    expect(harness.oscillator.disconnect).toHaveBeenCalledTimes(1)
+    expect(harness.gain.disconnect).toHaveBeenCalledTimes(1)
+    expect(harness.bufferSource.disconnect).toHaveBeenCalledTimes(1)
+
+    harness.audio.setMuted(true)
+    expect(harness.oscillator.stop).toHaveBeenCalledTimes(1)
+    expect(harness.bufferSource.stop).not.toHaveBeenCalled()
   })
 
   it('permanently degrades to silence when the factory is missing or throws', () => {

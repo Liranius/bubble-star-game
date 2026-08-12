@@ -132,22 +132,27 @@ export class WxToneAudio implements MiniGameAudioPort {
 
   private playGameOver(context: MiniGameAudioContext): void {
     let active: ActiveSource | null = null
+    let startAttempted = false
     try {
-      const samples = createGameOverPcm()
-      const buffer = context.createBuffer(1, samples.length, GAME_OVER_PCM_SAMPLE_RATE) as
-        ReturnType<MiniGameAudioContext['createBuffer']> & {
-          copyToChannel(source: Float32Array, channelNumber: number): void
-        }
-      buffer.copyToChannel(samples, 0)
       const source = context.createBufferSource()
-      source.buffer = buffer
-      source.connect(context.destination)
       active = { source }
       this.activeSources.add(active)
       source.onended = () => this.release(active as ActiveSource)
+
+      const samples = createGameOverPcm()
+      const buffer = context.createBuffer(1, samples.length, GAME_OVER_PCM_SAMPLE_RATE)
+      source.buffer = buffer
+      buffer.copyToChannel(samples, 0, 0)
+      source.connect(context.destination)
+      startAttempted = true
       source.start(context.currentTime)
     } catch {
-      if (active) this.release(active)
+      if (active) {
+        if (startAttempted) {
+          try { active.source.stop() } catch { /* teardown is best effort */ }
+        }
+        this.release(active)
+      }
     }
   }
 
