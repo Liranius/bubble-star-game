@@ -354,20 +354,26 @@ describe('MiniGameRenderer', () => {
       && pathIsInside(path, layout.settingsButton)
       && path.commands.filter(({ kind }) => kind === 'lineTo').length >= 20
     ))).toBe(true)
-    const settingsFacePath = recording.paths.find(path => gradientIncludes(
-      path.fill ?? '',
-      BUBBLE_STAR_UI_DESIGN.colors.settingsStops[0],
+    const settingsFacePaths = recording.paths.filter(path => (
+      BUBBLE_STAR_UI_DESIGN.colors.settingsStops.every(color => (
+        gradientIncludes(path.fill ?? '', color)
+      ))
     ))
-    expect(settingsFacePath).toBeDefined()
-    expect(pathIsInside(settingsFacePath!, layout.settingsButton)).toBe(true)
-    expect(pathIsInside(settingsFacePath!, layout.utilityBar)).toBe(true)
+    expect(settingsFacePaths).toHaveLength(1)
+    const settingsFacePath = settingsFacePaths[0]!
+    expect(pathIsInside(settingsFacePath, layout.settingsButton)).toBe(true)
+    expect(pathIsInside(settingsFacePath, layout.utilityBar)).toBe(true)
     expect(overlaps(layout.boardFrame, layout.utilityBar)).toBe(false)
 
-    const settingsFaceBounds = pathBounds(settingsFacePath!)
+    const settingsFaceBounds = pathBounds(settingsFacePath)
     const expectedInset = (layout.settingsButton.width
       - BUBBLE_STAR_UI_DESIGN.control.hudSettingsVisualSize) / 2
     expect(settingsFaceBounds.x).toBeCloseTo(layout.settingsButton.x + expectedInset)
     expect(settingsFaceBounds.y).toBeCloseTo(layout.settingsButton.y + expectedInset)
+    expect(settingsFaceBounds.width)
+      .toBe(BUBBLE_STAR_UI_DESIGN.control.hudSettingsVisualSize)
+    expect(settingsFaceBounds.height)
+      .toBe(BUBBLE_STAR_UI_DESIGN.control.hudSettingsVisualSize)
     expect(context.fillText).not.toHaveBeenCalledWith('设置', expect.any(Number), expect.any(Number))
   })
 
