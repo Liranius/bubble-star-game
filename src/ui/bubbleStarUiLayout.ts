@@ -141,7 +141,18 @@ export const calculateBubbleStarUiLayout = (
   const topReserved = finiteNonNegative(input.topReserved)
   const edgeInset = design.layout.edgeInset
   const viewport = createRect(0, 0, width, height)
-  const reserved = intersectViewport(input.topRightReserved, viewport)
+  const normalizedReserved = intersectViewport(input.topRightReserved, viewport)
+  const safeBottomLimit = Math.max(
+    0,
+    Math.min(height, height - safeBottomInset - edgeInset),
+  )
+  const normalizedReservedBottom = normalizedReserved
+    ? normalizedReserved.y + normalizedReserved.height
+    : 0
+  const reserved = normalizedReserved
+    && normalizedReservedBottom + edgeInset < safeBottomLimit
+    ? normalizedReserved
+    : undefined
   const reservedBottom = reserved ? reserved.y + reserved.height : 0
   const safeLeft = Math.min(width, safeLeftInset + edgeInset)
   const safeTop = Math.min(
@@ -154,7 +165,7 @@ export const calculateBubbleStarUiLayout = (
   )
   const safeBottom = Math.max(
     safeTop,
-    Math.min(height, height - safeBottomInset - edgeInset),
+    safeBottomLimit,
   )
   const safeContent = createRect(
     safeLeft,

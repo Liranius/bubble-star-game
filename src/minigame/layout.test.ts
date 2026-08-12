@@ -94,7 +94,7 @@ describe('calculateMiniGameLayout', () => {
     expect(layout.board.height).toBeGreaterThan(0)
   })
 
-  it('clamps a partially offscreen menu rectangle before reserving its bottom', () => {
+  it('ignores a partially offscreen menu rectangle that would eliminate content', () => {
     const input = {
       width: 390,
       height: 844,
@@ -104,10 +104,16 @@ describe('calculateMiniGameLayout', () => {
     }
     const layout = calculateMiniGameLayout(input)
 
-    expect(layout.safeContent.y).toBe(input.height)
-    expect(layout.safeContent.height).toBe(0)
+    expect(layout.safeContent.y).toBe(input.safeArea.top + 8)
+    expect(layout.safeContent.height).toBeGreaterThan(0)
+    expect(layout.board.width).toBeGreaterThan(0)
+    expect(layout.board.height).toBeGreaterThan(0)
+    expect(layout.board.width / layout.board.height).toBeCloseTo(420 / 640)
     for (const rect of Object.values(layout)) {
-      expect(rect.y).toBeLessThanOrEqual(input.height)
+      for (const value of Object.values(rect)) {
+        expect(Number.isFinite(value)).toBe(true)
+        expect(value).toBeGreaterThanOrEqual(0)
+      }
     }
   })
 
