@@ -17,7 +17,7 @@ const fixtureLayout = (): MiniGameLayout => ({
   pipe: { x: 150, y: 92, width: 90, height: 80 },
   swapButton: { x: 150, y: 92, width: 90, height: 80 },
   utilityBar: { x: 8, y: 758, width: 374, height: 44 },
-  settingsButton: { x: 330, y: 190, width: 44, height: 44 },
+  settingsButton: { x: 338, y: 758, width: 44, height: 44 },
   homeCard: { x: 35, y: 210, width: 320, height: 390 },
   homeSettingsButton: { x: 75, y: 430, width: 240, height: 52 },
   startButton: { x: 95, y: 510, width: 200, height: 56 },
@@ -35,6 +35,10 @@ describe('resolveMiniGameHit', () => {
   it('prioritizes settings over the board and maps playing controls', () => {
     const layout = fixtureLayout()
 
+    expect(resolveMiniGameHit(layout, 'playing', {
+      x: layout.utilityBar.x + 20,
+      y: layout.utilityBar.y + layout.utilityBar.height / 2,
+    })).toEqual({ kind: 'none' })
     expect(resolveMiniGameHit(layout, 'playing', center(layout.settingsButton)))
       .toEqual({ kind: 'open-settings' })
     expect(resolveMiniGameHit(layout, 'playing', center(layout.swapButton)))

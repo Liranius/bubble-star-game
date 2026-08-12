@@ -277,8 +277,8 @@ export class MiniGameRenderer {
       settingsButton.height,
     )
     const visualRect = {
-      x: settingsButton.x + settingsButton.width - visualSize,
-      y: settingsButton.y,
+      x: settingsButton.x + (settingsButton.width - visualSize) / 2,
+      y: settingsButton.y + (settingsButton.height - visualSize) / 2,
       width: visualSize,
       height: visualSize,
     }
