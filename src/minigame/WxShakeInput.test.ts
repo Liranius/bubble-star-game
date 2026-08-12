@@ -15,19 +15,22 @@ const createWxMock = () => {
 describe('WxShakeInput', () => {
   it('converts gravity-relative x values to m/s² and emits shared shake commands', () => {
     const { raw, wxApi } = createWxMock()
+    let now = 100
     const onShake = vi.fn()
-    const input = new WxShakeInput(wxApi, onShake, () => 100)
+    const input = new WxShakeInput(wxApi, onShake, () => now)
     input.setEnabled(true)
 
     const callback = raw.onAccelerometerChange.mock.calls[0][0]
-    callback({ x: 0, y: 0, z: 0 })
-    callback({ x: 1, y: 0, z: 0 })
+    for (const x of [-0.25, -0.1, 0.15, 0.31]) {
+      callback({ x, y: 0, z: 0 })
+      now += 60
+    }
 
     expect(raw.startAccelerometer).toHaveBeenCalledWith(expect.objectContaining({ interval: 'game' }))
-    expect(onShake).toHaveBeenCalledWith({
-      direction: 1,
-      strength: 9.80665 / 12,
-    })
+    expect(onShake).toHaveBeenCalledOnce()
+    expect(onShake.mock.calls[0][0].direction).toBe(1)
+    expect(onShake.mock.calls[0][0].strength).toBeGreaterThanOrEqual(0.9)
+    expect(onShake.mock.calls[0][0].strength).toBeLessThanOrEqual(1.5)
   })
 
   it('uses callback identity for off and resets detector state when disabled', () => {
