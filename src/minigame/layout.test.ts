@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BUBBLE_STAR_UI_DESIGN } from '../ui/bubbleStarUiDesign'
 import { resolveMiniGameHit } from './hitMap'
 import {
   calculateMiniGameLayout,
@@ -13,6 +14,12 @@ const overlaps = (left: Rect, right: Rect): boolean =>
   && left.x + left.width > right.x
   && left.y < right.y + right.height
   && left.y + left.height > right.y
+
+const fitsInside = (inner: Rect, outer: Rect): boolean =>
+  inner.x >= outer.x
+  && inner.x + inner.width <= outer.x + outer.width
+  && inner.y >= outer.y
+  && inner.y + inner.height <= outer.y + outer.height
 
 describe('calculateMiniGameLayout', () => {
   it('anchors a centered pipe to the WeChat capsule and reserves a bottom utility row', () => {
@@ -88,6 +95,38 @@ describe('calculateMiniGameLayout', () => {
     expect(layout.swapButton.height).toBeGreaterThanOrEqual(44)
     expect(overlaps(layout.boardFrame, layout.swapButton)).toBe(false)
     expect(overlaps(layout.boardFrame, layout.utilityBar)).toBe(false)
+  })
+
+  it.each([
+    [390, 844, 47, 810, 296, 52, 383, 84],
+    [360, 640, 20, 620, 270, 24, 352, 56],
+    [320, 480, 20, 460, 230, 24, 312, 56],
+  ])('keeps compact game-over geometry in the safe area at %sx%s', (
+    width,
+    height,
+    safeTop,
+    safeBottom,
+    menuLeft,
+    menuTop,
+    menuRight,
+    menuBottom,
+  ) => {
+    const layout = calculateMiniGameLayout({
+      width,
+      height,
+      pixelRatio: 2,
+      safeArea: { left: 0, top: safeTop, right: width, bottom: safeBottom },
+      menuButton: { left: menuLeft, top: menuTop, right: menuRight, bottom: menuBottom },
+    })
+    const scale = layout.dialog.width / BUBBLE_STAR_UI_DESIGN.layout.maxDialogWidth
+    const cardBottom = layout.gameOverScoreCard.y + layout.gameOverScoreCard.height
+
+    expect(layout.dialog.height).toBeCloseTo(260 * scale)
+    expect(layout.restartButton.y - cardBottom).toBeCloseTo(24 * scale)
+    expect(fitsInside(layout.dialog, layout.safeContent)).toBe(true)
+    expect(fitsInside(layout.gameOverScoreCard, layout.dialog)).toBe(true)
+    expect(fitsInside(layout.gameOverHighScoreCard, layout.dialog)).toBe(true)
+    expect(fitsInside(layout.restartButton, layout.dialog)).toBe(true)
   })
 
   it('keeps usable geometry when the capsule contains non-finite coordinates', () => {

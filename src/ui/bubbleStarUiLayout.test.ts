@@ -18,61 +18,6 @@ const fitsInside = (inner: Rect, outer: Rect): boolean =>
   && inner.y >= outer.y
   && inner.y + inner.height <= outer.y + outer.height
 
-const expectedLegacyGameOverGeometry = (safeContent: Rect) => {
-  const { control, layout } = BUBBLE_STAR_UI_DESIGN
-  const scale = Math.max(0, Math.min(
-    1,
-    safeContent.width / layout.referenceWidth,
-    safeContent.height / layout.referenceHeight,
-  ))
-  const dialogWidth = Math.min(safeContent.width, layout.maxDialogWidth * scale)
-  const dialogHeight = Math.min(safeContent.height, layout.dialogHeight * scale)
-  const dialog = {
-    x: safeContent.x + (safeContent.width - dialogWidth) / 2,
-    y: safeContent.y + (safeContent.height - dialogHeight) / 2,
-    width: dialogWidth,
-    height: dialogHeight,
-  }
-  const inset = Math.min(dialog.width / 2, dialog.height / 2, 20 * scale)
-  const dialogContent = {
-    x: dialog.x + inset,
-    y: dialog.y + inset,
-    width: dialog.width - inset * 2,
-    height: dialog.height - inset * 2,
-  }
-  const restartHeight = Math.max(control.minimumHitSize, control.primaryHeight * scale)
-  const restartWidth = Math.max(control.minimumHitSize, dialogContent.width)
-  const restartButton = {
-    x: dialogContent.x + (dialogContent.width - restartWidth) / 2,
-    y: dialogContent.y + Math.max(0, dialogContent.height - restartHeight),
-    width: restartWidth,
-    height: restartHeight,
-  }
-  const scoreCardGap = Math.min(dialogContent.width, 10 * scale)
-  const scoreCardWidth = Math.max(0, (dialogContent.width - scoreCardGap) / 2)
-  const scoreCardY = dialog.y + Math.min(dialog.height, 90 * scale)
-  const scoreCardHeight = Math.min(
-    Math.max(0, restartButton.y - scoreCardY - 20 * scale),
-    64 * scale,
-  )
-  const gameOverScoreCard = {
-    x: dialogContent.x,
-    y: scoreCardY,
-    width: scoreCardWidth,
-    height: scoreCardHeight,
-  }
-
-  return {
-    dialog,
-    restartButton,
-    gameOverScoreCard,
-    gameOverHighScoreCard: {
-      ...gameOverScoreCard,
-      x: dialogContent.x + scoreCardWidth + scoreCardGap,
-    },
-  }
-}
-
 describe('calculateBubbleStarUiLayout', () => {
   it('matches the reference mobile structure at 390x844', () => {
     const layout = calculateBubbleStarUiLayout({
@@ -109,32 +54,22 @@ describe('calculateBubbleStarUiLayout', () => {
   })
 
   it.each([
-    {
-      label: '390x844',
-      input: {
-        width: 390,
-        height: 844,
-        safeInsets: { top: 47, right: 0, bottom: 34, left: 0 },
-        topReserved: 84,
-      },
-    },
-    {
-      label: '320x480',
-      input: {
-        width: 320,
-        height: 480,
-        safeInsets: { top: 20, right: 0, bottom: 20, left: 0 },
-        topReserved: 56,
-      },
-    },
-  ])('preserves pre-settings game-over geometry at $label', ({ input }) => {
-    const actual = calculateBubbleStarUiLayout(input)
-    const expected = expectedLegacyGameOverGeometry(actual.safeContent)
-
-    expect(actual.dialog).toEqual(expected.dialog)
-    expect(actual.restartButton).toEqual(expected.restartButton)
-    expect(actual.gameOverScoreCard).toEqual(expected.gameOverScoreCard)
-    expect(actual.gameOverHighScoreCard).toEqual(expected.gameOverHighScoreCard)
+    [390, 844, 84],
+    [360, 640, 56],
+    [320, 480, 56],
+  ])('uses compact game-over geometry at %sx%s', (width, height, topReserved) => {
+    const layout = calculateBubbleStarUiLayout({
+      width, height, topReserved,
+      safeInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+    })
+    const scale = layout.dialog.width / BUBBLE_STAR_UI_DESIGN.layout.maxDialogWidth
+    const cardBottom = layout.gameOverScoreCard.y + layout.gameOverScoreCard.height
+    expect(layout.dialog.height).toBeCloseTo(260 * scale)
+    expect(layout.restartButton.y - cardBottom).toBeCloseTo(24 * scale)
+    expect(fitsInside(layout.dialog, layout.safeContent)).toBe(true)
+    expect(fitsInside(layout.gameOverScoreCard, layout.dialog)).toBe(true)
+    expect(fitsInside(layout.gameOverHighScoreCard, layout.dialog)).toBe(true)
+    expect(fitsInside(layout.restartButton, layout.dialog)).toBe(true)
   })
 
   it.each([

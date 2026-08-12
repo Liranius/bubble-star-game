@@ -27,14 +27,14 @@ const layout: MiniGameLayout = {
   homeCard: rect(35, 250, 320, 390),
   homeSettingsButton: rect(55, 466, 280, 52),
   startButton: rect(93, 546, 204, 56),
-  dialog: rect(35, 270, 320, 350),
+  dialog: rect(25, 338, 340, 260),
   settingsDialog: rect(35, 330, 320, 224),
   closeButton: rect(291, 342, 44, 44),
   soundToggle: rect(55, 396, 280, 52),
   previewToggle: rect(55, 458, 280, 52),
-  restartButton: rect(55, 536, 280, 56),
-  gameOverScoreCard: rect(55, 360, 135, 64),
-  gameOverHighScoreCard: rect(200, 360, 135, 64),
+  restartButton: rect(45, 508, 300, 52),
+  gameOverScoreCard: rect(45, 420, 145, 64),
+  gameOverHighScoreCard: rect(200, 420, 145, 64),
 }
 
 const snapshot: BubbleStarSnapshot = {
@@ -584,6 +584,9 @@ describe('MiniGameRenderer', () => {
       && path.commands.some(command => command.kind === 'moveTo'
         && command.x === layout.restartButton.x + Math.min(18, layout.restartButton.height / 2))
     ))).toBe(true)
+    const scale = layout.dialog.width / BUBBLE_STAR_UI_DESIGN.layout.maxDialogWidth
+    const scoreCardBottom = layout.gameOverScoreCard.y + layout.gameOverScoreCard.height
+    expect(layout.restartButton.y - scoreCardBottom).toBeCloseTo(24 * scale)
   })
 
   it('fits game-over typography into the calculated 320x480 mini-game layout', () => {

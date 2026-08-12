@@ -95,6 +95,7 @@ export const BUBBLE_STAR_UI_DESIGN = {
     hudHeight: 93,
     maxDialogWidth: 340,
     dialogHeight: 350,
+    gameOverDialogHeight: 260,
     settingsDialogHeight: 224,
     settingsOptionGap: 10,
     settingsHeaderHeight: 44,
