@@ -119,7 +119,7 @@ describe('WxToneAudio', () => {
     expect(harness.context.close).toHaveBeenCalledTimes(1)
   })
 
-  it('suspends the context without tearing down active sources', () => {
+  it('stops and disconnects active oscillator, gain, and PCM nodes before suspending', () => {
     const harness = createAudioHarness()
     harness.audio.play({ kind: 'clear' })
     harness.audio.play({ kind: 'game-over' })
@@ -127,10 +127,40 @@ describe('WxToneAudio', () => {
     harness.audio.suspend()
 
     expect(harness.context.suspend).toHaveBeenCalledTimes(1)
-    expect(harness.oscillator.stop).toHaveBeenCalledTimes(1)
-    expect(harness.oscillator.disconnect).not.toHaveBeenCalled()
-    expect(harness.bufferSource.stop).not.toHaveBeenCalled()
-    expect(harness.bufferSource.disconnect).not.toHaveBeenCalled()
+    expect(harness.oscillator.stop).toHaveBeenNthCalledWith(2)
+    expect(harness.oscillator.disconnect).toHaveBeenCalledTimes(1)
+    expect(harness.gain.disconnect).toHaveBeenCalledTimes(1)
+    expect(harness.bufferSource.stop).toHaveBeenCalledWith()
+    expect(harness.bufferSource.disconnect).toHaveBeenCalledTimes(1)
+    expect(harness.oscillator.disconnect.mock.invocationCallOrder[0])
+      .toBeLessThan(harness.context.suspend.mock.invocationCallOrder[0])
+    expect(harness.gain.disconnect.mock.invocationCallOrder[0])
+      .toBeLessThan(harness.context.suspend.mock.invocationCallOrder[0])
+    expect(harness.bufferSource.disconnect.mock.invocationCallOrder[0])
+      .toBeLessThan(harness.context.suspend.mock.invocationCallOrder[0])
+  })
+
+  it('does not process suspended sources again during later playback and destroy', () => {
+    const oscillatorHarness = createAudioHarness()
+    oscillatorHarness.audio.play({ kind: 'clear' })
+    oscillatorHarness.audio.suspend()
+    oscillatorHarness.audio.play({ kind: 'game-over' })
+    oscillatorHarness.audio.destroy()
+
+    expect(oscillatorHarness.context.resume).toHaveBeenCalledTimes(2)
+    expect(oscillatorHarness.oscillator.stop).toHaveBeenCalledTimes(2)
+    expect(oscillatorHarness.oscillator.disconnect).toHaveBeenCalledTimes(1)
+    expect(oscillatorHarness.gain.disconnect).toHaveBeenCalledTimes(1)
+
+    const pcmHarness = createAudioHarness()
+    pcmHarness.audio.play({ kind: 'game-over' })
+    pcmHarness.audio.suspend()
+    pcmHarness.audio.play({ kind: 'clear' })
+    pcmHarness.audio.destroy()
+
+    expect(pcmHarness.context.resume).toHaveBeenCalledTimes(2)
+    expect(pcmHarness.bufferSource.stop).toHaveBeenCalledTimes(1)
+    expect(pcmHarness.bufferSource.disconnect).toHaveBeenCalledTimes(1)
   })
 
   it('best-effort stops a started oscillator when scheduling its stop throws', () => {

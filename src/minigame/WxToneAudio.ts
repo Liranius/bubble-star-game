@@ -75,6 +75,7 @@ export class WxToneAudio implements MiniGameAudioPort {
 
   suspend(): void {
     if (this.destroyed) return
+    this.stopActiveSources()
     const context = this.context
     if (!context) return
     try {
