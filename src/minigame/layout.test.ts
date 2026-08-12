@@ -56,7 +56,13 @@ describe('calculateMiniGameLayout', () => {
 
     expect(layout.settingsButton.x + layout.settingsButton.width + 8)
       .toBe(input.menuButton.left)
+    expect(layout.settingsButton.width).toBe(44)
+    expect(layout.settingsButton.height).toBe(44)
     expect(layout.settingsButton.y).toBeGreaterThanOrEqual(input.safeArea.top)
+    expect(Math.abs(
+      layout.settingsButton.y + layout.settingsButton.height / 2
+        - (input.menuButton.top + input.menuButton.bottom) / 2,
+    )).toBeLessThanOrEqual(2)
     expect(overlaps(layout.settingsButton, layout.swapButton)).toBe(false)
   })
 

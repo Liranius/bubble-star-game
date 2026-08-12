@@ -4,6 +4,7 @@ import {
   contains,
   type Rect,
 } from './bubbleStarUiLayout'
+import { BUBBLE_STAR_UI_DESIGN } from './bubbleStarUiDesign'
 
 const overlaps = (left: Rect, right: Rect): boolean =>
   left.x < right.x + right.width
@@ -16,6 +17,61 @@ const fitsInside = (inner: Rect, outer: Rect): boolean =>
   && inner.x + inner.width <= outer.x + outer.width
   && inner.y >= outer.y
   && inner.y + inner.height <= outer.y + outer.height
+
+const expectedLegacyGameOverGeometry = (safeContent: Rect) => {
+  const { control, layout } = BUBBLE_STAR_UI_DESIGN
+  const scale = Math.max(0, Math.min(
+    1,
+    safeContent.width / layout.referenceWidth,
+    safeContent.height / layout.referenceHeight,
+  ))
+  const dialogWidth = Math.min(safeContent.width, layout.maxDialogWidth * scale)
+  const dialogHeight = Math.min(safeContent.height, layout.dialogHeight * scale)
+  const dialog = {
+    x: safeContent.x + (safeContent.width - dialogWidth) / 2,
+    y: safeContent.y + (safeContent.height - dialogHeight) / 2,
+    width: dialogWidth,
+    height: dialogHeight,
+  }
+  const inset = Math.min(dialog.width / 2, dialog.height / 2, 20 * scale)
+  const dialogContent = {
+    x: dialog.x + inset,
+    y: dialog.y + inset,
+    width: dialog.width - inset * 2,
+    height: dialog.height - inset * 2,
+  }
+  const restartHeight = Math.max(control.minimumHitSize, control.primaryHeight * scale)
+  const restartWidth = Math.max(control.minimumHitSize, dialogContent.width)
+  const restartButton = {
+    x: dialogContent.x + (dialogContent.width - restartWidth) / 2,
+    y: dialogContent.y + Math.max(0, dialogContent.height - restartHeight),
+    width: restartWidth,
+    height: restartHeight,
+  }
+  const scoreCardGap = Math.min(dialogContent.width, 10 * scale)
+  const scoreCardWidth = Math.max(0, (dialogContent.width - scoreCardGap) / 2)
+  const scoreCardY = dialog.y + Math.min(dialog.height, 90 * scale)
+  const scoreCardHeight = Math.min(
+    Math.max(0, restartButton.y - scoreCardY - 20 * scale),
+    64 * scale,
+  )
+  const gameOverScoreCard = {
+    x: dialogContent.x,
+    y: scoreCardY,
+    width: scoreCardWidth,
+    height: scoreCardHeight,
+  }
+
+  return {
+    dialog,
+    restartButton,
+    gameOverScoreCard,
+    gameOverHighScoreCard: {
+      ...gameOverScoreCard,
+      x: dialogContent.x + scoreCardWidth + scoreCardGap,
+    },
+  }
+}
 
 describe('calculateBubbleStarUiLayout', () => {
   it('matches the reference mobile structure at 390x844', () => {
@@ -43,7 +99,35 @@ describe('calculateBubbleStarUiLayout', () => {
     })).toBe(true)
     expect(layout.previewToggle.y + layout.previewToggle.height)
       .toBeLessThanOrEqual(layout.settingsDialog.y + layout.settingsDialog.height)
-    expect(layout.dialog.height).toBe(350)
+  })
+
+  it.each([
+    {
+      label: '390x844',
+      input: {
+        width: 390,
+        height: 844,
+        safeInsets: { top: 47, right: 0, bottom: 34, left: 0 },
+        topReserved: 84,
+      },
+    },
+    {
+      label: '320x480',
+      input: {
+        width: 320,
+        height: 480,
+        safeInsets: { top: 20, right: 0, bottom: 20, left: 0 },
+        topReserved: 56,
+      },
+    },
+  ])('preserves pre-settings game-over geometry at $label', ({ input }) => {
+    const actual = calculateBubbleStarUiLayout(input)
+    const expected = expectedLegacyGameOverGeometry(actual.safeContent)
+
+    expect(actual.dialog).toEqual(expected.dialog)
+    expect(actual.restartButton).toEqual(expected.restartButton)
+    expect(actual.gameOverScoreCard).toEqual(expected.gameOverScoreCard)
+    expect(actual.gameOverHighScoreCard).toEqual(expected.gameOverHighScoreCard)
   })
 
   it('clamps a top-right exclusion to the viewport before placing the HUD', () => {
