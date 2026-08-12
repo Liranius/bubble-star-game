@@ -6,16 +6,31 @@ const installAudioContext = () => {
   const rampFrequency = vi.fn()
   const start = vi.fn()
   const stop = vi.fn()
+  const oscillatorDisconnect = vi.fn()
+  const copyToChannel = vi.fn()
+  const createBuffer = vi.fn(() => ({ copyToChannel }))
+  const bufferSource = {
+    buffer: null as AudioBuffer | null,
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    onended: null as (() => void) | null,
+    start: vi.fn(),
+    stop: vi.fn(),
+  }
+  const createBufferSource = vi.fn(() => bufferSource)
 
   class FakeAudioContext {
     readonly currentTime = 0
     readonly destination = {}
     readonly state = 'running'
 
+    createBuffer = createBuffer
+    createBufferSource = createBufferSource
+
     createOscillator() {
       return {
         connect: vi.fn(),
-        disconnect: vi.fn(),
+        disconnect: oscillatorDisconnect,
         frequency: {
           exponentialRampToValueAtTime: rampFrequency,
           setValueAtTime: setFrequency,
@@ -48,7 +63,17 @@ const installAudioContext = () => {
   }
 
   vi.stubGlobal('AudioContext', FakeAudioContext)
-  return { rampFrequency, setFrequency, start, stop }
+  return {
+    bufferSource,
+    copyToChannel,
+    createBuffer,
+    createBufferSource,
+    oscillatorDisconnect,
+    rampFrequency,
+    setFrequency,
+    start,
+    stop,
+  }
 }
 
 describe('GameAudio', () => {
@@ -95,58 +120,50 @@ describe('GameAudio', () => {
     expect(tone.stop).toHaveBeenCalledWith(0.12)
   })
 
-  it('stops an active tone immediately when muted', () => {
-    const stop = vi.fn()
-
-    class FakeAudioContext {
-      readonly currentTime = 0
-      readonly destination = {}
-      readonly state = 'running'
-
-      createOscillator() {
-        return {
-          connect: vi.fn(),
-          disconnect: vi.fn(),
-          frequency: {
-            exponentialRampToValueAtTime: vi.fn(),
-            setValueAtTime: vi.fn(),
-          },
-          onended: null as (() => void) | null,
-          start: vi.fn(),
-          stop,
-          type: 'sine',
-        }
-      }
-
-      createGain() {
-        return {
-          connect: vi.fn(),
-          disconnect: vi.fn(),
-          gain: {
-            exponentialRampToValueAtTime: vi.fn(),
-            setValueAtTime: vi.fn(),
-          },
-        }
-      }
-
-      close() {
-        return Promise.resolve()
-      }
-
-      resume() {
-        return Promise.resolve()
-      }
-    }
-
-    vi.stubGlobal('AudioContext', FakeAudioContext)
-
+  it('plays game over from the shared PCM buffer', () => {
+    const tone = installAudioContext()
     const audio = new GameAudio(false)
+
     audio.playGameOver()
-    expect(stop).toHaveBeenCalledWith(0.42)
+
+    expect(tone.createBuffer).toHaveBeenCalledWith(1, 18_522, 44_100)
+    expect(tone.copyToChannel).toHaveBeenCalledWith(expect.any(Float32Array), 0)
+    expect(tone.bufferSource.start).toHaveBeenCalledWith(0)
+    expect(tone.stop).not.toHaveBeenCalledWith(0.42)
+  })
+
+  it.each([
+    ['mute', (audio: GameAudio) => audio.setMuted(true)],
+    ['destroy', (audio: GameAudio) => audio.destroy()],
+  ])('stops oscillator and PCM sources during %s cleanup', (_name, cleanup) => {
+    const tone = installAudioContext()
+    const audio = new GameAudio(false)
+
+    audio.playClear()
+    audio.playGameOver()
+    cleanup(audio)
+
+    expect(tone.stop).toHaveBeenLastCalledWith()
+    expect(tone.oscillatorDisconnect).toHaveBeenCalledTimes(1)
+    expect(tone.bufferSource.stop).toHaveBeenCalledWith()
+    expect(tone.bufferSource.disconnect).toHaveBeenCalledTimes(1)
+  })
+
+  it('best-effort stops a started oscillator when scheduling its stop throws', () => {
+    const tone = installAudioContext()
+    tone.stop
+      .mockImplementationOnce(() => { throw new Error('schedule failed') })
+      .mockImplementationOnce(() => undefined)
+    const audio = new GameAudio(false)
+
+    expect(() => audio.playClear()).not.toThrow()
+
+    expect(tone.start).toHaveBeenCalledWith(0)
+    expect(tone.stop).toHaveBeenNthCalledWith(1, 0.22)
+    expect(tone.stop).toHaveBeenNthCalledWith(2)
+    expect(tone.oscillatorDisconnect).toHaveBeenCalledTimes(1)
 
     audio.setMuted(true)
-
-    expect(stop).toHaveBeenLastCalledWith()
-    expect(stop).toHaveBeenCalledTimes(2)
+    expect(tone.stop).toHaveBeenCalledTimes(2)
   })
 })

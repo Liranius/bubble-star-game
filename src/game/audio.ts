@@ -1,17 +1,23 @@
 import type { StarTier } from './starConfig'
+import { createGameOverPcm, GAME_OVER_PCM_SAMPLE_RATE } from './gameOverPcm'
 import { toneFor, type ToneSpec } from './toneConfig'
 
 type AudioContextConstructor = new () => AudioContext
 
+interface ActiveSource {
+  source: AudioScheduledSourceNode
+  gain?: GainNode
+}
+
 export class GameAudio {
   private context: AudioContext | null = null
-  private readonly oscillators = new Set<OscillatorNode>()
+  private readonly activeSources = new Set<ActiveSource>()
 
   constructor(private muted: boolean) {}
 
   setMuted(muted: boolean): void {
     this.muted = muted
-    if (muted) this.stopActiveOscillators()
+    if (muted) this.stopActiveSources()
   }
 
   playDrop(): void {
@@ -31,11 +37,28 @@ export class GameAudio {
   }
 
   playGameOver(): void {
-    this.play(toneFor({ kind: 'game-over' }))
+    const context = this.getContext()
+    if (!context) return
+
+    let active: ActiveSource | null = null
+    try {
+      const samples = createGameOverPcm()
+      const buffer = context.createBuffer(1, samples.length, GAME_OVER_PCM_SAMPLE_RATE)
+      buffer.copyToChannel(samples, 0)
+      const source = context.createBufferSource()
+      source.buffer = buffer
+      source.connect(context.destination)
+      active = { source }
+      this.activeSources.add(active)
+      source.onended = () => this.release(active as ActiveSource)
+      source.start(context.currentTime)
+    } catch {
+      if (active) this.release(active)
+    }
   }
 
   destroy(): void {
-    this.stopActiveOscillators()
+    this.stopActiveSources()
 
     const context = this.context
     this.context = null
@@ -48,20 +71,29 @@ export class GameAudio {
     }
   }
 
-  private stopActiveOscillators(): void {
-    for (const oscillator of this.oscillators) {
+  private stopActiveSources(): void {
+    for (const active of [...this.activeSources]) {
       try {
-        oscillator.stop()
+        active.source.stop()
       } catch {
-        // An oscillator may already have reached its scheduled stop time.
+        // A source may already have reached its scheduled stop time.
       }
-      try {
-        oscillator.disconnect()
-      } catch {
-        // Audio teardown must never interrupt gameplay or cleanup.
-      }
+      this.release(active)
     }
-    this.oscillators.clear()
+  }
+
+  private release(active: ActiveSource): void {
+    this.activeSources.delete(active)
+    try {
+      active.source.disconnect()
+    } catch {
+      // Audio teardown must never interrupt gameplay or cleanup.
+    }
+    try {
+      active.gain?.disconnect()
+    } catch {
+      // Audio teardown must never interrupt gameplay or cleanup.
+    }
   }
 
   private getContext(): AudioContext | null {
@@ -91,9 +123,12 @@ export class GameAudio {
     const context = this.getContext()
     if (!context) return
 
+    let active: ActiveSource | null = null
+    let started = false
     try {
       const oscillator = context.createOscillator()
       const gain = context.createGain()
+      active = { source: oscillator, gain }
       const now = context.currentTime
 
       oscillator.type = tone.wave
@@ -106,21 +141,19 @@ export class GameAudio {
       gain.gain.exponentialRampToValueAtTime(0.0001, now + tone.duration)
       oscillator.connect(gain)
       gain.connect(context.destination)
-      this.oscillators.add(oscillator)
+      this.activeSources.add(active)
 
-      oscillator.onended = () => {
-        this.oscillators.delete(oscillator)
-        try {
-          oscillator.disconnect()
-          gain.disconnect()
-        } catch {
-          // Nodes may already be disconnected during teardown.
-        }
-      }
+      oscillator.onended = () => this.release(active)
       oscillator.start(now)
+      started = true
       oscillator.stop(now + tone.duration)
     } catch {
-      // Sound is optional; gameplay continues if any Web Audio call fails.
+      if (active) {
+        if (started) {
+          try { active.source.stop() } catch { /* teardown is best effort */ }
+        }
+        this.release(active)
+      }
     }
   }
 }
