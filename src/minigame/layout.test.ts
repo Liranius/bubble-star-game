@@ -15,6 +15,88 @@ const overlaps = (left: Rect, right: Rect): boolean =>
   && left.y + left.height > right.y
 
 describe('calculateMiniGameLayout', () => {
+  it('places the true-device HUD beside the WeChat capsule', () => {
+    const input = {
+      width: 390,
+      height: 844,
+      pixelRatio: 3,
+      safeArea: { left: 0, top: 47, right: 390, bottom: 810 },
+      menuButton: { left: 296, top: 52, right: 383, bottom: 84 },
+    }
+    const layout = calculateMiniGameLayout(input)
+
+    expect(layout.pipe.y).toBe(0)
+    expect(layout.settingsButton.x + layout.settingsButton.width + 8).toBe(296)
+    expect(layout.settingsButton.y).toBeGreaterThanOrEqual(input.safeArea.top)
+    expect(Math.abs(
+      layout.settingsButton.y + layout.settingsButton.height / 2 - (52 + 84) / 2,
+    )).toBeLessThanOrEqual(2)
+    expect(layout.settingsButton.width).toBeGreaterThanOrEqual(44)
+    expect(layout.settingsButton.height).toBeGreaterThanOrEqual(44)
+    expect(overlaps(layout.settingsButton, layout.swapButton)).toBe(false)
+    expect(layout.score.width).toBeGreaterThanOrEqual(44)
+    expect(layout.board.y).toBeGreaterThanOrEqual(
+      Math.max(
+        layout.pipe.y + layout.pipe.height,
+        layout.settingsButton.y + layout.settingsButton.height,
+        layout.score.y + layout.score.height,
+      ) + 8,
+    )
+  })
+
+  it('uses preferred left-of-capsule placement at 375x667', () => {
+    const input = {
+      width: 375,
+      height: 667,
+      pixelRatio: 2,
+      safeArea: { left: 0, top: 20, right: 375, bottom: 667 },
+      menuButton: { left: 278, top: 24, right: 367, bottom: 56 },
+    }
+    const layout = calculateMiniGameLayout(input)
+
+    expect(layout.settingsButton.x + layout.settingsButton.width + 8)
+      .toBe(input.menuButton.left)
+    expect(layout.settingsButton.y).toBeGreaterThanOrEqual(input.safeArea.top)
+    expect(overlaps(layout.settingsButton, layout.swapButton)).toBe(false)
+  })
+
+  it('falls back below the capsule on a deliberately narrow viewport', () => {
+    const input = {
+      width: 180,
+      height: 480,
+      pixelRatio: 2,
+      safeArea: { left: 0, top: 20, right: 180, bottom: 460 },
+      menuButton: { left: 72, top: 24, right: 172, bottom: 56 },
+    }
+    const layout = calculateMiniGameLayout(input)
+
+    expect(layout.settingsButton.y).toBeGreaterThanOrEqual(input.menuButton.bottom + 8)
+    expect(overlaps(layout.settingsButton, layout.swapButton)).toBe(false)
+    expect(overlaps(layout.settingsButton, layout.board)).toBe(false)
+  })
+
+  it.each([
+    { left: 296, top: 52, right: 296, bottom: 84 },
+    { left: 296, top: 84, right: 383, bottom: 84 },
+    { left: Number.NaN, top: 52, right: 383, bottom: 84 },
+    { left: 296, top: Number.POSITIVE_INFINITY, right: 383, bottom: 84 },
+  ])('ignores a malformed menu rectangle %#', menuButton => {
+    const layout = calculateMiniGameLayout({
+      width: 390,
+      height: 844,
+      pixelRatio: 3,
+      safeArea: { left: 0, top: 47, right: 390, bottom: 810 },
+      menuButton,
+    })
+
+    for (const rect of Object.values(layout)) {
+      for (const value of Object.values(rect)) {
+        expect(Number.isFinite(value)).toBe(true)
+        expect(value).toBeGreaterThanOrEqual(0)
+      }
+    }
+  })
+
   it('keeps the portrait board inside safe content and below the menu', () => {
     const layout = calculateMiniGameLayout({
       width: 390,

@@ -32,14 +32,34 @@ export type MiniGameLayout = BubbleStarUiLayout
 
 export const calculateMiniGameLayout = (
   input: MiniGameLayoutInput,
-): MiniGameLayout => calculateBubbleStarUiLayout({
-  width: input.width,
-  height: input.height,
-  safeInsets: {
-    top: input.safeArea.top,
-    right: Math.max(0, input.width - input.safeArea.right),
-    bottom: Math.max(0, input.height - input.safeArea.bottom),
-    left: input.safeArea.left,
-  },
-  topReserved: Math.max(input.safeArea.top, input.menuButton.bottom),
-})
+): MiniGameLayout => {
+  const menuWidth = input.menuButton.right - input.menuButton.left
+  const menuHeight = input.menuButton.bottom - input.menuButton.top
+  const topRightReserved = Number.isFinite(menuWidth)
+    && Number.isFinite(menuHeight)
+    && menuWidth > 0
+    && menuHeight > 0
+    ? {
+        x: input.menuButton.left,
+        y: input.menuButton.top,
+        width: menuWidth,
+        height: menuHeight,
+      }
+    : undefined
+
+  return calculateBubbleStarUiLayout({
+    width: input.width,
+    height: input.height,
+    safeInsets: {
+      top: input.safeArea.top,
+      right: Math.max(0, input.width - input.safeArea.right),
+      bottom: Math.max(0, input.height - input.safeArea.bottom),
+      left: input.safeArea.left,
+    },
+    topReserved: Math.max(
+      input.safeArea.top,
+      topRightReserved ? input.menuButton.bottom : input.safeArea.top,
+    ),
+    topRightReserved,
+  })
+}

@@ -93,6 +93,8 @@ export const BUBBLE_STAR_UI_DESIGN = {
     maxHomeWidth: 520,
     homeHeight: 390,
     maxGameCardWidth: 440,
+    capsuleGap: 8,
+    minimumScoreWidth: 44,
     pipeWidth: 124,
     pipeStemHeight: 22,
     pipeMouthHeight: 19,

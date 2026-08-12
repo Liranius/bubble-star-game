@@ -22,6 +22,7 @@ export interface BubbleStarUiLayoutInput {
     left: number
   }
   topReserved: number
+  topRightReserved?: Rect
 }
 
 export interface BubbleStarUiLayout {
@@ -81,6 +82,25 @@ const insetRect = (rect: Rect, inset: number): Rect => {
     rect.width - horizontalInset * 2,
     rect.height - verticalInset * 2,
   )
+}
+
+const intersectViewport = (rect: Rect | undefined, viewport: Rect): Rect | undefined => {
+  if (!rect || ![
+    rect.x,
+    rect.y,
+    rect.width,
+    rect.height,
+  ].every(Number.isFinite) || rect.width <= 0 || rect.height <= 0) {
+    return undefined
+  }
+
+  const left = Math.max(viewport.x, rect.x)
+  const top = Math.max(viewport.y, rect.y)
+  const right = Math.min(viewport.x + viewport.width, rect.x + rect.width)
+  const bottom = Math.min(viewport.y + viewport.height, rect.y + rect.height)
+  return right > left && bottom > top
+    ? createRect(left, top, right - left, bottom - top)
+    : undefined
 }
 
 const emptyLayout = (viewport: Rect, safeContent: Rect): BubbleStarUiLayout => {
@@ -148,42 +168,71 @@ export const calculateBubbleStarUiLayout = (
     safeContent.height / design.layout.referenceHeight,
   ))
   const hudHeight = design.layout.hudHeight * scale
-  const hud = createRect(
-    safeContent.x,
-    safeContent.y,
-    safeContent.width,
-    Math.min(safeContent.height, hudHeight),
-  )
-  const pipeWidth = Math.min(hud.width, design.layout.pipeWidth * scale)
-  const pipe = createRect(
-    hud.x + (hud.width - pipeWidth) / 2,
-    hud.y,
-    pipeWidth,
-    hud.height,
-  )
-  const score = createRect(
-    hud.x,
-    hud.y,
-    Math.max(0, pipe.x - hud.x - edgeInset),
-    Math.min(
-      hud.height,
-      (design.layout.pipeStemHeight + design.layout.pipeMouthHeight) * scale,
-    ),
-  )
+  const pipeWidth = Math.min(safeContent.width, design.layout.pipeWidth * scale)
   const settingsSize = Math.max(
     design.control.minimumHitSize,
     design.control.hudSettingsVisualSize * scale,
   )
+  const reserved = intersectViewport(input.topRightReserved, viewport)
+  const centeredPipeX = safeLeft + (safeRight - safeLeft - pipeWidth) / 2
+  const fallbackPipeX = Math.min(
+    Math.max(safeLeft, centeredPipeX),
+    Math.max(safeLeft, safeRight - pipeWidth),
+  )
+  const preferredSettingsX = reserved
+    ? reserved.x - design.layout.capsuleGap - settingsSize
+    : safeRight - settingsSize
+  const preferredSettingsY = reserved
+    ? Math.max(
+        safeTopInset,
+        reserved.y + (reserved.height - settingsSize) / 2,
+      )
+    : safeContent.y
+  const minimumPipeX = safeLeft + design.layout.minimumScoreWidth + edgeInset
+  const maximumPipeX = preferredSettingsX - edgeInset - pipeWidth
+  const preferredFits = reserved !== undefined
+    && preferredSettingsX >= safeLeft
+    && maximumPipeX >= minimumPipeX
+  const pipeX = preferredFits
+    ? Math.min(Math.max(centeredPipeX, minimumPipeX), maximumPipeX)
+    : fallbackPipeX
+  const pipeY = 0
+  const pipe = createRect(pipeX, pipeY, pipeWidth, hudHeight)
   const settingsButton = createRect(
-    hud.x + Math.max(0, hud.width - settingsSize),
-    hud.y,
+    preferredFits ? preferredSettingsX : safeRight - settingsSize,
+    preferredFits
+      ? preferredSettingsY
+      : reserved
+        ? Math.max(safeTopInset, reserved.y + reserved.height + design.layout.capsuleGap)
+        : safeContent.y,
     settingsSize,
     settingsSize,
+  )
+  const visiblePipeHeight = Math.min(
+    pipe.height,
+    (design.layout.pipeStemHeight + design.layout.pipeMouthHeight) * scale,
+  )
+  const score = createRect(
+    safeLeft,
+    settingsButton.y,
+    Math.max(0, pipe.x - edgeInset - safeLeft),
+    visiblePipeHeight,
+  )
+  const hudBottom = Math.max(
+    pipe.y + pipe.height,
+    score.y + score.height,
+    settingsButton.y + settingsButton.height,
+  )
+  const hud = createRect(
+    safeLeft,
+    0,
+    safeRight - safeLeft,
+    hudBottom,
   )
 
   const boardAreaTop = Math.min(
     safeContent.y + safeContent.height,
-    hud.y + hud.height + edgeInset,
+    Math.max(safeContent.y, hudBottom + edgeInset),
   )
   const boardArea = createRect(
     safeContent.x,
