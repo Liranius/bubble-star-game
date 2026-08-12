@@ -192,6 +192,8 @@ describe('bubble star Canvas primitives', () => {
 
     expect(context.moveTo).toHaveBeenCalledWith(10, 2)
     expect(context.lineTo).toHaveBeenCalledWith(14, 2)
+    expect(context.lineTo).toHaveBeenCalledWith(22, 10)
+    expect(context.lineTo).toHaveBeenCalledWith(22, 14)
     expect(context.arc).toHaveBeenCalledWith(12, 12, 2.5, 0, Math.PI * 2)
   })
 

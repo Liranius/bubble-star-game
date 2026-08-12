@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { BUBBLE_STAR_UI_DESIGN, GEAR_OUTLINE, SETTINGS_ICON_PATH } from './bubbleStarUiDesign'
 
+const pointKey = ({ x, y }: { x: number; y: number }) => `${x},${y}`
+
 describe('BUBBLE_STAR_UI_DESIGN', () => {
   it('preserves the current PWA palette and geometry', () => {
     expect(BUBBLE_STAR_UI_DESIGN.colors).toEqual(expect.objectContaining({
@@ -38,6 +40,20 @@ describe('BUBBLE_STAR_UI_DESIGN', () => {
     expect(GEAR_OUTLINE.length).toBeGreaterThanOrEqual(16)
     expect(GEAR_OUTLINE.every(point => point.x >= 0 && point.x <= 24)).toBe(true)
     expect(GEAR_OUTLINE.every(point => point.y >= 0 && point.y <= 24)).toBe(true)
+
+    const original = new Set(GEAR_OUTLINE.map(pointKey))
+    const quarterTurn = new Set(GEAR_OUTLINE.map(({ x, y }) => pointKey({
+      x: 24 - y,
+      y: x,
+    })))
+
+    expect(quarterTurn).toEqual(original)
+    expect(GEAR_OUTLINE).toEqual(expect.arrayContaining([
+      { x: 22, y: 10 },
+      { x: 22, y: 14 },
+      { x: 2, y: 10 },
+      { x: 2, y: 14 },
+    ]))
   })
 
   it('owns cross-renderer accents, translucent borders, and shadow colors', () => {
