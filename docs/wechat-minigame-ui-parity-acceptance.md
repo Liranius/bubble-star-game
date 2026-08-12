@@ -62,10 +62,16 @@ npm run verify:minigame-build
 
 ### 2026-08-12 true-device HUD and utility-row polish
 
-- [ ] All four visible gear teeth have matching flat profiles; neither side tooth is pointed.
+- [ ] All Mini Game settings entries use the same rounded gear outline as PWA.
 - [ ] The pipe is horizontally centered and its mouth bottom aligns with the WeChat capsule bottom.
 - [ ] The board remains below the top HUD and at least `8px` above the bottom utility row.
 - [ ] The yellow settings control occupies the rightmost `44 x 44` target below the board; the row's left side remains empty.
+
+### 2026-08-12 physical-top pipe and shared settings icon
+
+- [ ] The green pipe body is continuously painted from the physical screen top behind the notch/cutout, while the mouth bottom remains aligned with the WeChat capsule bottom.
+- [ ] The playing button, settings-dialog header, and home settings row use the same rounded gear outline as PWA; all eight teeth are visually identical to the PWA icon.
+- [ ] The board, score, bottom utility row, and playing settings-button placement remain unchanged from the preceding accepted build.
 
 ## 记录规则
 
