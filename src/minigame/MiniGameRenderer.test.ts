@@ -85,6 +85,16 @@ interface Recording {
   texts: TextRecord[]
 }
 
+const gradientIncludes = (style: string | object, color: string): boolean => (
+  typeof style === 'object'
+  && style !== null
+  && 'stops' in style
+  && Array.isArray(style.stops)
+  && style.stops.some((stop: unknown) => (
+    Array.isArray(stop) && stop[1] === color
+  ))
+)
+
 const createRecordingContext = ({ gradients = true } = {}): {
   context: Canvas2D
   recording: Recording
@@ -134,9 +144,30 @@ const createRecordingContext = ({ gradients = true } = {}): {
     clearRect: vi.fn(),
     fillRect: vi.fn((x: number, y: number, width: number, height: number) => {
       recording.fillRects.push({ rect: { x, y, width, height }, style: context.fillStyle })
+      if (
+        x === 0
+        && y === 0
+        && width === 420
+        && height === 640
+        && context.fillStyle === '#fff4d6'
+      ) recording.operations.push('board-cream')
+      if (gradientIncludes(
+        context.fillStyle,
+        BUBBLE_STAR_UI_DESIGN.colors.pipeStemStops[0],
+      )) recording.operations.push('pipe')
     }),
     fill: vi.fn(() => {
       recording.paths.push({ commands: [...activePath], fill: context.fillStyle })
+      if (context.fillStyle === BUBBLE_STAR_UI_DESIGN.shadow.raised) {
+        recording.operations.push('frame-shadow')
+      }
+      if (context.fillStyle === BUBBLE_STAR_UI_DESIGN.colors.paper) {
+        recording.operations.push('frame-face')
+      }
+      if (gradientIncludes(
+        context.fillStyle,
+        BUBBLE_STAR_UI_DESIGN.colors.settingsStops[0],
+      )) recording.operations.push('settings-face')
     }),
     stroke: vi.fn(() => {
       recording.paths.push({
@@ -148,6 +179,11 @@ const createRecordingContext = ({ gradients = true } = {}): {
     setLineDash: vi.fn(),
     fillText: vi.fn((value: string, x: number, y: number) => {
       recording.texts.push({ value, x, y, font: context.font })
+      if (
+        value === '42'
+        && x === layout.score.x + layout.score.width / 2
+        && y === layout.score.y + layout.score.height / 2
+      ) recording.operations.push('score')
     }),
     shadowOffsetX: 0,
     shadowOffsetY: 0,
@@ -157,7 +193,10 @@ const createRecordingContext = ({ gradients = true } = {}): {
     const gradient = (kind: GradientRecord['kind']): CanvasGradient2D => {
       const value: GradientRecord = { kind, stops: [] }
       recording.gradients.push(value)
-      return { addColorStop: (offset, color) => value.stops.push([offset, color]) }
+      return {
+        ...value,
+        addColorStop: (offset, color) => value.stops.push([offset, color]),
+      }
     }
     Object.assign(context, {
       createLinearGradient: vi.fn(() => gradient('linear')),
@@ -220,6 +259,28 @@ const fitsInside = (inner: Rect, outer: Rect): boolean => (
   && inner.y >= outer.y
   && inner.y + inner.height <= outer.y + outer.height
 )
+
+const containingSaveIndex = (operations: string[], operationIndex: number): number => {
+  let nestedRestores = 0
+  for (let index = operationIndex - 1; index >= 0; index -= 1) {
+    if (operations[index] === 'restore') nestedRestores += 1
+    if (operations[index] !== 'save') continue
+    if (nestedRestores === 0) return index
+    nestedRestores -= 1
+  }
+  return -1
+}
+
+const matchingRestoreIndex = (operations: string[], saveIndex: number): number => {
+  let depth = 0
+  for (let index = saveIndex; index < operations.length; index += 1) {
+    if (operations[index] === 'save') depth += 1
+    if (operations[index] !== 'restore') continue
+    depth -= 1
+    if (depth === 0) return index
+  }
+  return -1
+}
 
 describe('MiniGameRenderer', () => {
   it('layers two radial accents over the cream page background', () => {
@@ -289,23 +350,57 @@ describe('MiniGameRenderer', () => {
     }))
 
     expect(context.clip).toHaveBeenCalledOnce()
-    const clipOrder = vi.mocked(context.clip).mock.invocationCallOrder[0]
-    const boardTranslateIndex = vi.mocked(context.translate).mock.calls
-      .findIndex(([x, y]) => x === layout.board.x && y === layout.board.y)
-    const boardTranslateOrder = vi.mocked(context.translate).mock.invocationCallOrder[
-      boardTranslateIndex
-    ]
-    expect(vi.mocked(context.beginPath).mock.invocationCallOrder[0]).toBeLessThan(clipOrder)
-    expect(clipOrder).toBeLessThan(boardTranslateOrder)
-    expect(vi.mocked(context.restore).mock.invocationCallOrder.some(
-      order => order > clipOrder,
-    )).toBe(true)
+    const clipIndex = recording.operations.indexOf('clip')
+    const boardSaveIndex = containingSaveIndex(recording.operations, clipIndex)
+    const boardRestoreIndex = matchingRestoreIndex(recording.operations, boardSaveIndex)
+    const semanticOperations = new Set([
+      'frame-shadow',
+      'frame-face',
+      'board-cream',
+      'score',
+      'pipe',
+      'settings-face',
+    ])
+    const boardSequence = recording.operations.flatMap((operation, index) => {
+      if (index === boardSaveIndex) return ['board-save']
+      if (index === clipIndex) return ['board-clip']
+      if (index === boardRestoreIndex) return ['board-restore']
+      return semanticOperations.has(operation) ? [operation] : []
+    })
 
-    const border = layout.board.x - layout.boardFrame.x
-    const outerRadius = BUBBLE_STAR_UI_DESIGN.radius.mobileGameCard
+    expect(boardSaveIndex).toBeGreaterThanOrEqual(0)
+    expect(boardRestoreIndex).toBeGreaterThan(clipIndex)
+    expect(boardSequence).toEqual([
+      'frame-shadow',
+      'frame-face',
+      'board-save',
+      'board-clip',
+      'board-cream',
+      'board-restore',
+      'score',
+      'pipe',
+      'settings-face',
+    ])
+  })
+
+  it.each([
+    [760, BUBBLE_STAR_UI_DESIGN.radius.mobileGameCard],
+    [761, BUBBLE_STAR_UI_DESIGN.radius.gameCard],
+  ])('uses the active inner board radius at viewport width %d', (viewportWidth, outerRadius) => {
+    const { context, recording } = createRecordingContext()
+    new MiniGameRenderer().render(context, view({
+      layout: {
+        ...layout,
+        viewport: { ...layout.viewport, width: viewportWidth },
+      },
+      screen: 'playing',
+      snapshot,
+    }))
+
+    const actualBorder = layout.board.x - layout.boardFrame.x
     expect(recording.clips[0][0]).toEqual({
       kind: 'moveTo',
-      x: layout.board.x + Math.max(0, outerRadius - border),
+      x: layout.board.x + Math.max(0, outerRadius - actualBorder),
       y: layout.board.y,
     })
   })
