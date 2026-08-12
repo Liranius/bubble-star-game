@@ -344,9 +344,16 @@ export const calculateBubbleStarUiLayout = (
   const dialog = centeredRect(
     safeContent,
     Math.min(safeContent.width, design.layout.maxDialogWidth * scale),
-    Math.min(safeContent.height, design.layout.dialogHeight * scale),
+    Math.min(safeContent.height, design.layout.gameOverDialogHeight * scale),
   )
-  const dialogContent = insetRect(dialog, 20 * scale)
+  const gameOverHorizontalInset = Math.min(dialog.width / 2, 20 * scale)
+  const gameOverVerticalInset = Math.min(dialog.height / 2, 12 * scale)
+  const gameOverContent = createRect(
+    dialog.x + gameOverHorizontalInset,
+    dialog.y + gameOverVerticalInset,
+    dialog.width - gameOverHorizontalInset * 2,
+    dialog.height - gameOverVerticalInset * 2,
+  )
   const settingsScale = Math.max(0, Math.min(
     1,
     safeContent.width / design.layout.maxDialogWidth,
@@ -418,29 +425,27 @@ export const calculateBubbleStarUiLayout = (
   )
   const restartWidth = Math.max(
     design.control.minimumHitSize,
-    dialogContent.width,
+    gameOverContent.width,
   )
+  const scoreCardGap = Math.min(gameOverContent.width, 10 * scale)
+  const scoreCardWidth = Math.max(0, (gameOverContent.width - scoreCardGap) / 2)
+  const scoreCardY = dialog.y + 82 * scale
+  const scoreCardHeight = 64 * scale
+  const restartY = scoreCardY + scoreCardHeight + 24 * scale
   const restartButton = createRect(
-    dialogContent.x + (dialogContent.width - restartWidth) / 2,
-    dialogContent.y + Math.max(0, dialogContent.height - restartHeight),
+    gameOverContent.x + (gameOverContent.width - restartWidth) / 2,
+    restartY,
     restartWidth,
     restartHeight,
   )
-  const scoreCardGap = Math.min(dialogContent.width, 10 * scale)
-  const scoreCardWidth = Math.max(0, (dialogContent.width - scoreCardGap) / 2)
-  const scoreCardY = dialog.y + Math.min(dialog.height, 90 * scale)
-  const scoreCardHeight = Math.min(
-    Math.max(0, restartButton.y - scoreCardY - 20 * scale),
-    64 * scale,
-  )
   const gameOverScoreCard = createRect(
-    dialogContent.x,
+    gameOverContent.x,
     scoreCardY,
     scoreCardWidth,
     scoreCardHeight,
   )
   const gameOverHighScoreCard = createRect(
-    dialogContent.x + scoreCardWidth + scoreCardGap,
+    gameOverContent.x + scoreCardWidth + scoreCardGap,
     scoreCardY,
     scoreCardWidth,
     scoreCardHeight,
