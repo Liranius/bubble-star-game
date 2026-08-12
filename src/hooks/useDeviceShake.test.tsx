@@ -18,6 +18,18 @@ const motionEvent = (
   return event
 }
 
+const dispatchMotionTrace = (
+  samples: readonly { direct: number | null; gravity: number | null }[],
+  stepMs = 60,
+) => {
+  for (const sample of samples) {
+    act(() => {
+      window.dispatchEvent(motionEvent(sample.direct, sample.gravity))
+      vi.advanceTimersByTime(stepMs)
+    })
+  }
+}
+
 describe('requestDeviceMotionPermission', () => {
   afterEach(() => vi.unstubAllGlobals())
 
@@ -74,44 +86,58 @@ describe('useDeviceShake', () => {
     vi.restoreAllMocks()
   })
 
-  it('emits one right command for direct acceleration at the strength floor', () => {
+  it('emits one right command for a direct acceleration trace at the strength floor', () => {
     const onShake = vi.fn<(command: ShakeCommand) => void>()
     renderHook(() => useDeviceShake({ enabled: true, onShake }))
 
-    act(() => window.dispatchEvent(motionEvent(9)))
+    dispatchMotionTrace([
+      { direct: -2.5, gravity: null },
+      { direct: -1, gravity: null },
+      { direct: 1.5, gravity: null },
+      { direct: 2.5, gravity: null },
+    ])
 
     expect(onShake).toHaveBeenCalledOnce()
-    expect(onShake).toHaveBeenCalledWith({ direction: 1, strength: 0.75 })
+    expect(onShake).toHaveBeenCalledWith({ direction: 1, strength: 0.9 })
   })
 
-  it('ignores another event inside 1999 ms and accepts one at 2000 ms', () => {
+  it('ignores another trace inside 999 ms and accepts one at 1,000 ms', () => {
     const onShake = vi.fn<(command: ShakeCommand) => void>()
     renderHook(() => useDeviceShake({ enabled: true, onShake }))
 
-    act(() => window.dispatchEvent(motionEvent(12)))
+    dispatchMotionTrace([
+      { direct: -3, gravity: null },
+      { direct: 3, gravity: null },
+    ])
     act(() => {
-      vi.advanceTimersByTime(1_999)
-      window.dispatchEvent(motionEvent(-12))
+      vi.advanceTimersByTime(938)
+      window.dispatchEvent(motionEvent(3))
+      vi.advanceTimersByTime(1)
+      window.dispatchEvent(motionEvent(-3))
     })
     expect(onShake).toHaveBeenCalledOnce()
 
     act(() => {
       vi.advanceTimersByTime(1)
-      window.dispatchEvent(motionEvent(-12))
+      window.dispatchEvent(motionEvent(-3))
     })
     expect(onShake).toHaveBeenCalledTimes(2)
-    expect(onShake).toHaveBeenLastCalledWith({ direction: -1, strength: 1 })
+    expect(onShake).toHaveBeenLastCalledWith({ direction: -1, strength: 0.96 })
   })
 
-  it('uses the delta between finite gravity samples', () => {
+  it('uses gravity when direct acceleration remains zero', () => {
     const onShake = vi.fn<(command: ShakeCommand) => void>()
     renderHook(() => useDeviceShake({ enabled: true, onShake }))
 
-    act(() => window.dispatchEvent(motionEvent(null, 1)))
-    act(() => window.dispatchEvent(motionEvent(null, -8)))
+    dispatchMotionTrace([
+      { direct: 0, gravity: -2.5 },
+      { direct: 0, gravity: -1 },
+      { direct: 0, gravity: 1.5 },
+      { direct: 0, gravity: 3 },
+    ])
 
     expect(onShake).toHaveBeenCalledOnce()
-    expect(onShake).toHaveBeenCalledWith({ direction: -1, strength: 0.75 })
+    expect(onShake).toHaveBeenCalledWith({ direction: 1, strength: 0.93 })
   })
 
   it('removes the listener while disabled and on unmount', () => {
@@ -123,13 +149,19 @@ describe('useDeviceShake', () => {
     )
 
     view.rerender({ enabled: false })
-    act(() => window.dispatchEvent(motionEvent(12)))
+    dispatchMotionTrace([
+      { direct: -3, gravity: null },
+      { direct: 3, gravity: null },
+    ])
     expect(onShake).not.toHaveBeenCalled()
     expect(removeEventListener).toHaveBeenCalledWith('devicemotion', expect.any(Function))
 
     view.rerender({ enabled: true })
     view.unmount()
-    act(() => window.dispatchEvent(motionEvent(12)))
+    dispatchMotionTrace([
+      { direct: -3, gravity: null },
+      { direct: 3, gravity: null },
+    ])
     expect(onShake).not.toHaveBeenCalled()
     expect(removeEventListener).toHaveBeenCalledTimes(2)
   })
@@ -140,14 +172,20 @@ describe('useDeviceShake', () => {
       ({ enabled }) => useDeviceShake({ enabled, onShake }),
       { initialProps: { enabled: true } },
     )
-    act(() => window.dispatchEvent(motionEvent(12)))
+    dispatchMotionTrace([
+      { direct: -3, gravity: null },
+      { direct: 3, gravity: null },
+    ])
 
     view.rerender({ enabled: false })
     view.rerender({ enabled: true })
-    act(() => window.dispatchEvent(motionEvent(-12)))
+    dispatchMotionTrace([
+      { direct: 3, gravity: null },
+      { direct: -3, gravity: null },
+    ])
 
     expect(onShake).toHaveBeenCalledTimes(2)
-    expect(onShake).toHaveBeenLastCalledWith({ direction: -1, strength: 1 })
+    expect(onShake).toHaveBeenLastCalledWith({ direction: -1, strength: 0.96 })
   })
 
   it('clears gravity history when disabled before re-enabling', () => {
@@ -156,16 +194,19 @@ describe('useDeviceShake', () => {
       ({ enabled }) => useDeviceShake({ enabled, onShake }),
       { initialProps: { enabled: true } },
     )
-    act(() => window.dispatchEvent(motionEvent(null, 5)))
+    dispatchMotionTrace([
+      { direct: null, gravity: -3 },
+      { direct: null, gravity: -2 },
+    ])
 
     view.rerender({ enabled: false })
     view.rerender({ enabled: true })
-    act(() => window.dispatchEvent(motionEvent(null, -5)))
-    expect(onShake).not.toHaveBeenCalled()
-
-    act(() => window.dispatchEvent(motionEvent(null, -14)))
+    dispatchMotionTrace([
+      { direct: null, gravity: 3 },
+      { direct: null, gravity: -3 },
+    ])
     expect(onShake).toHaveBeenCalledOnce()
-    expect(onShake).toHaveBeenCalledWith({ direction: -1, strength: 0.75 })
+    expect(onShake).toHaveBeenCalledWith({ direction: -1, strength: 0.96 })
   })
 
   it('keeps cooldown state isolated between mounted hooks', () => {
@@ -174,7 +215,10 @@ describe('useDeviceShake', () => {
     renderHook(() => useDeviceShake({ enabled: true, onShake: firstOnShake }))
     renderHook(() => useDeviceShake({ enabled: true, onShake: secondOnShake }))
 
-    act(() => window.dispatchEvent(motionEvent(12)))
+    dispatchMotionTrace([
+      { direct: -3, gravity: null },
+      { direct: 3, gravity: null },
+    ])
 
     expect(firstOnShake).toHaveBeenCalledOnce()
     expect(secondOnShake).toHaveBeenCalledOnce()
@@ -199,12 +243,26 @@ describe('useDeviceShake', () => {
   it.each([
     ['null', null],
     ['NaN', Number.NaN],
-    ['below threshold', 7.99],
   ] as const)('ignores %s direct acceleration', (_label, value) => {
     const onShake = vi.fn<(command: ShakeCommand) => void>()
     renderHook(() => useDeviceShake({ enabled: true, onShake }))
 
-    act(() => window.dispatchEvent(motionEvent(value)))
+    dispatchMotionTrace([
+      { direct: value, gravity: null },
+      { direct: value, gravity: null },
+    ])
+
+    expect(onShake).not.toHaveBeenCalled()
+  })
+
+  it('ignores a direct acceleration trace below the range threshold', () => {
+    const onShake = vi.fn<(command: ShakeCommand) => void>()
+    renderHook(() => useDeviceShake({ enabled: true, onShake }))
+
+    dispatchMotionTrace([
+      { direct: -2.49, gravity: null },
+      { direct: 2.5, gravity: null },
+    ])
 
     expect(onShake).not.toHaveBeenCalled()
   })
