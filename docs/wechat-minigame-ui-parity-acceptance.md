@@ -60,13 +60,12 @@ npm run verify:minigame-build
 | 游戏结束 | 绿色遮罩、黄色边框、两个分数卡片、全宽重新开始按钮 | 待填写 | 待填写 | 待验收 |
 | 短屏约束 | 元素不重叠、棋盘宽高为正、所有交互命中区域至少 `44 × 44` | 待填写 | 待填写 | 待验收 |
 
-### 2026-08-12 true-device HUD polish
+### 2026-08-12 true-device HUD and utility-row polish
 
-- [ ] The WeChat system capsule remains at the client-controlled upper-right position.
-- [ ] The yellow settings control is immediately left of the capsule with no overlap.
-- [ ] The pipe stem touches the physical top edge and the revealing star never appears above it.
-- [ ] The cream board content follows the rounded inner frame at all four corners.
-- [ ] The two settings rows use compact PWA-like vertical spacing.
+- [ ] All four visible gear teeth have matching flat profiles; neither side tooth is pointed.
+- [ ] The pipe is horizontally centered and its mouth bottom aligns with the WeChat capsule bottom.
+- [ ] The board remains below the top HUD and at least `8px` above the bottom utility row.
+- [ ] The yellow settings control occupies the rightmost `44 x 44` target below the board; the row's left side remains empty.
 
 ## 记录规则
 
