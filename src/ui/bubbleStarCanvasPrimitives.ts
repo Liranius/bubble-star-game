@@ -47,6 +47,15 @@ const roundedPath = (
   context.closePath()
 }
 
+export const clipRoundedRect = (
+  context: Canvas2D,
+  rect: CanvasRect,
+  radius: number,
+): void => {
+  roundedPath(context, rect, radius)
+  context.clip()
+}
+
 export const fillRoundedPanel = (
   context: Canvas2D,
   rect: CanvasRect,

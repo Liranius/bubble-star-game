@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Canvas2D, CanvasGradient2D } from '../game/canvas2d'
 import { BUBBLE_STAR_UI_DESIGN } from './bubbleStarUiDesign'
 import {
+  clipRoundedRect,
   drawCheckbox,
   drawGearIcon,
   drawPageBackground,
@@ -21,6 +22,7 @@ const createRecordingContext = () => {
     arc: vi.fn(),
     beginPath: vi.fn(),
     clearRect: vi.fn(),
+    clip: vi.fn(),
     closePath: vi.fn(),
     ellipse: vi.fn(),
     fill: vi.fn(),
@@ -60,6 +62,16 @@ const createRecordingContext = () => {
 }
 
 describe('bubble star Canvas primitives', () => {
+  it('clips to the portable rounded rectangle path', () => {
+    const { context } = createRecordingContext()
+
+    clipRoundedRect(context, { x: 10, y: 20, width: 80, height: 40 }, 12)
+
+    expect(context.moveTo).toHaveBeenCalledWith(22, 20)
+    expect(context.quadraticCurveTo).toHaveBeenCalledWith(90, 20, 90, 32)
+    expect(context.clip).toHaveBeenCalledOnce()
+  })
+
   it('fills a rounded panel through the portable quadratic path', () => {
     const { context } = createRecordingContext()
 

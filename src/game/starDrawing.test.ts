@@ -5,6 +5,7 @@ import { buildStarPoints, drawBubbleStar } from './starDrawing'
 const createContext = () => ({
   arc: vi.fn(),
   beginPath: vi.fn(),
+  clip: vi.fn(),
   closePath: vi.fn(),
   ellipse: vi.fn(),
   fill: vi.fn(),

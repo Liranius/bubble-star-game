@@ -7,6 +7,7 @@ import type { Canvas2D } from '../game/canvas2d'
 import { drawBubbleStar } from '../game/starDrawing'
 import { getStarTier } from '../game/starConfig'
 import {
+  clipRoundedRect,
   drawCheckbox,
   drawGearIcon,
   drawPageBackground,
@@ -242,7 +243,10 @@ export class MiniGameRenderer {
     fillRoundedPanel(context, boardFrame, boardRadius, COLORS.paper)
 
     if (view.snapshot && board.width > 0 && board.height > 0) {
+      const boardBorder = Math.max(0, board.x - boardFrame.x)
+      const boardInnerRadius = Math.max(0, boardRadius - boardBorder)
       context.save()
+      clipRoundedRect(context, board, boardInnerRadius)
       context.translate(board.x, board.y)
       context.scale(
         board.width / BUBBLE_STAR_DESIGN_WIDTH,

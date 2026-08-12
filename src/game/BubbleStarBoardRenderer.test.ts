@@ -7,6 +7,7 @@ const createRecordingContext = (): Canvas2D => ({
   arc: vi.fn(),
   beginPath: vi.fn(),
   clearRect: vi.fn(),
+  clip: vi.fn(),
   closePath: vi.fn(),
   ellipse: vi.fn(),
   fill: vi.fn(),

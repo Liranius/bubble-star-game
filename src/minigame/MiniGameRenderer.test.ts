@@ -77,8 +77,10 @@ interface TextRecord {
 }
 
 interface Recording {
+  clips: PathCommand[][]
   fillRects: FillRectRecord[]
   gradients: GradientRecord[]
+  operations: string[]
   paths: PathRecord[]
   texts: TextRecord[]
 }
@@ -87,7 +89,14 @@ const createRecordingContext = ({ gradients = true } = {}): {
   context: Canvas2D
   recording: Recording
 } => {
-  const recording: Recording = { fillRects: [], gradients: [], paths: [], texts: [] }
+  const recording: Recording = {
+    clips: [],
+    fillRects: [],
+    gradients: [],
+    operations: [],
+    paths: [],
+    texts: [],
+  }
   let activePath: PathCommand[] = []
   const context = {
     fillStyle: '',
@@ -100,13 +109,20 @@ const createRecordingContext = ({ gradients = true } = {}): {
     strokeStyle: '',
     textAlign: '',
     textBaseline: '',
-    save: vi.fn(),
-    restore: vi.fn(),
+    save: vi.fn(() => recording.operations.push('save')),
+    restore: vi.fn(() => recording.operations.push('restore')),
     setTransform: vi.fn(),
-    translate: vi.fn(),
+    translate: vi.fn(() => recording.operations.push('translate')),
     scale: vi.fn(),
     rotate: vi.fn(),
-    beginPath: vi.fn(() => { activePath = [] }),
+    beginPath: vi.fn(() => {
+      activePath = []
+      recording.operations.push('beginPath')
+    }),
+    clip: vi.fn(() => {
+      recording.clips.push([...activePath])
+      recording.operations.push('clip')
+    }),
     closePath: vi.fn(),
     moveTo: vi.fn((x: number, y: number) => activePath.push({ kind: 'moveTo', x, y })),
     lineTo: vi.fn((x: number, y: number) => activePath.push({ kind: 'lineTo', x, y })),
@@ -263,6 +279,35 @@ describe('MiniGameRenderer', () => {
       && path.commands.filter(({ kind }) => kind === 'lineTo').length >= 20
     ))).toBe(true)
     expect(context.fillText).not.toHaveBeenCalledWith('设置', expect.any(Number), expect.any(Number))
+  })
+
+  it('clips only the board drawing scope to the inner rounded frame', () => {
+    const { context, recording } = createRecordingContext()
+    new MiniGameRenderer().render(context, view({
+      screen: 'playing',
+      snapshot,
+    }))
+
+    expect(context.clip).toHaveBeenCalledOnce()
+    const clipOrder = vi.mocked(context.clip).mock.invocationCallOrder[0]
+    const boardTranslateIndex = vi.mocked(context.translate).mock.calls
+      .findIndex(([x, y]) => x === layout.board.x && y === layout.board.y)
+    const boardTranslateOrder = vi.mocked(context.translate).mock.invocationCallOrder[
+      boardTranslateIndex
+    ]
+    expect(vi.mocked(context.beginPath).mock.invocationCallOrder[0]).toBeLessThan(clipOrder)
+    expect(clipOrder).toBeLessThan(boardTranslateOrder)
+    expect(vi.mocked(context.restore).mock.invocationCallOrder.some(
+      order => order > clipOrder,
+    )).toBe(true)
+
+    const border = layout.board.x - layout.boardFrame.x
+    const outerRadius = BUBBLE_STAR_UI_DESIGN.radius.mobileGameCard
+    expect(recording.clips[0][0]).toEqual({
+      kind: 'moveTo',
+      x: layout.board.x + Math.max(0, outerRadius - border),
+      y: layout.board.y,
+    })
   })
 
   it('scales the next-star reveal distance with the shared pipe geometry', () => {
