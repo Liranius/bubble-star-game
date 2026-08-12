@@ -23,7 +23,7 @@ const layout: MiniGameLayout = {
   pipe: rect(133, 100, 124, 93),
   swapButton: rect(133, 100, 124, 93),
   utilityBar: rect(8, 792, 374, 44),
-  settingsButton: rect(338, 100, 44, 44),
+  settingsButton: rect(338, 792, 44, 44),
   homeCard: rect(35, 250, 320, 390),
   homeSettingsButton: rect(55, 466, 280, 52),
   startButton: rect(93, 546, 204, 56),
@@ -244,6 +244,14 @@ const pathIsInside = (path: PathRecord, bounds: Rect): boolean => {
   ))
 }
 
+const pathBounds = (path: PathRecord): Rect => {
+  const xs = path.commands.map(command => command.x)
+  const ys = path.commands.map(command => command.y)
+  const x = Math.min(...xs)
+  const y = Math.min(...ys)
+  return rect(x, y, Math.max(...xs) - x, Math.max(...ys) - y)
+}
+
 const textBounds = ({ value, x, y, font }: TextRecord): Rect => {
   const size = Number(/ ([\d.]+)px /.exec(font)?.[1] ?? 0)
   const width = [...value].reduce(
@@ -253,7 +261,7 @@ const textBounds = ({ value, x, y, font }: TextRecord): Rect => {
   return rect(x - width / 2, y - size / 2, width, size)
 }
 
-const intersects = (left: Rect, right: Rect): boolean => (
+const overlaps = (left: Rect, right: Rect): boolean => (
   left.x < right.x + right.width
   && left.x + left.width > right.x
   && left.y < right.y + right.height
@@ -346,6 +354,20 @@ describe('MiniGameRenderer', () => {
       && pathIsInside(path, layout.settingsButton)
       && path.commands.filter(({ kind }) => kind === 'lineTo').length >= 20
     ))).toBe(true)
+    const settingsFacePath = recording.paths.find(path => gradientIncludes(
+      path.fill ?? '',
+      BUBBLE_STAR_UI_DESIGN.colors.settingsStops[0],
+    ))
+    expect(settingsFacePath).toBeDefined()
+    expect(pathIsInside(settingsFacePath!, layout.settingsButton)).toBe(true)
+    expect(pathIsInside(settingsFacePath!, layout.utilityBar)).toBe(true)
+    expect(overlaps(layout.boardFrame, layout.utilityBar)).toBe(false)
+
+    const settingsFaceBounds = pathBounds(settingsFacePath!)
+    const expectedInset = (layout.settingsButton.width
+      - BUBBLE_STAR_UI_DESIGN.control.hudSettingsVisualSize) / 2
+    expect(settingsFaceBounds.x).toBeCloseTo(layout.settingsButton.x + expectedInset)
+    expect(settingsFaceBounds.y).toBeCloseTo(layout.settingsButton.y + expectedInset)
     expect(context.fillText).not.toHaveBeenCalledWith('设置', expect.any(Number), expect.any(Number))
   })
 
@@ -584,14 +606,14 @@ describe('MiniGameRenderer', () => {
     const highLabel = byValue('最高纪录')
     const highValue = byValue('987654')
 
-    expect(intersects(title, shortLayout.gameOverScoreCard)).toBe(false)
-    expect(intersects(title, shortLayout.gameOverHighScoreCard)).toBe(false)
+    expect(overlaps(title, shortLayout.gameOverScoreCard)).toBe(false)
+    expect(overlaps(title, shortLayout.gameOverHighScoreCard)).toBe(false)
     expect(fitsInside(scoreLabel, shortLayout.gameOverScoreCard)).toBe(true)
     expect(fitsInside(scoreValue, shortLayout.gameOverScoreCard)).toBe(true)
-    expect(intersects(scoreLabel, scoreValue)).toBe(false)
+    expect(overlaps(scoreLabel, scoreValue)).toBe(false)
     expect(fitsInside(highLabel, shortLayout.gameOverHighScoreCard)).toBe(true)
     expect(fitsInside(highValue, shortLayout.gameOverHighScoreCard)).toBe(true)
-    expect(intersects(highLabel, highValue)).toBe(false)
+    expect(overlaps(highLabel, highValue)).toBe(false)
   })
 
   it('renders fatal errors after every other overlay', () => {
