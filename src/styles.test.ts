@@ -236,6 +236,19 @@ describe('playing layout styles', () => {
     expect(focus).toContain('outline:')
   })
 
+  it('keeps the numeric score stationary while retaining keyboard focus', () => {
+    const score = compact(rule('.hud-score'))
+    const scoreInteraction = compact(rule(
+      '.hud-score:hover,\n.hud-score:active',
+    ))
+    const focus = compact(rule('button:focus-visible'))
+
+    expect(score).toContain('transition: none')
+    expect(scoreInteraction).toContain('filter: none')
+    expect(scoreInteraction).toContain('transform: none')
+    expect(focus).toContain('outline:')
+  })
+
   it('keeps the compact settings action inside a zero-safe-area viewport', () => {
     mountStyles(`
       <main class="page-shell page-shell--playing">

@@ -245,6 +245,13 @@ button:focus-visible {
   background: transparent;
   box-shadow: none;
   appearance: none;
+  transition: none;
+}
+
+.hud-score:hover,
+.hud-score:active {
+  filter: none;
+  transform: none;
 }
 
 .hud-score strong {
