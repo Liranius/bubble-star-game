@@ -7,6 +7,7 @@ export type MiniGameHitAction =
   | { kind: 'start' }
   | { kind: 'board' }
   | { kind: 'swap' }
+  | { kind: 'toggle-score' }
   | { kind: 'open-settings' }
   | { kind: 'close-settings' }
   | { kind: 'toggle-sound' }
@@ -38,6 +39,7 @@ export const resolveMiniGameHit = (
 
   if (contains(layout.settingsButton, point)) return { kind: 'open-settings' }
   if (contains(layout.swapButton, point)) return { kind: 'swap' }
+  if (contains(layout.score, point)) return { kind: 'toggle-score' }
   if (contains(layout.board, point)) return { kind: 'board' }
   return NONE
 }

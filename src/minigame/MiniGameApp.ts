@@ -186,12 +186,16 @@ export class MiniGameApp {
         writeHasStarted(this.dependencies.storage)
         this.view.screen = 'playing'
         this.view.score = 0
+        this.view.scoreDisplayMode = 'current'
         this.view.gameOver = false
         this.view.settingsOpen = false
         this.createEngine()
         break
       case 'swap':
         if (this.view.settings.showNext) this.engine?.swapCurrentAndNext()
+        break
+      case 'toggle-score':
+        this.view.scoreDisplayMode = this.view.scoreDisplayMode === 'current' ? 'high' : 'current'
         break
       case 'open-settings':
         this.view.settingsOpen = true
@@ -217,6 +221,7 @@ export class MiniGameApp {
         break
       case 'restart':
         this.view.score = 0
+        this.view.scoreDisplayMode = 'current'
         this.view.gameOver = false
         this.view.settingsOpen = false
         this.createEngine()
