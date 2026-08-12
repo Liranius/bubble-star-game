@@ -20,6 +20,7 @@ describe('BUBBLE_STAR_UI_DESIGN', () => {
     expect(BUBBLE_STAR_UI_DESIGN.game.designWidth).toBe(420)
     expect(BUBBLE_STAR_UI_DESIGN.game.designHeight).toBe(640)
     expect(BUBBLE_STAR_UI_DESIGN.animation.pipeRevealMs).toBe(500)
+    expect(BUBBLE_STAR_UI_DESIGN.layout.pipeVisibleHeight).toBe(35)
   })
 
   it('publishes capsule-aware HUD spacing', () => {

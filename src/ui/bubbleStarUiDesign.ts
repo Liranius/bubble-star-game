@@ -98,6 +98,7 @@ export const BUBBLE_STAR_UI_DESIGN = {
     capsuleGap: 8,
     minimumScoreWidth: 44,
     pipeWidth: 124,
+    pipeVisibleHeight: 35,
     pipeStemHeight: 22,
     pipeMouthHeight: 19,
     hudHeight: 93,
