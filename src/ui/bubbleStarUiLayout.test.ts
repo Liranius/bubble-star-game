@@ -64,12 +64,20 @@ describe('calculateBubbleStarUiLayout', () => {
     })
     const scale = layout.dialog.width / BUBBLE_STAR_UI_DESIGN.layout.maxDialogWidth
     const cardBottom = layout.gameOverScoreCard.y + layout.gameOverScoreCard.height
+    const gameOverContent = {
+      x: layout.dialog.x + 20 * scale,
+      y: layout.dialog.y + 12 * scale,
+      width: layout.dialog.width - 40 * scale,
+      height: layout.dialog.height - 24 * scale,
+    }
     expect(layout.dialog.height).toBeCloseTo(260 * scale)
+    expect(layout.gameOverScoreCard.height).toBeCloseTo(64 * scale)
     expect(layout.restartButton.y - cardBottom).toBeCloseTo(24 * scale)
+    expect(layout.restartButton.height).toBeGreaterThanOrEqual(44)
     expect(fitsInside(layout.dialog, layout.safeContent)).toBe(true)
-    expect(fitsInside(layout.gameOverScoreCard, layout.dialog)).toBe(true)
-    expect(fitsInside(layout.gameOverHighScoreCard, layout.dialog)).toBe(true)
-    expect(fitsInside(layout.restartButton, layout.dialog)).toBe(true)
+    expect(fitsInside(layout.gameOverScoreCard, gameOverContent)).toBe(true)
+    expect(fitsInside(layout.gameOverHighScoreCard, gameOverContent)).toBe(true)
+    expect(fitsInside(layout.restartButton, gameOverContent)).toBe(true)
   })
 
   it.each([

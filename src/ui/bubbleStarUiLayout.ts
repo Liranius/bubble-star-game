@@ -429,8 +429,16 @@ export const calculateBubbleStarUiLayout = (
   )
   const scoreCardGap = Math.min(gameOverContent.width, 10 * scale)
   const scoreCardWidth = Math.max(0, (gameOverContent.width - scoreCardGap) / 2)
-  const scoreCardY = dialog.y + 82 * scale
   const scoreCardHeight = 64 * scale
+  const preferredScoreCardY = dialog.y + 82 * scale
+  const latestScoreCardY = gameOverContent.y + gameOverContent.height
+    - restartHeight
+    - 24 * scale
+    - scoreCardHeight
+  const scoreCardY = Math.max(
+    gameOverContent.y,
+    Math.min(preferredScoreCardY, latestScoreCardY),
+  )
   const restartY = scoreCardY + scoreCardHeight + 24 * scale
   const restartButton = createRect(
     gameOverContent.x + (gameOverContent.width - restartWidth) / 2,
