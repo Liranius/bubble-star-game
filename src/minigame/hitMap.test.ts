@@ -16,6 +16,7 @@ const fixtureLayout = (): MiniGameLayout => ({
   score: { x: 20, y: 100, width: 80, height: 44 },
   pipe: { x: 150, y: 92, width: 90, height: 80 },
   swapButton: { x: 150, y: 92, width: 90, height: 80 },
+  utilityBar: { x: 8, y: 758, width: 374, height: 44 },
   settingsButton: { x: 330, y: 190, width: 44, height: 44 },
   homeCard: { x: 35, y: 210, width: 320, height: 390 },
   homeSettingsButton: { x: 75, y: 430, width: 240, height: 52 },

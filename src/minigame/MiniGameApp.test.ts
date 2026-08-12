@@ -27,6 +27,7 @@ const layout: MiniGameLayout = {
   score: rect(0, 0, 100, 100),
   pipe: rect(130, 80, 140, 100),
   swapButton: rect(130, 80, 140, 100),
+  utilityBar: rect(0, 756, 400, 44),
   settingsButton: rect(350, 90, 50, 50),
   homeCard: rect(40, 180, 320, 400),
   homeSettingsButton: rect(70, 410, 260, 50),

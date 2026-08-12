@@ -34,6 +34,7 @@ export interface BubbleStarUiLayout {
   score: Rect
   pipe: Rect
   swapButton: Rect
+  utilityBar: Rect
   settingsButton: Rect
   homeCard: Rect
   homeSettingsButton: Rect
@@ -115,6 +116,7 @@ const emptyLayout = (viewport: Rect, safeContent: Rect): BubbleStarUiLayout => {
     score: { ...empty },
     pipe: { ...empty },
     swapButton: { ...empty },
+    utilityBar: { ...empty },
     settingsButton: { ...empty },
     homeCard: { ...empty },
     homeSettingsButton: { ...empty },
@@ -185,61 +187,41 @@ export const calculateBubbleStarUiLayout = (
     safeContent.width / design.layout.referenceWidth,
     safeContent.height / design.layout.referenceHeight,
   ))
-  const hudHeight = design.layout.hudHeight * scale
-  const pipeHeight = Math.max(design.control.minimumHitSize, hudHeight)
   const pipeWidth = Math.min(safeContent.width, design.layout.pipeWidth * scale)
-  const settingsSize = Math.max(
-    design.control.minimumHitSize,
-    design.control.hudSettingsVisualSize * scale,
-  )
   const centeredPipeX = safeLeft + (safeRight - safeLeft - pipeWidth) / 2
   const fallbackPipeX = Math.min(
     Math.max(safeLeft, centeredPipeX),
     Math.max(safeLeft, safeRight - pipeWidth),
   )
-  const preferredSettingsX = reserved
-    ? reserved.x - design.layout.capsuleGap - settingsSize
-    : safeRight - settingsSize
-  const preferredSettingsY = reserved
-    ? Math.max(
-        safeTopInset,
-        reserved.y + (reserved.height - settingsSize) / 2,
-      )
-    : safeContent.y
-  const minimumPipeX = safeLeft + design.layout.minimumScoreWidth + edgeInset
-  const maximumPipeX = preferredSettingsX - edgeInset - pipeWidth
-  const preferredFits = reserved !== undefined
-    && preferredSettingsX >= safeLeft
-    && maximumPipeX >= minimumPipeX
-  const pipeX = preferredFits
-    ? Math.min(Math.max(centeredPipeX, minimumPipeX), maximumPipeX)
-    : fallbackPipeX
-  const pipeY = 0
-  const pipe = createRect(pipeX, pipeY, pipeWidth, pipeHeight)
-  const settingsButton = createRect(
-    preferredFits ? preferredSettingsX : safeRight - settingsSize,
-    preferredFits
-      ? preferredSettingsY
-      : reserved
-        ? Math.max(safeTopInset, reserved.y + reserved.height + design.layout.capsuleGap)
-        : safeContent.y,
-    settingsSize,
-    settingsSize,
+  const pipeScale = pipeWidth / design.layout.pipeWidth
+  const pipeHeight = design.layout.pipeVisibleHeight * pipeScale
+  const pipeAnchorBottom = reserved
+    ? reserved.y + reserved.height
+    : Math.max(safeTopInset, topReserved)
+  const pipeBottom = Math.max(pipeHeight, pipeAnchorBottom)
+  const pipe = createRect(
+    fallbackPipeX,
+    Math.max(0, pipeBottom - pipeHeight),
+    pipeWidth,
+    pipeHeight,
   )
-  const visiblePipeHeight = Math.min(
-    pipe.height,
-    (design.layout.pipeStemHeight + design.layout.pipeMouthHeight) * scale,
+  const swapHeight = Math.max(design.control.minimumHitSize, pipe.height)
+  const swapButton = createRect(
+    pipe.x,
+    Math.max(0, pipeBottom - swapHeight),
+    pipe.width,
+    swapHeight,
   )
   const score = createRect(
     safeLeft,
-    settingsButton.y,
+    swapButton.y,
     Math.max(0, pipe.x - edgeInset - safeLeft),
-    visiblePipeHeight,
+    swapButton.height,
   )
   const hudBottom = Math.max(
     pipe.y + pipe.height,
+    swapButton.y + swapButton.height,
     score.y + score.height,
-    settingsButton.y + settingsButton.height,
   )
   const hud = createRect(
     safeLeft,
@@ -248,15 +230,40 @@ export const calculateBubbleStarUiLayout = (
     hudBottom,
   )
 
+  const utilityHeight = Math.min(
+    safeContent.height,
+    design.control.minimumHitSize,
+  )
+  const utilityBar = createRect(
+    safeLeft,
+    Math.max(safeContent.y, safeBottom - utilityHeight),
+    safeRight - safeLeft,
+    utilityHeight,
+  )
+  const settingsSize = Math.min(
+    utilityBar.width,
+    utilityBar.height,
+    design.control.minimumHitSize,
+  )
+  const settingsButton = createRect(
+    utilityBar.x + utilityBar.width - settingsSize,
+    utilityBar.y + utilityBar.height - settingsSize,
+    settingsSize,
+    settingsSize,
+  )
   const boardAreaTop = Math.min(
-    safeContent.y + safeContent.height,
+    utilityBar.y,
     Math.max(safeContent.y, hudBottom + edgeInset),
+  )
+  const boardAreaBottom = Math.max(
+    boardAreaTop,
+    utilityBar.y - edgeInset,
   )
   const boardArea = createRect(
     safeContent.x,
     boardAreaTop,
     safeContent.width,
-    safeContent.y + safeContent.height - boardAreaTop,
+    boardAreaBottom - boardAreaTop,
   )
   const boardBorder = (width <= 420
     ? design.border.mobileGameCard
@@ -432,7 +439,8 @@ export const calculateBubbleStarUiLayout = (
     boardFrame,
     score,
     pipe,
-    swapButton: { ...pipe },
+    swapButton,
+    utilityBar,
     settingsButton,
     homeCard,
     homeSettingsButton,

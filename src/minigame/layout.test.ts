@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BUBBLE_STAR_UI_DESIGN } from '../ui/bubbleStarUiDesign'
 import { resolveMiniGameHit } from './hitMap'
 import {
   calculateMiniGameLayout,
@@ -15,7 +16,7 @@ const overlaps = (left: Rect, right: Rect): boolean =>
   && left.y + left.height > right.y
 
 describe('calculateMiniGameLayout', () => {
-  it('places the true-device HUD beside the WeChat capsule', () => {
+  it('anchors a centered pipe to the WeChat capsule and reserves a bottom utility row', () => {
     const input = {
       width: 390,
       height: 844,
@@ -25,62 +26,85 @@ describe('calculateMiniGameLayout', () => {
     }
     const layout = calculateMiniGameLayout(input)
 
-    expect(layout.pipe.y).toBe(0)
-    expect(layout.settingsButton.x + layout.settingsButton.width + 8).toBe(296)
-    expect(layout.settingsButton.y).toBeGreaterThanOrEqual(input.safeArea.top)
-    expect(Math.abs(
-      layout.settingsButton.y + layout.settingsButton.height / 2 - (52 + 84) / 2,
-    )).toBeLessThanOrEqual(2)
-    expect(layout.settingsButton.width).toBeGreaterThanOrEqual(44)
-    expect(layout.settingsButton.height).toBeGreaterThanOrEqual(44)
-    expect(overlaps(layout.settingsButton, layout.swapButton)).toBe(false)
-    expect(layout.score.width).toBeGreaterThanOrEqual(44)
-    expect(layout.board.y).toBeGreaterThanOrEqual(
-      Math.max(
-        layout.pipe.y + layout.pipe.height,
-        layout.settingsButton.y + layout.settingsButton.height,
-        layout.score.y + layout.score.height,
-      ) + 8,
-    )
+    const capsuleBottom = input.menuButton.bottom
+    const pipeScale = layout.pipe.width / BUBBLE_STAR_UI_DESIGN.layout.pipeWidth
+
+    expect(layout.pipe.x + layout.pipe.width / 2).toBeCloseTo(input.width / 2)
+    expect(layout.pipe.y + BUBBLE_STAR_UI_DESIGN.layout.pipeVisibleHeight * pipeScale)
+      .toBeCloseTo(capsuleBottom)
+    expect(layout.swapButton.height).toBeGreaterThanOrEqual(44)
+    expect(layout.swapButton.x).toBeLessThanOrEqual(layout.pipe.x)
+    expect(layout.swapButton.x + layout.swapButton.width)
+      .toBeGreaterThanOrEqual(layout.pipe.x + layout.pipe.width)
+    expect(layout.utilityBar).toEqual({
+      x: 8,
+      y: 758,
+      width: 374,
+      height: 44,
+    })
+    expect(layout.settingsButton).toEqual({
+      x: 338,
+      y: 758,
+      width: 44,
+      height: 44,
+    })
+    expect(layout.boardFrame.y + layout.boardFrame.height)
+      .toBeLessThanOrEqual(layout.utilityBar.y - 8)
   })
 
-  it('uses preferred left-of-capsule placement at 375x667', () => {
-    const input = {
-      width: 375,
-      height: 667,
+  it.each([
+    [320, 480, 20, 460, 230, 24, 312, 56],
+    [320, 568, 20, 548, 230, 24, 312, 56],
+    [360, 640, 20, 620, 270, 24, 352, 56],
+    [375, 667, 20, 667, 278, 24, 367, 56],
+    [390, 844, 47, 810, 296, 52, 383, 84],
+  ])('keeps the board and 44px controls separate at %sx%s', (
+    width,
+    height,
+    safeTop,
+    safeBottom,
+    menuLeft,
+    menuTop,
+    menuRight,
+    menuBottom,
+  ) => {
+    const layout = calculateMiniGameLayout({
+      width,
+      height,
       pixelRatio: 2,
-      safeArea: { left: 0, top: 20, right: 375, bottom: 667 },
-      menuButton: { left: 278, top: 24, right: 367, bottom: 56 },
+      safeArea: { left: 0, top: safeTop, right: width, bottom: safeBottom },
+      menuButton: { left: menuLeft, top: menuTop, right: menuRight, bottom: menuBottom },
+    })
+
+    for (const rect of Object.values(layout)) {
+      for (const value of Object.values(rect)) {
+        expect(Number.isFinite(value)).toBe(true)
+        expect(value).toBeGreaterThanOrEqual(0)
+      }
     }
-    const layout = calculateMiniGameLayout(input)
-
-    expect(layout.settingsButton.x + layout.settingsButton.width + 8)
-      .toBe(input.menuButton.left)
-    expect(layout.settingsButton.width).toBe(44)
-    expect(layout.settingsButton.height).toBe(44)
-    expect(layout.settingsButton.y).toBeGreaterThanOrEqual(input.safeArea.top)
-    expect(Math.abs(
-      layout.settingsButton.y + layout.settingsButton.height / 2
-        - (input.menuButton.top + input.menuButton.bottom) / 2,
-    )).toBeLessThanOrEqual(2)
-    expect(overlaps(layout.settingsButton, layout.swapButton)).toBe(false)
-  })
-
-  it('falls back below the capsule on a deliberately narrow viewport', () => {
-    const input = {
-      width: 180,
-      height: 480,
-      pixelRatio: 2,
-      safeArea: { left: 0, top: 20, right: 180, bottom: 460 },
-      menuButton: { left: 72, top: 24, right: 172, bottom: 56 },
-    }
-    const layout = calculateMiniGameLayout(input)
-
-    expect(layout.settingsButton.y).toBeGreaterThanOrEqual(input.menuButton.bottom + 8)
+    expect(layout.board.width / layout.board.height).toBeCloseTo(420 / 640)
+    expect(layout.settingsButton).toMatchObject({ width: 44, height: 44 })
     expect(layout.swapButton.width).toBeGreaterThanOrEqual(44)
     expect(layout.swapButton.height).toBeGreaterThanOrEqual(44)
-    expect(overlaps(layout.settingsButton, layout.swapButton)).toBe(false)
-    expect(overlaps(layout.settingsButton, layout.board)).toBe(false)
+    expect(overlaps(layout.boardFrame, layout.swapButton)).toBe(false)
+    expect(overlaps(layout.boardFrame, layout.utilityBar)).toBe(false)
+  })
+
+  it('keeps usable geometry when the capsule contains non-finite coordinates', () => {
+    const layout = calculateMiniGameLayout({
+      width: 320,
+      height: 480,
+      pixelRatio: 2,
+      safeArea: { left: 0, top: 20, right: 320, bottom: 460 },
+      menuButton: { left: Number.NaN, top: 24, right: 312, bottom: 56 },
+    })
+
+    expect(layout.pipe.x + layout.pipe.width / 2).toBeCloseTo(160)
+    expect(layout.pipe.y).toBeGreaterThanOrEqual(0)
+    expect(layout.utilityBar.x + layout.utilityBar.width).toBeLessThanOrEqual(320)
+    expect(layout.utilityBar.y + layout.utilityBar.height).toBeLessThanOrEqual(460)
+    expect(layout.settingsButton.width).toBe(44)
+    expect(layout.settingsButton.height).toBe(44)
     expect(layout.board.width).toBeGreaterThan(0)
     expect(layout.board.height).toBeGreaterThan(0)
   })
@@ -211,19 +235,18 @@ describe('calculateMiniGameLayout', () => {
       safeArea: { left: 0, top: 20, right: 320, bottom: 460 },
       menuButton: { left: 230, top: 24, right: 312, bottom: 56 },
     },
-  ])('fits the board below every top control on $name', input => {
+  ])('fits the board between top controls and the utility row on $name', input => {
     const layout = calculateMiniGameLayout({ ...input, pixelRatio: 2 })
     const bottom = (value: Rect) => value.y + value.height
     const topControlBottom = Math.max(
       bottom(layout.score),
       bottom(layout.pipe),
       bottom(layout.swapButton),
-      bottom(layout.settingsButton),
     )
 
     expect(layout.board.y).toBeGreaterThanOrEqual(topControlBottom + 8)
     expect(layout.board.x).toBeGreaterThanOrEqual(layout.safeContent.x)
-    expect(bottom(layout.board)).toBeLessThanOrEqual(bottom(layout.safeContent))
+    expect(bottom(layout.boardFrame)).toBeLessThanOrEqual(layout.utilityBar.y - 8)
     expect(layout.board.width).toBeGreaterThan(0)
     expect(layout.board.height).toBeGreaterThan(0)
     expect(layout.board.width / layout.board.height).toBeCloseTo(420 / 640)
@@ -266,9 +289,8 @@ describe('calculateMiniGameLayout', () => {
       expect(region.height).toBeGreaterThanOrEqual(44)
     }
     expect(overlaps(layout.homeSettingsButton, layout.startButton)).toBe(false)
-    expect(overlaps(layout.swapButton, layout.settingsButton)).toBe(false)
     expect(overlaps(layout.swapButton, layout.board)).toBe(false)
-    expect(overlaps(layout.settingsButton, layout.board)).toBe(false)
+    expect(overlaps(layout.utilityBar, layout.boardFrame)).toBe(false)
     expect(overlaps(layout.closeButton, layout.soundToggle)).toBe(false)
     expect(overlaps(layout.closeButton, layout.previewToggle)).toBe(false)
     expect(overlaps(layout.soundToggle, layout.previewToggle)).toBe(false)

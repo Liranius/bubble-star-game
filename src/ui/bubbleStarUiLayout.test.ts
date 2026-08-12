@@ -91,6 +91,13 @@ describe('calculateBubbleStarUiLayout', () => {
       .toBeLessThanOrEqual(layout.homeCard.x + layout.homeCard.width)
     expect(layout.settingsButton.width).toBeGreaterThanOrEqual(44)
     expect(layout.settingsButton.height).toBeGreaterThanOrEqual(44)
+    expect(layout.utilityBar.x).toBe(layout.safeContent.x)
+    expect(layout.utilityBar.width).toBe(layout.safeContent.width)
+    expect(layout.utilityBar.height).toBe(44)
+    expect(layout.settingsButton.x + layout.settingsButton.width)
+      .toBe(layout.utilityBar.x + layout.utilityBar.width)
+    expect(layout.settingsButton.y).toBe(layout.utilityBar.y)
+    expect(overlaps(layout.boardFrame, layout.utilityBar)).toBe(false)
     expect(layout.settingsDialog.height).toBe(224)
     expect(layout.previewToggle.y - (layout.soundToggle.y + layout.soundToggle.height)).toBe(10)
     expect(contains(layout.settingsDialog, {
@@ -139,11 +146,15 @@ describe('calculateBubbleStarUiLayout', () => {
       topRightReserved: { x: 296, y: 52, width: 120, height: 32 },
     })
 
-    expect(layout.pipe.y).toBe(0)
-    expect(layout.settingsButton.x + layout.settingsButton.width + 8).toBe(296)
-    expect(layout.settingsButton.y).toBe(47)
-    expect(layout.score.width).toBeGreaterThanOrEqual(44)
-    expect(overlaps(layout.swapButton, layout.settingsButton)).toBe(false)
+    const pipeScale = layout.pipe.width / BUBBLE_STAR_UI_DESIGN.layout.pipeWidth
+
+    expect(layout.pipe.x + layout.pipe.width / 2).toBeCloseTo(390 / 2)
+    expect(layout.pipe.y + BUBBLE_STAR_UI_DESIGN.layout.pipeVisibleHeight * pipeScale)
+      .toBeCloseTo(84)
+    expect(layout.swapButton.height).toBeGreaterThanOrEqual(44)
+    expect(layout.swapButton.x).toBeLessThanOrEqual(layout.pipe.x)
+    expect(layout.swapButton.x + layout.swapButton.width)
+      .toBeGreaterThanOrEqual(layout.pipe.x + layout.pipe.width)
   })
 
   it.each([
