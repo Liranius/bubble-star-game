@@ -388,26 +388,47 @@ export class MiniGameRenderer {
 
   private drawSettings(context: Canvas2D, view: MiniGameView): void {
     this.drawOverlay(context, view, COLORS.modalOverlay)
-    const { closeButton, dialog, previewToggle, soundToggle } = view.layout
-    drawDialog(context, dialog)
+    const {
+      closeButton,
+      previewToggle,
+      settingsDialog,
+      soundToggle,
+    } = view.layout
+    const settingsScale = Math.max(0, Math.min(
+      1,
+      settingsDialog.width / 340,
+      settingsDialog.height / DESIGN.layout.settingsDialogHeight,
+    ))
+    drawDialog(context, settingsDialog)
 
-    const headerY = dialog.y + 49
+    const headerY = settingsDialog.y
+      + DESIGN.layout.settingsDialogPadding * settingsScale
+      + DESIGN.layout.settingsHeaderHeight * settingsScale / 2
+    const gearSize = 24 * settingsScale
     drawGearIcon(context, {
-      x: dialog.x + 22,
-      y: headerY - 12,
-      width: 24,
-      height: 24,
+      x: settingsDialog.x + 22 * settingsScale,
+      y: headerY - gearSize / 2,
+      width: gearSize,
+      height: gearSize,
     }, COLORS.primary)
-    text(context, '设置', centerX(dialog), headerY, 30, COLORS.primary, 900)
+    text(context, '设置', centerX(settingsDialog), headerY, 30 * settingsScale, COLORS.primary, 900)
     drawRaisedButton(
       context,
       closeButton,
-      Math.min(12, closeButton.height / 2),
+      Math.min(12 * settingsScale, closeButton.height / 2),
       COLORS.cream,
       DESIGN.shadow.control,
-      4,
+      4 * settingsScale,
     )
-    text(context, '×', centerX(closeButton), centerY(closeButton), 25, COLORS.ink, 500)
+    text(
+      context,
+      '×',
+      centerX(closeButton),
+      centerY(closeButton),
+      25 * settingsScale,
+      COLORS.ink,
+      500,
+    )
     drawOption(context, soundToggle, '开启音效', view.settings.soundEnabled)
     drawOption(context, previewToggle, '展示下一个', view.settings.showNext)
   }

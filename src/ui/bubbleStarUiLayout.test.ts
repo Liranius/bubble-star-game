@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   calculateBubbleStarUiLayout,
+  contains,
   type Rect,
 } from './bubbleStarUiLayout'
 
@@ -9,6 +10,12 @@ const overlaps = (left: Rect, right: Rect): boolean =>
   && left.x + left.width > right.x
   && left.y < right.y + right.height
   && left.y + left.height > right.y
+
+const fitsInside = (inner: Rect, outer: Rect): boolean =>
+  inner.x >= outer.x
+  && inner.x + inner.width <= outer.x + outer.width
+  && inner.y >= outer.y
+  && inner.y + inner.height <= outer.y + outer.height
 
 describe('calculateBubbleStarUiLayout', () => {
   it('matches the reference mobile structure at 390x844', () => {
@@ -28,6 +35,15 @@ describe('calculateBubbleStarUiLayout', () => {
       .toBeLessThanOrEqual(layout.homeCard.x + layout.homeCard.width)
     expect(layout.settingsButton.width).toBeGreaterThanOrEqual(44)
     expect(layout.settingsButton.height).toBeGreaterThanOrEqual(44)
+    expect(layout.settingsDialog.height).toBe(224)
+    expect(layout.previewToggle.y - (layout.soundToggle.y + layout.soundToggle.height)).toBe(10)
+    expect(contains(layout.settingsDialog, {
+      x: layout.closeButton.x,
+      y: layout.closeButton.y,
+    })).toBe(true)
+    expect(layout.previewToggle.y + layout.previewToggle.height)
+      .toBeLessThanOrEqual(layout.settingsDialog.y + layout.settingsDialog.height)
+    expect(layout.dialog.height).toBe(350)
   })
 
   it('clamps a top-right exclusion to the viewport before placing the HUD', () => {
@@ -106,5 +122,8 @@ describe('calculateBubbleStarUiLayout', () => {
     expect(overlaps(layout.closeButton, layout.soundToggle)).toBe(false)
     expect(overlaps(layout.closeButton, layout.previewToggle)).toBe(false)
     expect(overlaps(layout.soundToggle, layout.previewToggle)).toBe(false)
+    expect(fitsInside(layout.closeButton, layout.settingsDialog)).toBe(true)
+    expect(fitsInside(layout.soundToggle, layout.settingsDialog)).toBe(true)
+    expect(fitsInside(layout.previewToggle, layout.settingsDialog)).toBe(true)
   })
 })

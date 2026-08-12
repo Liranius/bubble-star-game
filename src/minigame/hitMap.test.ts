@@ -21,6 +21,7 @@ const fixtureLayout = (): MiniGameLayout => ({
   homeSettingsButton: { x: 75, y: 430, width: 240, height: 52 },
   startButton: { x: 95, y: 510, width: 200, height: 56 },
   dialog: { x: 35, y: 250, width: 320, height: 350 },
+  settingsDialog: { x: 35, y: 300, width: 320, height: 224 },
   closeButton: { x: 315, y: 270, width: 44, height: 44 },
   soundToggle: { x: 75, y: 360, width: 240, height: 52 },
   previewToggle: { x: 75, y: 430, width: 240, height: 52 },

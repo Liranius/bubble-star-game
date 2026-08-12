@@ -266,6 +266,12 @@ describe('calculateMiniGameLayout', () => {
     expect(overlaps(layout.closeButton, layout.soundToggle)).toBe(false)
     expect(overlaps(layout.closeButton, layout.previewToggle)).toBe(false)
     expect(overlaps(layout.soundToggle, layout.previewToggle)).toBe(false)
+    expect(contains(layout.settingsDialog, {
+      x: layout.closeButton.x,
+      y: layout.closeButton.y,
+    })).toBe(true)
+    expect(layout.previewToggle.y + layout.previewToggle.height)
+      .toBeLessThanOrEqual(layout.settingsDialog.y + layout.settingsDialog.height)
   })
 })
 
