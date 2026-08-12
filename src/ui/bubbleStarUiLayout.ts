@@ -196,14 +196,14 @@ export const calculateBubbleStarUiLayout = (
   let scale = calculateScale()
   let pipeWidth = Math.min(safeContent.width, design.layout.pipeWidth * scale)
   let pipeScale = pipeWidth / design.layout.pipeWidth
-  let pipeHeight = design.layout.pipeVisibleHeight * pipeScale
-  if (reserved && reserved.y + reserved.height < pipeHeight) {
+  let pipeVisibleHeight = design.layout.pipeVisibleHeight * pipeScale
+  if (reserved && reserved.y + reserved.height < pipeVisibleHeight) {
     reserved = undefined
     updateSafeContent()
     scale = calculateScale()
     pipeWidth = Math.min(safeContent.width, design.layout.pipeWidth * scale)
     pipeScale = pipeWidth / design.layout.pipeWidth
-    pipeHeight = design.layout.pipeVisibleHeight * pipeScale
+    pipeVisibleHeight = design.layout.pipeVisibleHeight * pipeScale
   }
   const centeredPipeX = safeLeft + (safeRight - safeLeft - pipeWidth) / 2
   const fallbackPipeX = Math.min(
@@ -213,14 +213,14 @@ export const calculateBubbleStarUiLayout = (
   const pipeAnchorBottom = reserved
     ? reserved.y + reserved.height
     : Math.max(safeTopInset, topReserved)
-  const pipeBottom = Math.max(pipeHeight, pipeAnchorBottom)
+  const pipeBottom = Math.max(pipeVisibleHeight, pipeAnchorBottom)
   const pipe = createRect(
     fallbackPipeX,
-    Math.max(0, pipeBottom - pipeHeight),
+    0,
     pipeWidth,
-    pipeHeight,
+    pipeBottom,
   )
-  const swapHeight = Math.max(design.control.minimumHitSize, pipe.height)
+  const swapHeight = Math.max(design.control.minimumHitSize, pipeVisibleHeight)
   const swapButton = createRect(
     pipe.x,
     Math.max(0, pipeBottom - swapHeight),

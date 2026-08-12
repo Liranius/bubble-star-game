@@ -165,6 +165,8 @@ describe('bubble star Canvas primitives', () => {
 
     drawPipe(context, { x: 100, y: 0, width: 124, height: 93 })
 
+    expect(vi.mocked(context.fillRect).mock.calls[0]).toEqual([105, 0, 114, 80])
+    expect(vi.mocked(context.moveTo).mock.calls[1]).toEqual([105, 74])
     expect(context.createLinearGradient).toHaveBeenCalledTimes(2)
     expect(vi.mocked(linearGradients[0].addColorStop).mock.calls).toEqual([
       [0, '#31a95d'],

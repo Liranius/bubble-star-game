@@ -172,17 +172,17 @@ export const drawPipe = (
   const scale = Math.max(0, Math.min(rect.width / 124, rect.height / 35))
   const pipeWidth = 124 * scale
   const x = rect.x + (rect.width - pipeWidth) / 2
+  const mouth = {
+    x,
+    y: rect.y + rect.height - 19 * scale,
+    width: pipeWidth,
+    height: 19 * scale,
+  }
   const stem = {
     x: x + 5 * scale,
     y: rect.y,
     width: 114 * scale,
-    height: 22 * scale,
-  }
-  const mouth = {
-    x,
-    y: rect.y + 16 * scale,
-    width: pipeWidth,
-    height: 19 * scale,
+    height: Math.max(0, mouth.y + 6 * scale - rect.y),
   }
 
   context.save()
