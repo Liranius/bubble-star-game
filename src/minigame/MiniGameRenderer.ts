@@ -340,8 +340,8 @@ export class MiniGameRenderer {
     } = view.layout
     const dialogScale = Math.max(0, Math.min(
       1,
-      dialog.width / 320,
-      dialog.height / DESIGN.layout.dialogHeight,
+      dialog.width / DESIGN.layout.maxDialogWidth,
+      dialog.height / DESIGN.layout.gameOverDialogHeight,
     ))
     drawDialog(context, dialog)
     text(

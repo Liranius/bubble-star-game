@@ -584,6 +584,12 @@ describe('MiniGameRenderer', () => {
       && path.commands.some(command => command.kind === 'moveTo'
         && command.x === layout.restartButton.x + Math.min(18, layout.restartButton.height / 2))
     ))).toBe(true)
+    const title = recording.texts.find(({ value }) => value === '游戏结束')
+    expect(title).toMatchObject({
+      x: layout.dialog.x + layout.dialog.width / 2,
+      y: layout.dialog.y + 54,
+      font: expect.stringContaining('900 32px'),
+    })
     const scale = layout.dialog.width / BUBBLE_STAR_UI_DESIGN.layout.maxDialogWidth
     const scoreCardBottom = layout.gameOverScoreCard.y + layout.gameOverScoreCard.height
     expect(layout.restartButton.y - scoreCardBottom).toBeCloseTo(24 * scale)
