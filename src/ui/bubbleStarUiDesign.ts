@@ -1,22 +1,13 @@
-export interface UiPoint {
-  x: number
-  y: number
-}
-
 export const SETTINGS_ICON_PATH = 'M12 3.5a2 2 0 0 1 1.9 1.38l.2.62a7 7 0 0 1 1.37.8l.64-.14a2 2 0 0 1 2.13.94l.5.86a2 2 0 0 1-.23 2.32l-.44.49a7 7 0 0 1 0 1.58l.44.49a2 2 0 0 1 .23 2.32l-.5.86a2 2 0 0 1-2.13.94l-.64-.14a7 7 0 0 1-1.37.8l-.2.62a2 2 0 0 1-1.9 1.38h-1a2 2 0 0 1-1.9-1.38l-.2-.62a7 7 0 0 1-1.37-.8l-.64.14a2 2 0 0 1-2.13-.94l-.5-.86a2 2 0 0 1 .23-2.32l.44-.49a7 7 0 0 1 0-1.58l-.44-.49a2 2 0 0 1-.23-2.32l.5-.86a2 2 0 0 1 2.13-.94l.64.14a7 7 0 0 1 1.37-.8l.2-.62A2 2 0 0 1 11 3.5h1Z'
 
-export const GEAR_OUTLINE: readonly UiPoint[] = [
-  { x: 10, y: 2 }, { x: 14, y: 2 }, { x: 15, y: 5 },
-  { x: 18, y: 4 }, { x: 20, y: 7 }, { x: 18, y: 10 },
-  { x: 22, y: 10 }, { x: 22, y: 14 }, { x: 19, y: 15 },
-  { x: 20, y: 18 }, { x: 17, y: 20 }, { x: 14, y: 18 },
-  { x: 14, y: 22 }, { x: 10, y: 22 }, { x: 9, y: 19 },
-  { x: 6, y: 20 }, { x: 4, y: 17 }, { x: 6, y: 14 },
-  { x: 2, y: 14 }, { x: 2, y: 10 }, { x: 5, y: 9 },
-  { x: 4, y: 6 }, { x: 7, y: 4 }, { x: 10, y: 6 },
-]
-
 export const BUBBLE_STAR_UI_DESIGN = {
+  settingsIcon: {
+    viewBoxSize: 24,
+    strokeWidth: 1.8,
+    centerX: 11.5,
+    centerY: 11.56,
+    centerRadius: 2.5,
+  },
   background: {
     accents: [
       {

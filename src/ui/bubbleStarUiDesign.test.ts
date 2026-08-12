@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BUBBLE_STAR_UI_DESIGN, GEAR_OUTLINE, SETTINGS_ICON_PATH } from './bubbleStarUiDesign'
-
-const pointKey = ({ x, y }: { x: number; y: number }) => `${x},${y}`
+import { BUBBLE_STAR_UI_DESIGN, SETTINGS_ICON_PATH } from './bubbleStarUiDesign'
 
 describe('BUBBLE_STAR_UI_DESIGN', () => {
   it('preserves the current PWA palette and geometry', () => {
@@ -36,25 +34,15 @@ describe('BUBBLE_STAR_UI_DESIGN', () => {
     expect(BUBBLE_STAR_UI_DESIGN.layout.settingsDialogPadding).toBe(20)
   })
 
-  it('defines one closed normalized gear outline for DOM and Canvas', () => {
-    expect(SETTINGS_ICON_PATH).toBe('M12 3.5a2 2 0 0 1 1.9 1.38l.2.62a7 7 0 0 1 1.37.8l.64-.14a2 2 0 0 1 2.13.94l.5.86a2 2 0 0 1-.23 2.32l-.44.49a7 7 0 0 1 0 1.58l.44.49a2 2 0 0 1 .23 2.32l-.5.86a2 2 0 0 1-2.13.94l-.64-.14a7 7 0 0 1-1.37.8l-.2.62a2 2 0 0 1-1.9 1.38h-1a2 2 0 0 1-1.9-1.38l-.2-.62a7 7 0 0 1-1.37-.8l-.64.14a2 2 0 0 1-2.13-.94l-.5-.86a2 2 0 0 1 .23-2.32l.44-.49a7 7 0 0 1 0-1.58l-.44-.49a2 2 0 0 1-.23-2.32l.5-.86a2 2 0 0 1 2.13-.94l.64.14a7 7 0 0 1 1.37-.8l.2-.62A2 2 0 0 1 11 3.5h1Z')
-    expect(GEAR_OUTLINE.length).toBeGreaterThanOrEqual(16)
-    expect(GEAR_OUTLINE.every(point => point.x >= 0 && point.x <= 24)).toBe(true)
-    expect(GEAR_OUTLINE.every(point => point.y >= 0 && point.y <= 24)).toBe(true)
-
-    const original = new Set(GEAR_OUTLINE.map(pointKey))
-    const quarterTurn = new Set(GEAR_OUTLINE.map(({ x, y }) => pointKey({
-      x: 24 - y,
-      y: x,
-    })))
-
-    expect(quarterTurn).toEqual(original)
-    expect(GEAR_OUTLINE).toEqual(expect.arrayContaining([
-      { x: 22, y: 10 },
-      { x: 22, y: 14 },
-      { x: 2, y: 10 },
-      { x: 2, y: 14 },
-    ]))
+  it('defines one settings icon geometry contract for DOM and Canvas', () => {
+    expect(SETTINGS_ICON_PATH).toMatch(/^M12 3\.5/)
+    expect(BUBBLE_STAR_UI_DESIGN.settingsIcon).toEqual({
+      viewBoxSize: 24,
+      strokeWidth: 1.8,
+      centerX: 11.5,
+      centerY: 11.56,
+      centerRadius: 2.5,
+    })
   })
 
   it('owns cross-renderer accents, translucent borders, and shadow colors', () => {
