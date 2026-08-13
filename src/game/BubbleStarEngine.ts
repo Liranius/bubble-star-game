@@ -40,6 +40,10 @@ const DANGER_THRESHOLD_MS = 1500
 const DANGER_GRACE_MS = 700
 const DROP_COOLDOWN_MS = 450
 const COMBO_WINDOW_MS = 3000
+const PHYSICS_STEP_MS = 1000 / 60
+const MAX_PHYSICS_SUBSTEPS = 2
+const MAX_ACCUMULATED_PHYSICS_MS = PHYSICS_STEP_MS * MAX_PHYSICS_SUBSTEPS
+const POSITION_ITERATIONS = 8
 
 export type GameSoundEvent =
   | { kind: 'drop' }
@@ -126,6 +130,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
   private previewX = BUBBLE_STAR_DESIGN_WIDTH / 2
   private lastDropAt = Number.NEGATIVE_INFINITY
   private lastFrameAt: number | null = null
+  private physicsAccumulatorMs = 0
   private currentNow = 0
   private gameOver = false
   private destroyed = false
@@ -140,12 +145,15 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     if (this.destroyed || this.engine) return
 
     const engine = Engine.create()
+    engine.positionIterations = POSITION_ITERATIONS
     engine.gravity.x = 0
     engine.gravity.y = BASE_GRAVITY
     this.engine = engine
     this.tiltGravity.reset()
     this.tiltGravity.advance(realNow)
     this.currentNow = this.gameNow(realNow)
+    this.lastFrameAt = this.currentNow
+    this.physicsAccumulatorMs = 0
 
     World.add(engine.world, [
       Bodies.rectangle(
@@ -183,11 +191,23 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     this.currentNow = now
     if (!this.paused) {
       const elapsed = this.lastFrameAt === null
-        ? 1000 / 60
-        : Math.min(34, Math.max(1, now - this.lastFrameAt))
+        ? 0
+        : Math.max(0, now - this.lastFrameAt)
       this.lastFrameAt = now
+      this.physicsAccumulatorMs = Math.min(
+        MAX_ACCUMULATED_PHYSICS_MS,
+        this.physicsAccumulatorMs + elapsed,
+      )
       this.applyGravity(this.tiltGravity.advance(realNow))
-      Engine.update(engine, elapsed)
+      let substeps = 0
+      while (
+        this.physicsAccumulatorMs >= PHYSICS_STEP_MS
+        && substeps < MAX_PHYSICS_SUBSTEPS
+      ) {
+        Engine.update(engine, PHYSICS_STEP_MS)
+        this.physicsAccumulatorMs -= PHYSICS_STEP_MS
+        substeps += 1
+      }
       this.checkDanger(now)
     }
     this.pruneEffects(now)
@@ -261,6 +281,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
       this.paused = true
       this.pauseStartedAt = realNow
       this.currentNow = this.gameNow(realNow)
+      this.physicsAccumulatorMs = 0
       this.resetGravityTilt()
       return
     }
@@ -270,8 +291,9 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     }
     this.pauseStartedAt = null
     this.paused = false
-    this.lastFrameAt = null
     this.currentNow = this.gameNow(realNow)
+    this.lastFrameAt = this.currentNow
+    this.physicsAccumulatorMs = 0
   }
 
   getSnapshot(realNow: number): BubbleStarSnapshot {
@@ -316,6 +338,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     this.pauseStartedAt = null
     this.totalPausedMs = 0
     this.lastFrameAt = null
+    this.physicsAccumulatorMs = 0
 
     const engine = this.engine
     this.resetGravityTilt()
@@ -414,6 +437,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
       if (!this.dangerTracker.update(body.id, overLine, now)) continue
 
       this.gameOver = true
+      this.physicsAccumulatorMs = 0
       this.resetGravityTilt()
       this.resetCombo()
       this.events.onGameOver()
