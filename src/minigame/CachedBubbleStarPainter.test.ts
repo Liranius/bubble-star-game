@@ -93,8 +93,8 @@ describe('CachedBubbleStarPainter', () => {
       0,
       140,
       140,
-      -35,
-      -35,
+      5,
+      15,
       70,
       70,
     )
@@ -105,11 +105,35 @@ describe('CachedBubbleStarPainter', () => {
       620,
       140,
       140,
-      -35,
-      -35,
+      25,
+      35,
       70,
       70,
     )
+  })
+
+  it('draws neutral cached layers directly without changing main canvas state', () => {
+    const atlas = createCanvasHarness()
+    const main = createCanvasHarness()
+    const painter = new CachedBubbleStarPainter(atlas.canvas, 2)
+
+    painter.drawGlow(main.context, 40, 50, { color: 'coral', tier: 1 })
+
+    expect(main.context.drawImage).toHaveBeenCalledWith(
+      atlas.canvas,
+      0,
+      0,
+      140,
+      140,
+      5,
+      15,
+      70,
+      70,
+    )
+    expect(main.context.save).not.toHaveBeenCalled()
+    expect(main.context.translate).not.toHaveBeenCalled()
+    expect(main.context.scale).not.toHaveBeenCalled()
+    expect(main.context.restore).not.toHaveBeenCalled()
   })
 
   it('rebuilds only when the clamped DPR changes', () => {
