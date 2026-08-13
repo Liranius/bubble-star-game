@@ -5,6 +5,8 @@ import {
   drawBubbleStar,
   drawBubbleStarEntity,
   drawBubbleStarGlow,
+  drawBubbleStarGlyph,
+  drawBubbleStarShell,
 } from './starDrawing'
 
 type PaintLogEntry =
@@ -54,6 +56,43 @@ const createContext = () => {
 }
 
 describe('starDrawing', () => {
+  it('keeps gradients and static reflections in the shell but rotation in the glyph', () => {
+    const shell = createContext()
+    drawBubbleStarShell(shell.context, 12, 34, { color: 'grape', tier: 3 }, 0.8, 0.7)
+    expect(shell.context.createRadialGradient).toHaveBeenCalledOnce()
+    expect(shell.context.ellipse).toHaveBeenCalledOnce()
+    expect(shell.context.rotate).not.toHaveBeenCalled()
+
+    const glyph = createContext()
+    drawBubbleStarGlyph(glyph.context, 12, 34, { color: 'grape', tier: 3 }, 0.4, 0.8, 0.7)
+    expect(glyph.context.createRadialGradient).not.toHaveBeenCalled()
+    expect(glyph.context.ellipse).not.toHaveBeenCalled()
+    expect(glyph.context.rotate).toHaveBeenCalledWith(0.4)
+  })
+
+  it('composes direct entity as shell followed by rotating glyph', () => {
+    const { context, log } = createContext()
+    drawBubbleStarEntity(context, 0, 0, { color: 'coral', tier: 1 }, 0.5)
+    const rotateIndex = log.findIndex(entry => entry.kind === 'rotate')
+    const firstFillIndex = log.findIndex(entry => entry.kind === 'fill')
+    expect(firstFillIndex).toBeGreaterThanOrEqual(0)
+    expect(rotateIndex).toBeGreaterThan(firstFillIndex)
+  })
+
+  it('applies caller alpha within the independently saved glyph scope', () => {
+    const { context } = createContext()
+    const fillAlphas: number[] = []
+    context.fill = vi.fn(() => fillAlphas.push(context.globalAlpha))
+
+    drawBubbleStarGlyph(context, 0, 0, { color: 'sky', tier: 2 }, 0.2, 0.42)
+
+    expect(fillAlphas).toEqual([0.42])
+    expect(context.save).toHaveBeenCalledOnce()
+    expect(context.translate).toHaveBeenCalledWith(0, 0)
+    expect(context.scale).toHaveBeenCalledWith(1, 1)
+    expect(context.restore).toHaveBeenCalledOnce()
+  })
+
   it('builds ten alternating outer and inner star points', () => {
     const points = buildStarPoints(20)
 

@@ -11,10 +11,9 @@ import {
   getSuccessorScale,
 } from './effects'
 import {
-  drawBubbleStar,
-  drawBubbleStarEntity,
-  drawBubbleStarGlow,
-} from './starDrawing'
+  directBubbleStarPainter,
+  type BubbleStarPainter,
+} from './BubbleStarPainter'
 import { getStarTier } from './starConfig'
 
 const drawDangerLine = (context: Canvas2D, hasDanger: boolean): void => {
@@ -119,6 +118,7 @@ const drawComboFeedback = (context: Canvas2D, snapshot: BubbleStarSnapshot): voi
 export const drawBubbleStarBoard = (
   context: Canvas2D,
   snapshot: BubbleStarSnapshot,
+  painter: BubbleStarPainter = directBubbleStarPainter,
 ): void => {
   context.fillStyle = '#fff4d6'
   context.fillRect(0, 0, BUBBLE_STAR_DESIGN_WIDTH, BUBBLE_STAR_DESIGN_HEIGHT)
@@ -134,10 +134,10 @@ export const drawBubbleStarBoard = (
   }))
 
   for (const star of renderStars) {
-    drawBubbleStarGlow(context, star.x, star.y, star.star, 1, star.renderScale)
+    painter.drawGlow(context, star.x, star.y, star.star, 1, star.renderScale)
   }
   for (const star of renderStars) {
-    drawBubbleStarEntity(
+    painter.drawEntity(
       context,
       star.x,
       star.y,
@@ -149,7 +149,7 @@ export const drawBubbleStarBoard = (
   }
 
   if (!snapshot.gameOver) {
-    drawBubbleStar(
+    painter.drawComplete(
       context,
       snapshot.previewX,
       snapshot.waitingStarY,
