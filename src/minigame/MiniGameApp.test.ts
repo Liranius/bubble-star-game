@@ -166,11 +166,70 @@ const createHarness = ({
     setNow(value: number) {
       now = value
     },
+    runNextFrame() {
+      const [id, callback] = frameCallbacks.entries().next().value ?? []
+      if (id === undefined || callback === undefined) throw new Error('No frame is scheduled')
+      frameCallbacks.delete(id)
+      callback(now)
+    },
     tap,
   }
 }
 
 describe('MiniGameApp', () => {
+  it('coalesces drop and synchronous engine events into the next animation frame render', () => {
+    const harness = createHarness()
+    harness.app.start()
+    harness.render.mockClear()
+    harness.engines[0].dropAt.mockImplementation(() => {
+      harness.engineEvents[0].onNextStar({ color: 'mint', tier: 1 }, 'generated')
+      harness.engineEvents[0].onScore(10)
+      harness.engineEvents[0].onScore(20)
+      return true
+    })
+
+    harness.tap(layout.board)
+
+    expect(harness.render).not.toHaveBeenCalled()
+    expect(harness.app.getView()).toMatchObject({ score: 30, nextStar: { color: 'mint', tier: 1 } })
+
+    harness.runNextFrame()
+    expect(harness.render).toHaveBeenCalledOnce()
+  })
+
+  it('renders once after score and game-over callbacks fired during one engine step', () => {
+    const harness = createHarness()
+    harness.app.start()
+    harness.render.mockClear()
+    harness.engines[0].step.mockImplementation(() => {
+      harness.engineEvents[0].onScore(10)
+      harness.engineEvents[0].onScore(20)
+      harness.engineEvents[0].onGameOver()
+    })
+
+    harness.runNextFrame()
+
+    expect(harness.render).toHaveBeenCalledOnce()
+    expect(harness.app.getView()).toMatchObject({ score: 30, gameOver: true })
+  })
+
+  it('still renders layout, settings, and visibility changes synchronously', () => {
+    const harness = createHarness()
+    harness.app.start()
+    harness.render.mockClear()
+
+    harness.app.resize({ ...layout, viewport: rect(0, 0, 430, 860) })
+    expect(harness.render).toHaveBeenCalledOnce()
+
+    harness.render.mockClear()
+    harness.tap(layout.settingsButton)
+    expect(harness.render).toHaveBeenCalledOnce()
+
+    harness.render.mockClear()
+    harness.app.setHidden(true)
+    expect(harness.render).toHaveBeenCalledOnce()
+  })
+
   it('toggles the score display while playing and resets it for a restart', () => {
     const harness = createHarness({ hasStarted: true, highScore: 50 })
     harness.app.start()
