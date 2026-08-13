@@ -8,6 +8,8 @@ export class WxTiltInput {
   private deviceMotionListening = false
   private accelerometerListening = false
   private fallbackStarted = false
+  private deviceMotionListener: ((sample: { gamma?: number | null }) => void) | null = null
+  private accelerationListener: ((sample: { x: number; y: number; z: number }) => void) | null = null
   private readonly mapper = new ThreeStateTiltMapper()
   private readonly gravityFilter = new GravityAngleFilter()
 
@@ -42,8 +44,12 @@ export class WxTiltInput {
     this.resetState()
 
     try {
+      const listener = (sample: { gamma?: number | null }): void => {
+        this.handleDeviceMotion(sample, generation)
+      }
+      this.deviceMotionListener = listener
       this.deviceMotionListening = true
-      this.wxApi.onDeviceMotionChange(this.handleDeviceMotion)
+      this.wxApi.onDeviceMotionChange(listener)
       this.wxApi.startDeviceMotionListening({
         interval: 'game',
         fail: () => this.startFallback(generation),
@@ -60,14 +66,27 @@ export class WxTiltInput {
     this.disable()
   }
 
-  private readonly handleDeviceMotion = (sample: { gamma?: number | null }): void => {
-    if (!this.enabled || this.destroyed || !this.deviceMotionListening) return
+  private handleDeviceMotion(sample: { gamma?: number | null }, generation: number): void {
+    if (
+      generation !== this.enableGeneration
+      || !this.enabled
+      || this.destroyed
+      || !this.deviceMotionListening
+    ) return
     if (typeof sample.gamma !== 'number' || !Number.isFinite(sample.gamma)) return
     this.emitAngle(sample.gamma, this.now())
   }
 
-  private readonly handleAcceleration = (sample: { x: number; y: number; z: number }): void => {
-    if (!this.enabled || this.destroyed || !this.accelerometerListening) return
+  private handleAcceleration(
+    sample: { x: number; y: number; z: number },
+    generation: number,
+  ): void {
+    if (
+      generation !== this.enableGeneration
+      || !this.enabled
+      || this.destroyed
+      || !this.accelerometerListening
+    ) return
     const at = this.now()
     const angle = this.gravityFilter.push(sample, at)
     if (angle !== null) this.emitAngle(angle, at)
@@ -90,8 +109,12 @@ export class WxTiltInput {
     this.stopDeviceMotion()
 
     try {
+      const listener = (sample: { x: number; y: number; z: number }): void => {
+        this.handleAcceleration(sample, generation)
+      }
+      this.accelerationListener = listener
       this.accelerometerListening = true
-      this.wxApi.onAccelerometerChange(this.handleAcceleration)
+      this.wxApi.onAccelerometerChange(listener)
       this.wxApi.startAccelerometer({
         interval: 'game',
         fail: () => this.failSession(generation),
@@ -125,10 +148,12 @@ export class WxTiltInput {
 
   private stopDeviceMotion(): void {
     if (!this.deviceMotionListening) return
+    const listener = this.deviceMotionListener
     this.deviceMotionListening = false
+    this.deviceMotionListener = null
     try {
-      this.wxApi.offDeviceMotionChange(
-        this.handleDeviceMotion as unknown as Parameters<WxApi['offDeviceMotionChange']>[0],
+      if (listener !== null) this.wxApi.offDeviceMotionChange(
+        listener as unknown as Parameters<WxApi['offDeviceMotionChange']>[0],
       )
     } catch { /* best effort */ }
     try { this.wxApi.stopDeviceMotionListening() } catch { /* best effort */ }
@@ -136,10 +161,12 @@ export class WxTiltInput {
 
   private stopAccelerometer(): void {
     if (!this.accelerometerListening) return
+    const listener = this.accelerationListener
     this.accelerometerListening = false
+    this.accelerationListener = null
     try {
-      this.wxApi.offAccelerometerChange(
-        this.handleAcceleration as unknown as Parameters<WxApi['offAccelerometerChange']>[0],
+      if (listener !== null) this.wxApi.offAccelerometerChange(
+        listener as unknown as Parameters<WxApi['offAccelerometerChange']>[0],
       )
     } catch { /* best effort */ }
     try { this.wxApi.stopAccelerometer() } catch { /* best effort */ }

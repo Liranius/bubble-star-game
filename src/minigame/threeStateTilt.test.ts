@@ -79,6 +79,7 @@ describe('GravityAngleFilter', () => {
   it('rejects non-finite and near-zero vectors without moving filter time', () => {
     const filter = new GravityAngleFilter()
     expect(filter.push({ x: 0, y: 0, z: 0 }, 0)).toBeNull()
+    expect(filter.push({ x: 5e-7, y: 0, z: 0 }, 5)).toBeNull()
     expect(filter.push({ x: Number.NaN, y: 1, z: 0 }, 10)).toBeNull()
     expect(filter.push(gravity(6), 20)).toBeCloseTo(radians(6), 10)
   })
