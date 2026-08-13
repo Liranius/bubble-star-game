@@ -22,6 +22,10 @@ type WxApiMethod =
   | 'stopAccelerometer'
   | 'onAccelerometerChange'
   | 'offAccelerometerChange'
+  | 'startGyroscope'
+  | 'stopGyroscope'
+  | 'onGyroscopeChange'
+  | 'offGyroscopeChange'
   | 'createWebAudioContext'
   | 'showModal'
 

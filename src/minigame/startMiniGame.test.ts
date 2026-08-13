@@ -84,14 +84,18 @@ const createWxHarness = () => {
     stopAccelerometer: vi.fn(),
     onAccelerometerChange: vi.fn(),
     offAccelerometerChange: vi.fn(),
+    startGyroscope: vi.fn(),
+    stopGyroscope: vi.fn(),
+    onGyroscopeChange: vi.fn(),
+    offGyroscopeChange: vi.fn(),
     createWebAudioContext: vi.fn(),
     showModal: vi.fn(),
   }
   return { canvas, context, raw, wxApi: raw as unknown as WxApi }
 }
 
-const physicalRoll = (degrees: number) => ({
-  x: -Math.sin(degrees * Math.PI / 180),
+const rawWxRoll = (degrees: number) => ({
+  x: Math.sin(degrees * Math.PI / 180),
   y: Math.cos(degrees * Math.PI / 180),
   z: 0,
 })
@@ -126,6 +130,7 @@ describe('startMiniGame', () => {
     raw.onTouchStart.mock.calls[0][0]({ changedTouches: [startTouch] })
     raw.onTouchEnd.mock.calls[0][0]({ changedTouches: [startTouch] })
     expect(raw.startAccelerometer).toHaveBeenCalledWith(expect.objectContaining({ interval: 'game' }))
+    expect(raw.startGyroscope).toHaveBeenCalledWith(expect.objectContaining({ interval: 'game' }))
 
     handle.destroy()
     handle.destroy()
@@ -138,10 +143,14 @@ describe('startMiniGame', () => {
     expect(raw.offAccelerometerChange).toHaveBeenCalledWith(
       raw.onAccelerometerChange.mock.calls[0][0],
     )
+    expect(raw.offGyroscopeChange).toHaveBeenCalledWith(
+      raw.onGyroscopeChange.mock.calls[0][0],
+    )
     expect(raw.offHide).toHaveBeenCalledWith(raw.onHide.mock.calls[0][0])
     expect(raw.offShow).toHaveBeenCalledWith(raw.onShow.mock.calls[0][0])
     expect(raw.offWindowResize).toHaveBeenCalledWith(raw.onWindowResize.mock.calls[0][0])
     expect(raw.stopAccelerometer).toHaveBeenCalledTimes(1)
+    expect(raw.stopGyroscope).toHaveBeenCalledTimes(1)
     expect(resetGravityTilt.mock.invocationCallOrder[0]).toBeLessThan(
       destroyEngine.mock.invocationCallOrder[0],
     )
@@ -174,16 +183,16 @@ describe('startMiniGame', () => {
 
     tap(layout.startButton)
     const firstEngine = startEngine.mock.instances[0] as BubbleStarEngine
-    raw.onAccelerometerChange.mock.calls[0][0](physicalRoll(10))
-    expect(setGravityTilt).toHaveBeenNthCalledWith(1, Math.PI / 30, 123)
+    raw.onAccelerometerChange.mock.calls[0][0](rawWxRoll(10))
+    expect(setGravityTilt).toHaveBeenNthCalledWith(1, Math.PI / 9, 123)
     expect(setGravityTilt.mock.contexts[0]).toBe(firstEngine)
 
     ;(firstEngine as unknown as { events: BubbleStarEngineEvents }).events.onGameOver()
     tap(layout.restartButton)
     const secondEngine = startEngine.mock.instances[1] as BubbleStarEngine
     now = 456
-    raw.onAccelerometerChange.mock.calls.at(-1)![0](physicalRoll(-10))
-    expect(setGravityTilt).toHaveBeenNthCalledWith(2, -Math.PI / 30, 456)
+    raw.onAccelerometerChange.mock.calls.at(-1)![0](rawWxRoll(-10))
+    expect(setGravityTilt).toHaveBeenNthCalledWith(2, -Math.PI / 9, 456)
     expect(setGravityTilt.mock.contexts[1]).toBe(secondEngine)
 
     resetGravityTilt.mockClear()
