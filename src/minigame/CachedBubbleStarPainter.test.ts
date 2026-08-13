@@ -1,0 +1,226 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { Canvas2D } from '../game/canvas2d'
+import { STAR_COLORS, STAR_TIERS } from '../game/starConfig'
+import { CachedBubbleStarPainter } from './CachedBubbleStarPainter'
+
+const createRecordingContext = (): Canvas2D => ({
+  arc: vi.fn(),
+  beginPath: vi.fn(),
+  clearRect: vi.fn(),
+  clip: vi.fn(),
+  closePath: vi.fn(),
+  drawImage: vi.fn(),
+  ellipse: vi.fn(),
+  fill: vi.fn(),
+  fillRect: vi.fn(),
+  fillText: vi.fn(),
+  lineTo: vi.fn(),
+  moveTo: vi.fn(),
+  quadraticCurveTo: vi.fn(),
+  restore: vi.fn(),
+  rotate: vi.fn(),
+  save: vi.fn(),
+  scale: vi.fn(),
+  setLineDash: vi.fn(),
+  setTransform: vi.fn(),
+  stroke: vi.fn(),
+  translate: vi.fn(),
+  createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+  createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+  fillStyle: '',
+  font: '',
+  globalAlpha: 1,
+  lineJoin: 'miter',
+  lineWidth: 1,
+  shadowBlur: 0,
+  shadowColor: '',
+  shadowOffsetX: 0,
+  shadowOffsetY: 0,
+  strokeStyle: '',
+  textAlign: 'start',
+  textBaseline: 'alphabetic',
+})
+
+const createCanvasHarness = () => {
+  const context = createRecordingContext()
+  const canvas = {
+    width: 0,
+    height: 0,
+    getContext: vi.fn((_kind: '2d') => context),
+  }
+  return { canvas, context }
+}
+
+describe('CachedBubbleStarPainter', () => {
+  it('warms 5×3 glow and shell entries once and draws no main-context radial gradients', () => {
+    const atlas = createCanvasHarness()
+    const main = createCanvasHarness()
+    const painter = new CachedBubbleStarPainter(atlas.canvas, 3)
+    expect(atlas.context.createRadialGradient).toHaveBeenCalledTimes(30)
+    expect(atlas.context.rotate).not.toHaveBeenCalled()
+
+    for (let index = 0; index < 60; index += 1) {
+      const star = {
+        color: STAR_COLORS[index % STAR_COLORS.length].id,
+        tier: STAR_TIERS[index % STAR_TIERS.length].tier,
+      }
+      painter.drawGlow(main.context, 100, 100, star)
+      painter.drawEntity(main.context, 100, 100, star, index / 10)
+    }
+
+    expect(main.context.createRadialGradient).not.toHaveBeenCalled()
+    expect(main.context.drawImage).toHaveBeenCalledTimes(120)
+    expect(main.context.rotate).toHaveBeenCalledTimes(60)
+    expect(atlas.context.createRadialGradient).toHaveBeenCalledTimes(30)
+  })
+
+  it('uses the fixed logical atlas layout and backing-pixel source rectangles', () => {
+    const atlas = createCanvasHarness()
+    const main = createCanvasHarness()
+    const painter = new CachedBubbleStarPainter(atlas.canvas, 2)
+
+    expect(atlas.canvas).toMatchObject({ width: 1_380, height: 1_240 })
+    expect(atlas.context.setTransform).toHaveBeenCalledWith(2, 0, 0, 2, 0, 0)
+    expect(atlas.context.clearRect).toHaveBeenCalledTimes(30)
+
+    painter.drawGlow(main.context, 40, 50, { color: 'coral', tier: 1 })
+    painter.drawEntity(main.context, 60, 70, { color: 'coral', tier: 1 }, 0.25)
+
+    expect(main.context.drawImage).toHaveBeenNthCalledWith(
+      1,
+      atlas.canvas,
+      0,
+      0,
+      140,
+      140,
+      -35,
+      -35,
+      70,
+      70,
+    )
+    expect(main.context.drawImage).toHaveBeenNthCalledWith(
+      2,
+      atlas.canvas,
+      0,
+      620,
+      140,
+      140,
+      -35,
+      -35,
+      70,
+      70,
+    )
+  })
+
+  it('rebuilds only when the clamped DPR changes', () => {
+    const atlas = createCanvasHarness()
+    const painter = new CachedBubbleStarPainter(atlas.canvas, 3)
+    vi.mocked(atlas.context.createRadialGradient!).mockClear()
+    vi.mocked(atlas.context.setTransform).mockClear()
+
+    expect(painter.rebuild(3)).toBe(true)
+    expect(atlas.context.createRadialGradient).not.toHaveBeenCalled()
+    expect(atlas.context.setTransform).not.toHaveBeenCalled()
+
+    expect(painter.rebuild(2)).toBe(true)
+    expect(atlas.context.createRadialGradient).toHaveBeenCalledTimes(30)
+    expect(atlas.canvas).toMatchObject({ width: 1_380, height: 1_240 })
+  })
+
+  it.each([
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    0,
+    -2,
+  ])('clamps invalid DPR %s to one', pixelRatio => {
+    const atlas = createCanvasHarness()
+
+    const painter = new CachedBubbleStarPainter(atlas.canvas, pixelRatio)
+
+    expect(painter.isUsable()).toBe(true)
+    expect(atlas.canvas).toMatchObject({ width: 690, height: 620 })
+    expect(atlas.context.setTransform).toHaveBeenCalledWith(1, 0, 0, 1, 0, 0)
+  })
+
+  it('clamps DPR above three and treats it as the existing atlas ratio', () => {
+    const atlas = createCanvasHarness()
+    const painter = new CachedBubbleStarPainter(atlas.canvas, 8)
+    vi.mocked(atlas.context.createRadialGradient!).mockClear()
+
+    expect(atlas.canvas).toMatchObject({ width: 2_070, height: 1_860 })
+    expect(painter.rebuild(4)).toBe(true)
+    expect(atlas.context.createRadialGradient).not.toHaveBeenCalled()
+  })
+
+  it('stays direct when the atlas has no 2D context', () => {
+    const main = createCanvasHarness()
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn((_kind: '2d') => null),
+    }
+    const painter = new CachedBubbleStarPainter(canvas, 2)
+
+    expect(painter.isUsable()).toBe(false)
+    expect(painter.rebuild(2)).toBe(false)
+    painter.drawComplete(main.context, 10, 20, { color: 'mint', tier: 2 }, 0.3)
+
+    expect(main.context.drawImage).not.toHaveBeenCalled()
+    expect(main.context.createRadialGradient).toHaveBeenCalledTimes(2)
+  })
+
+  it('clears a warmed cache after warmup throws and recovers only on explicit rebuild', () => {
+    const atlas = createCanvasHarness()
+    const main = createCanvasHarness()
+    const painter = new CachedBubbleStarPainter(atlas.canvas, 3)
+    atlas.context.createRadialGradient = vi.fn(() => {
+      throw new Error('gradient failed')
+    })
+
+    expect(painter.rebuild(2)).toBe(false)
+    expect(painter.isUsable()).toBe(false)
+    painter.drawGlow(main.context, 10, 20, { color: 'sky', tier: 1 })
+    expect(main.context.drawImage).not.toHaveBeenCalled()
+    expect(main.context.createRadialGradient).toHaveBeenCalledOnce()
+
+    atlas.context.createRadialGradient = vi.fn(() => ({ addColorStop: vi.fn() }))
+    expect(painter.rebuild(2)).toBe(true)
+    expect(painter.isUsable()).toBe(true)
+    painter.drawGlow(main.context, 10, 20, { color: 'sky', tier: 1 })
+    expect(main.context.drawImage).toHaveBeenCalledOnce()
+  })
+
+  it.each(['missing-draw-image', 'draw-image-throws'] as const)(
+    'disables cache and uses direct drawing when %s', failure => {
+      const atlas = createCanvasHarness()
+      const main = createCanvasHarness()
+      if (failure === 'missing-draw-image') main.context.drawImage = undefined
+      else vi.mocked(main.context.drawImage!).mockImplementationOnce(() => { throw new Error('draw failed') })
+      const painter = new CachedBubbleStarPainter(atlas.canvas, 3)
+
+      expect(() => painter.drawComplete(
+        main.context, 100, 100, { color: 'coral', tier: 1 }, 0.4,
+      )).not.toThrow()
+
+      expect(main.context.createRadialGradient).toHaveBeenCalledTimes(2)
+      expect(main.context.rotate).toHaveBeenCalledOnce()
+      expect(painter.isUsable()).toBe(false)
+    },
+  )
+
+  it('restores main canvas state and keeps direct fallback permanent after drawImage throws', () => {
+    const atlas = createCanvasHarness()
+    const main = createCanvasHarness()
+    vi.mocked(main.context.drawImage!).mockImplementationOnce(() => { throw new Error('draw failed') })
+    const painter = new CachedBubbleStarPainter(atlas.canvas, 3)
+
+    painter.drawGlow(main.context, 100, 100, { color: 'gold', tier: 3 }, 0.7, 0.8)
+    painter.drawGlow(main.context, 120, 100, { color: 'gold', tier: 3 }, 0.7, 0.8)
+
+    expect(main.context.save).toHaveBeenCalledTimes(3)
+    expect(main.context.restore).toHaveBeenCalledTimes(3)
+    expect(main.context.drawImage).toHaveBeenCalledOnce()
+    expect(main.context.createRadialGradient).toHaveBeenCalledTimes(2)
+    expect(painter.isUsable()).toBe(false)
+  })
+})
