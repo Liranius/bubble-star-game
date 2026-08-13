@@ -190,6 +190,8 @@ export class CachedBubbleStarPainter implements BubbleStarPainter {
     }
     const source = layer === 'glow' ? entry.glow : entry.shell
     if (alpha === 1 && scale === 1) {
+      const previousAlpha = context.globalAlpha
+      context.globalAlpha = 1
       try {
         context.drawImage(
           this.canvas,
@@ -206,6 +208,8 @@ export class CachedBubbleStarPainter implements BubbleStarPainter {
       } catch {
         this.usable = false
         return false
+      } finally {
+        context.globalAlpha = previousAlpha
       }
     }
     context.save()

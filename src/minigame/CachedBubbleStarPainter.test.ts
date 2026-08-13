@@ -136,6 +136,24 @@ describe('CachedBubbleStarPainter', () => {
     expect(main.context.restore).not.toHaveBeenCalled()
   })
 
+  it('draws a neutral cached layer at explicit alpha one and restores caller alpha', () => {
+    const atlas = createCanvasHarness()
+    const main = createCanvasHarness()
+    const painter = new CachedBubbleStarPainter(atlas.canvas, 2)
+    const observedAlpha: number[] = []
+    main.context.globalAlpha = 0.25
+    vi.mocked(main.context.drawImage!).mockImplementation(() => {
+      observedAlpha.push(main.context.globalAlpha)
+    })
+
+    painter.drawGlow(main.context, 40, 50, { color: 'coral', tier: 1 }, 1, 1)
+
+    expect(observedAlpha).toEqual([1])
+    expect(main.context.globalAlpha).toBe(0.25)
+    expect(main.context.save).not.toHaveBeenCalled()
+    expect(main.context.restore).not.toHaveBeenCalled()
+  })
+
   it('rebuilds only when the clamped DPR changes', () => {
     const atlas = createCanvasHarness()
     const painter = new CachedBubbleStarPainter(atlas.canvas, 3)
