@@ -121,6 +121,14 @@ export class BubbleStarGame {
     return this.engine?.shake(direction, strength) ?? false
   }
 
+  setGravityTilt(tiltRadians: number, realNow = performance.now()): boolean {
+    return this.engine?.setGravityTilt(tiltRadians, realNow) ?? false
+  }
+
+  resetGravityTilt(): void {
+    this.engine?.resetGravityTilt()
+  }
+
   setPaused(paused: boolean): void {
     if (this.destroyed || this.paused === paused) return
     this.paused = paused

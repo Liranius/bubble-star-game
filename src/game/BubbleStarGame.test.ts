@@ -46,6 +46,8 @@ const engineMock = vi.hoisted(() => {
       return true
     })
     shake = vi.fn(() => true)
+    setGravityTilt = vi.fn(() => true)
+    resetGravityTilt = vi.fn()
     setPreviewEnabled = vi.fn()
     setPaused = vi.fn()
     getSnapshot = vi.fn(() => this.snapshot)
@@ -315,6 +317,19 @@ describe('BubbleStarGame', () => {
     expect(engine.shake).toHaveBeenCalledWith(-1, 1.2)
     expect(engine.setPaused).toHaveBeenNthCalledWith(1, true, 2_000)
     expect(engine.setPaused).toHaveBeenNthCalledWith(2, false, 2_000)
+    game.destroy()
+  })
+
+  it('forwards tilt targets and reset to the shared engine', () => {
+    vi.spyOn(performance, 'now').mockReturnValue(456)
+    const { engine, game } = startGame()
+
+    expect(game.setGravityTilt(Math.PI / 6, 123)).toBe(true)
+    expect(engine.setGravityTilt).toHaveBeenNthCalledWith(1, Math.PI / 6, 123)
+    expect(game.setGravityTilt(-Math.PI / 6)).toBe(true)
+    expect(engine.setGravityTilt).toHaveBeenNthCalledWith(2, -Math.PI / 6, 456)
+    game.resetGravityTilt()
+    expect(engine.resetGravityTilt).toHaveBeenCalledOnce()
     game.destroy()
   })
 
