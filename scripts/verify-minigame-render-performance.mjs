@@ -85,10 +85,17 @@ export class CdpClient {
   }
 }
 
-const connect = async port => {
+export const connect = async (
+  port,
+  {
+    fetchImpl = fetch,
+    WebSocketImpl = WebSocket,
+    openTimeoutMs = 5_000,
+  } = {},
+) => {
   let targets
   try {
-    const response = await fetch(`http://127.0.0.1:${port}/json`, {
+    const response = await fetchImpl(`http://127.0.0.1:${port}/json`, {
       signal: AbortSignal.timeout(3_000),
     })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
@@ -104,16 +111,21 @@ const connect = async port => {
     throw new Error('Chrome DevTools endpoint has no page target')
   }
 
-  const socket = new WebSocket(page.webSocketDebuggerUrl)
+  const socket = new WebSocketImpl(page.webSocketDebuggerUrl)
   await new Promise((resolvePromise, reject) => {
-    const timeout = setTimeout(() => finish(new Error('Timed out opening CDP WebSocket')), 5_000)
+    const timeout = setTimeout(
+      () => finish(new Error('Timed out opening CDP WebSocket')),
+      openTimeoutMs,
+    )
     const finish = error => {
       clearTimeout(timeout)
       socket.removeEventListener('open', handleOpen)
       socket.removeEventListener('error', handleError)
       socket.removeEventListener('close', handleClose)
-      if (error) reject(error)
-      else resolvePromise()
+      if (error) {
+        try { socket.close() } catch { /* best effort */ }
+        reject(error)
+      } else resolvePromise()
     }
     const handleOpen = () => finish()
     const handleError = () => finish(new Error('Failed to open CDP WebSocket'))

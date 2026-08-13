@@ -22,8 +22,10 @@ const createWxMock = () => {
 
 const WX_GRAVITY = {
   upright: { x: 0, y: 1, z: 0 },
-  right6: { x: 0.10452846326765346, y: 0.9945218953682733, z: 0 },
-  left6: { x: -0.10452846326765346, y: 0.9945218953682733, z: 0 },
+  // WeChat reports support acceleration: the raw X sign is opposite the
+  // screen edge that points down.
+  right6: { x: -0.10452846326765346, y: 0.9945218953682733, z: 0 },
+  left6: { x: 0.10452846326765346, y: 0.9945218953682733, z: 0 },
 } as const
 
 const radians = (degrees: number) => degrees * Math.PI / 180

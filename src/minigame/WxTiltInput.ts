@@ -88,7 +88,11 @@ export class WxTiltInput {
       || !this.accelerometerListening
     ) return
     const at = this.now()
-    const angle = this.gravityFilter.push(sample, at)
+    const angle = this.gravityFilter.push({
+      x: -sample.x,
+      y: sample.y,
+      z: sample.z,
+    }, at)
     if (angle !== null) this.emitAngle(angle, at)
   }
 

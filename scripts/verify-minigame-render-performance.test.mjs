@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   CdpClient,
   assessPerformanceReport,
+  connect,
   parseArguments,
   parsePerformanceReport,
   runBrowserBenchmark,
@@ -90,6 +91,37 @@ test('rejects pending CDP commands when the socket closes', async () => {
 
   await assert.rejects(pending, /WebSocket closed/)
   assert.deepEqual(socket.sent, [{ id: 1, method: 'Runtime.evaluate', params: {} }])
+})
+
+test('closes a WebSocket that times out during the CDP handshake', async () => {
+  let socket
+  class TimedOutSocket extends EventTarget {
+    closed = 0
+
+    constructor() {
+      super()
+      socket = this
+    }
+
+    close() {
+      this.closed += 1
+    }
+  }
+
+  await assert.rejects(
+    connect(9222, {
+      fetchImpl: async () => ({
+        ok: true,
+        async json() {
+          return [{ type: 'page', webSocketDebuggerUrl: 'ws://example.test/devtools/page/1' }]
+        },
+      }),
+      WebSocketImpl: TimedOutSocket,
+      openTimeoutMs: 1,
+    }),
+    /Timed out opening CDP WebSocket/,
+  )
+  assert.equal(socket.closed, 1)
 })
 
 test('restores CPU throttling and closes the socket after browser evaluation fails', async () => {
