@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   FUSED_TILT_STALE_MS,
+  GYROSCOPE_STALE_MS,
   FusedTiltController,
 } from './fusedTilt'
 
@@ -87,7 +88,9 @@ describe('FusedTiltController', () => {
     })
 
     expect(sample(controller, 0, 200).state).toBe('upright')
-    expect(controller.pushGyroscope(radians(40), 200)).toBe(true)
+    for (const at of [200, 250, 300, 350]) {
+      expect(controller.pushGyroscope(radians(40), at)).toBe(true)
+    }
     expect(controller.advance(350)).toEqual({
       angle: radians(20),
       state: 'right',
@@ -98,12 +101,57 @@ describe('FusedTiltController', () => {
   it('corrects gyro prediction toward acceleration with a 250ms elapsed-time response', () => {
     const controller = new FusedTiltController()
     sample(controller, 0, 0)
-    controller.pushGyroscope(radians(40), 0)
+    for (const at of [0, 50, 100, 150, 200, 250]) {
+      controller.pushGyroscope(radians(40), at)
+    }
 
     expect(controller.advance(250).state).toBe('right')
     controller.pushGyroscope(0, 250)
     expect(sample(controller, 0, 250)).toMatchObject({ state: 'right', changed: false })
     expect(sample(controller, 0, 500)).toMatchObject({ state: 'upright', changed: true })
+  })
+
+  it('re-anchors from acceleration instead of integrating gyro across a stale gap', () => {
+    const controller = new FusedTiltController()
+    sample(controller, 0, 0)
+    controller.pushGyroscope(radians(120), 0)
+
+    expect(sample(controller, 0, FUSED_TILT_STALE_MS + 100)).toEqual({
+      angle: 0,
+      state: 'upright',
+      changed: false,
+    })
+  })
+
+  it('drops gyro prediction cleanly when a host falls back to accelerometer-only input', () => {
+    const controller = new FusedTiltController()
+    sample(controller, 0, 0)
+    controller.pushGyroscope(radians(60), 0)
+    expect(controller.advance(100).state).toBe('right')
+
+    expect(controller.disableGyroscope(100)).toBe(true)
+    expect(sample(controller, 0, 300)).toEqual({
+      angle: 0,
+      state: 'upright',
+      changed: true,
+    })
+  })
+
+  it('expires a silent gyro stream while continuing with fresh acceleration samples', () => {
+    const controller = new FusedTiltController()
+    sample(controller, 0, 0)
+    controller.pushGyroscope(radians(60), 0)
+
+    expect(sample(controller, 0, GYROSCOPE_STALE_MS)).toEqual({
+      angle: 0,
+      state: 'upright',
+      changed: false,
+    })
+    expect(sample(controller, 0, GYROSCOPE_STALE_MS + 200)).toEqual({
+      angle: 0,
+      state: 'upright',
+      changed: false,
+    })
   })
 
   it('resets safely when timestamps regress', () => {
