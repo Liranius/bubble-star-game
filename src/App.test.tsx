@@ -50,7 +50,6 @@ vi.mock('./components/GameCanvas', async () => {
         gameMounts.value += 1
       }, [])
       useImperativeHandle(ref, () => ({
-        shake: () => true,
         setGravityTilt,
         resetGravityTilt,
         swapCurrentAndNext,
