@@ -84,21 +84,15 @@ const createWxHarness = () => {
     stopAccelerometer: vi.fn(),
     onAccelerometerChange: vi.fn(),
     offAccelerometerChange: vi.fn(),
-    startGyroscope: vi.fn(),
-    stopGyroscope: vi.fn(),
-    onGyroscopeChange: vi.fn(),
-    offGyroscopeChange: vi.fn(),
+    startDeviceMotionListening: vi.fn(),
+    stopDeviceMotionListening: vi.fn(),
+    onDeviceMotionChange: vi.fn(),
+    offDeviceMotionChange: vi.fn(),
     createWebAudioContext: vi.fn(),
     showModal: vi.fn(),
   }
   return { canvas, context, raw, wxApi: raw as unknown as WxApi }
 }
-
-const rawWxRoll = (degrees: number) => ({
-  x: Math.sin(degrees * Math.PI / 180),
-  y: Math.cos(degrees * Math.PI / 180),
-  z: 0,
-})
 
 describe('startMiniGame', () => {
   afterEach(() => {
@@ -129,8 +123,10 @@ describe('startMiniGame', () => {
     }
     raw.onTouchStart.mock.calls[0][0]({ changedTouches: [startTouch] })
     raw.onTouchEnd.mock.calls[0][0]({ changedTouches: [startTouch] })
-    expect(raw.startAccelerometer).toHaveBeenCalledWith(expect.objectContaining({ interval: 'game' }))
-    expect(raw.startGyroscope).toHaveBeenCalledWith(expect.objectContaining({ interval: 'game' }))
+    expect(raw.startDeviceMotionListening).toHaveBeenCalledWith(
+      expect.objectContaining({ interval: 'game' }),
+    )
+    expect(raw.startAccelerometer).not.toHaveBeenCalled()
 
     handle.destroy()
     handle.destroy()
@@ -140,17 +136,13 @@ describe('startMiniGame', () => {
     expect(raw.offTouchMove).toHaveBeenCalledWith(raw.onTouchMove.mock.calls[0][0])
     expect(raw.offTouchEnd).toHaveBeenCalledWith(raw.onTouchEnd.mock.calls[0][0])
     expect(raw.offTouchCancel).toHaveBeenCalledWith(raw.onTouchCancel.mock.calls[0][0])
-    expect(raw.offAccelerometerChange).toHaveBeenCalledWith(
-      raw.onAccelerometerChange.mock.calls[0][0],
-    )
-    expect(raw.offGyroscopeChange).toHaveBeenCalledWith(
-      raw.onGyroscopeChange.mock.calls[0][0],
+    expect(raw.offDeviceMotionChange).toHaveBeenCalledWith(
+      raw.onDeviceMotionChange.mock.calls[0][0],
     )
     expect(raw.offHide).toHaveBeenCalledWith(raw.onHide.mock.calls[0][0])
     expect(raw.offShow).toHaveBeenCalledWith(raw.onShow.mock.calls[0][0])
     expect(raw.offWindowResize).toHaveBeenCalledWith(raw.onWindowResize.mock.calls[0][0])
-    expect(raw.stopAccelerometer).toHaveBeenCalledTimes(1)
-    expect(raw.stopGyroscope).toHaveBeenCalledTimes(1)
+    expect(raw.stopDeviceMotionListening).toHaveBeenCalledTimes(1)
     expect(resetGravityTilt.mock.invocationCallOrder[0]).toBeLessThan(
       destroyEngine.mock.invocationCallOrder[0],
     )
@@ -183,16 +175,16 @@ describe('startMiniGame', () => {
 
     tap(layout.startButton)
     const firstEngine = startEngine.mock.instances[0] as BubbleStarEngine
-    raw.onAccelerometerChange.mock.calls[0][0](rawWxRoll(10))
-    expect(setGravityTilt).toHaveBeenNthCalledWith(1, Math.PI / 9, 123)
+    raw.onDeviceMotionChange.mock.calls[0][0]({ gamma: -6 * Math.PI / 180 })
+    expect(setGravityTilt).toHaveBeenNthCalledWith(1, -15 * Math.PI / 180, 123)
     expect(setGravityTilt.mock.contexts[0]).toBe(firstEngine)
 
     ;(firstEngine as unknown as { events: BubbleStarEngineEvents }).events.onGameOver()
     tap(layout.restartButton)
     const secondEngine = startEngine.mock.instances[1] as BubbleStarEngine
     now = 456
-    raw.onAccelerometerChange.mock.calls.at(-1)![0](rawWxRoll(-10))
-    expect(setGravityTilt).toHaveBeenNthCalledWith(2, -Math.PI / 9, 456)
+    raw.onDeviceMotionChange.mock.calls.at(-1)![0]({ gamma: 6 * Math.PI / 180 })
+    expect(setGravityTilt).toHaveBeenNthCalledWith(2, 15 * Math.PI / 180, 456)
     expect(setGravityTilt.mock.contexts[1]).toBe(secondEngine)
 
     resetGravityTilt.mockClear()
