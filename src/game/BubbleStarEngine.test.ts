@@ -10,7 +10,8 @@ const matter = vi.hoisted(() => {
   const state: {
     collisionHandler: ((event: unknown) => void) | null
     nextId: number
-  } = { collisionHandler: null, nextId: 1 }
+    updateGravities: Array<{ x: number; y: number }>
+  } = { collisionHandler: null, nextId: 1, updateGravities: [] }
 
   const makeBody = (x: number, y: number) => ({
     id: state.nextId++,
@@ -35,7 +36,9 @@ const matter = vi.hoisted(() => {
       },
       Engine: {
         create: vi.fn(() => ({ gravity: { x: 0, y: 0 }, world: { bodies: [] as unknown[] } })),
-        update: vi.fn(),
+        update: vi.fn((engine: { gravity: { x: number; y: number } }) => {
+          state.updateGravities.push({ ...engine.gravity })
+        }),
         clear: vi.fn(),
       },
       Events: {
@@ -95,6 +98,7 @@ describe('BubbleStarEngine', () => {
   beforeEach(() => {
     matter.state.collisionHandler = null
     matter.state.nextId = 1
+    matter.state.updateGravities.length = 0
     vi.clearAllMocks()
   })
 
@@ -162,6 +166,7 @@ describe('BubbleStarEngine', () => {
     expect(matterEngine.gravity.x).toBeGreaterThan(0)
     expect(matterEngine.gravity.y).toBeLessThan(1.05)
     expect(Math.hypot(matterEngine.gravity.x, matterEngine.gravity.y)).toBeCloseTo(1.05)
+    expect(matter.state.updateGravities.at(-1)).toEqual(matterEngine.gravity)
     expect(matter.api.Engine.update).toHaveBeenCalled()
   })
 
@@ -194,6 +199,19 @@ describe('BubbleStarEngine', () => {
     engine.step(242)
     engine.resetGravityTilt()
     expect(matterEngine.gravity).toMatchObject({ x: 0, y: 1.05 })
+  })
+
+  it('stays upright after resume until a new tilt target arrives', () => {
+    const { engine, matterEngine } = startEngine({ now: 0 })
+    engine.setGravityTilt(Math.PI / 6, 0)
+    engine.step(120)
+    expect(matterEngine.gravity.x).toBeGreaterThan(0)
+
+    engine.setPaused(true, 121)
+    engine.setPaused(false, 122)
+    engine.step(242)
+
+    expect(matterEngine.gravity).toEqual({ x: 0, y: 1.05 })
   })
 
   it('resets horizontal gravity immediately on destroy', () => {
@@ -521,5 +539,22 @@ describe('BubbleStarEngine', () => {
     expect(engine.shake(1, 1)).toBe(false)
     expect(engine.setGravityTilt(Math.PI / 6, 7_000)).toBe(false)
     engine.destroy()
+  })
+
+  it('resets existing horizontal gravity immediately on game over', () => {
+    const { engine, events, matterEngine } = startEngine({ now: 1_000 })
+    const danger = starBody(601, 210, { color: 'coral', tier: 1 }, { bornAt: 0, y: 100 })
+    matterEngine.world.bodies.push(danger)
+
+    engine.setGravityTilt(Math.PI / 6, 1_000)
+    engine.step(1_120)
+    expect(matterEngine.gravity.x).toBeGreaterThan(0)
+    expect(events.onGameOver).not.toHaveBeenCalled()
+
+    engine.setGravityTilt(Math.PI / 6, 2_621)
+    engine.step(2_621)
+
+    expect(events.onGameOver).toHaveBeenCalledOnce()
+    expect(matterEngine.gravity).toEqual({ x: 0, y: 1.05 })
   })
 })
