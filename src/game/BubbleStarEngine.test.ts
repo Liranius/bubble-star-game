@@ -181,6 +181,12 @@ describe('BubbleStarEngine', () => {
     engine.step(20)
     expect(matter.api.Engine.update).toHaveBeenCalledOnce()
     expect(matter.api.Engine.update).toHaveBeenLastCalledWith(expect.anything(), 1000 / 60)
+
+    engine.step(1_000)
+    expect(matter.api.Engine.update).toHaveBeenCalledTimes(3)
+
+    engine.step(1_014)
+    expect(matter.api.Engine.update).toHaveBeenCalledTimes(4)
   })
 
   it('limits a slow host frame to two fixed physics substeps', () => {
