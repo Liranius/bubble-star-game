@@ -90,6 +90,12 @@ const createWxHarness = () => {
   return { canvas, context, raw, wxApi: raw as unknown as WxApi }
 }
 
+const physicalRoll = (degrees: number) => ({
+  x: -Math.sin(degrees * Math.PI / 180),
+  y: Math.cos(degrees * Math.PI / 180),
+  z: 0,
+})
+
 describe('startMiniGame', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -168,11 +174,7 @@ describe('startMiniGame', () => {
 
     tap(layout.startButton)
     const firstEngine = startEngine.mock.instances[0] as BubbleStarEngine
-    raw.onAccelerometerChange.mock.calls[0][0]({
-      x: Math.sin(Math.PI / 18),
-      y: Math.cos(Math.PI / 18),
-      z: 0,
-    })
+    raw.onAccelerometerChange.mock.calls[0][0](physicalRoll(10))
     expect(setGravityTilt).toHaveBeenNthCalledWith(1, Math.PI / 30, 123)
     expect(setGravityTilt.mock.contexts[0]).toBe(firstEngine)
 
@@ -180,11 +182,7 @@ describe('startMiniGame', () => {
     tap(layout.restartButton)
     const secondEngine = startEngine.mock.instances[1] as BubbleStarEngine
     now = 456
-    raw.onAccelerometerChange.mock.calls.at(-1)![0]({
-      x: -Math.sin(Math.PI / 18),
-      y: Math.cos(Math.PI / 18),
-      z: 0,
-    })
+    raw.onAccelerometerChange.mock.calls.at(-1)![0](physicalRoll(-10))
     expect(setGravityTilt).toHaveBeenNthCalledWith(2, -Math.PI / 30, 456)
     expect(setGravityTilt.mock.contexts[1]).toBe(secondEngine)
 
