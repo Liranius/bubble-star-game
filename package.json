@@ -13,6 +13,7 @@
     "build:minigame": "npm run typecheck:minigame && npm run bundle:minigame && npm run write:minigame-config",
     "verify:web-build": "node scripts/verify-web-build.mjs dist",
     "verify:minigame-build": "node --env-file-if-exists=.env.local scripts/verify-minigame-build.mjs dist/minigame",
+    "verify:minigame-performance": "node scripts/verify-minigame-render-performance.mjs",
     "verify:three-state-tilt": "node scripts/verify-three-state-tilt.mjs",
     "upload:minigame": "node --env-file-if-exists=.env.local scripts/upload-minigame.mjs dist/minigame",
     "build:release": "node scripts/build-release.mjs",
@@ -20,7 +21,7 @@
     "verify:deploy": "node scripts/verify-deploy.mjs",
     "test": "vitest run src tests --maxWorkers=12",
     "test:release": "node --test scripts/release-manifest.test.mjs scripts/verify-web-build.test.mjs",
-    "test:minigame": "vitest run src/minigame && node --test scripts/write-minigame-config.test.mjs scripts/verify-minigame-build.test.mjs scripts/upload-minigame.test.mjs scripts/minigame-docs.test.mjs",
+    "test:minigame": "vitest run src/minigame && node --test scripts/write-minigame-config.test.mjs scripts/verify-minigame-build.test.mjs scripts/upload-minigame.test.mjs scripts/minigame-docs.test.mjs scripts/verify-minigame-render-performance.test.mjs",
     "test:watch": "vitest src tests"
   },
   "dependencies": {
