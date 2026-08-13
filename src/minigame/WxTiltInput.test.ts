@@ -22,16 +22,16 @@ describe('WxTiltInput', () => {
 
     input.setEnabled(true)
     const callback = raw.onAccelerometerChange.mock.calls[0][0]
-    callback({ x: 0.5, y: Math.sqrt(0.75), z: 0 })
+    callback({ x: Math.sin(Math.PI / 18), y: Math.cos(Math.PI / 18), z: 0 })
     now = 456
-    callback({ x: -0.5, y: Math.sqrt(0.75), z: 0 })
+    callback({ x: -Math.sin(Math.PI / 18), y: Math.cos(Math.PI / 18), z: 0 })
 
     expect(raw.startAccelerometer).toHaveBeenCalledWith(
       expect.objectContaining({ interval: 'game' }),
     )
-    expect(onTilt.mock.calls[0][0]).toBeCloseTo(Math.PI / 6, 6)
+    expect(onTilt.mock.calls[0][0]).toBeCloseTo(Math.PI / 30, 6)
     expect(onTilt.mock.calls[0][1]).toBe(123)
-    expect(onTilt.mock.calls[1][0]).toBeCloseTo(-Math.PI / 6, 6)
+    expect(onTilt.mock.calls[1][0]).toBeCloseTo(-Math.PI / 30, 6)
     expect(onTilt.mock.calls[1][1]).toBe(456)
   })
 
