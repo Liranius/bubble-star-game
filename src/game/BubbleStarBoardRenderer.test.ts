@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { drawBubbleStarBoard } from './BubbleStarBoardRenderer'
 import type { BubbleStarSnapshot } from './BubbleStarEngine'
 import type { Canvas2D } from './canvas2d'
+import { getSuccessorScale } from './effects'
 
 const createRecordingContext = (): Canvas2D => ({
   arc: vi.fn(),
@@ -222,8 +223,12 @@ describe('drawBubbleStarBoard', () => {
 
   it('pairs every board glow and entity at the same translate, alpha, and successor scale', () => {
     const { context, radialPaints } = createLayerRecordingContext()
+    const scaleStartedAt = 900
+    const now = 1_000
+    const expectedScale = getSuccessorScale(scaleStartedAt, now)
     const state: BubbleStarSnapshot = {
       ...snapshot(),
+      now,
       gameOver: true,
       stars: [
         { id: 1, x: 80, y: 400, angle: 0, star: { color: 'coral', tier: 1 } },
@@ -233,13 +238,14 @@ describe('drawBubbleStarBoard', () => {
           y: 400,
           angle: 0,
           star: { color: 'mint', tier: 2 },
-          scaleStartedAt: 900,
+          scaleStartedAt,
         },
       ],
     }
 
     drawBubbleStarBoard(context, state)
 
+    expect(expectedScale).not.toBe(1)
     expect(radialPaints.slice(0, 4)).toEqual([
       { kind: 'glow', outerRadius: 24 * 1.12, x: 80, y: 400, scale: 1, alpha: 1 },
       {
@@ -247,7 +253,7 @@ describe('drawBubbleStarBoard', () => {
         outerRadius: 38 * 1.12,
         x: 140,
         y: 400,
-        scale: 0.9285416666666667,
+        scale: expectedScale,
         alpha: 1,
       },
       { kind: 'entity', outerRadius: 24, x: 80, y: 400, scale: 1, alpha: 1 },
@@ -256,7 +262,7 @@ describe('drawBubbleStarBoard', () => {
         outerRadius: 38,
         x: 140,
         y: 400,
-        scale: 0.9285416666666667,
+        scale: expectedScale,
         alpha: 1,
       },
     ])
