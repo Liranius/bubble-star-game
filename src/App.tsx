@@ -14,9 +14,9 @@ import { readHasStarted, writeHasStarted } from './game/visitStorage'
 import { usePhoneLandscape } from './hooks/usePhoneLandscape'
 import {
   requestDeviceMotionPermission,
-  useDeviceShake,
+  useDeviceTilt,
   type MotionPermissionStatus,
-} from './hooks/useDeviceShake'
+} from './hooks/useDeviceTilt'
 import { useGameCardFallbackSize } from './hooks/useGameCardFallbackSize'
 import { usePwaUpdate } from './hooks/usePwaUpdate'
 import { getBrowserStorage } from './platform/keyValueStorage'
@@ -67,9 +67,11 @@ export function App() {
     cardRef: gameCardRef,
   })
 
-  useDeviceShake({
+  useDeviceTilt({
     enabled: motionActive,
-    onShake: command => gameCanvasRef.current?.shake(command.direction, command.strength),
+    onTilt: (tiltRadians, at) =>
+      gameCanvasRef.current?.setGravityTilt(tiltRadians, at),
+    onReset: () => gameCanvasRef.current?.resetGravityTilt(),
     onUnavailable: () => {
       motionStatusRef.current = 'unsupported'
       setMotionStatus('unsupported')

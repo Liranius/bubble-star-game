@@ -1,5 +1,5 @@
 import Matter from 'matter-js'
-import { describe, expect, it } from 'vitest'
+import { expect, it } from 'vitest'
 import { BASE_GRAVITY, TILT_MAX_RADIANS, TiltGravityController } from './tiltGravity'
 
 const { Bodies, Engine, World } = Matter

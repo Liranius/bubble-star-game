@@ -3,8 +3,8 @@ import {
   BubbleStarGame,
   type NextStarUpdateReason,
 } from '../game/BubbleStarGame'
+import type { ShakeDirection } from '../game/shakeDetection'
 import type { StarKind } from '../game/starConfig'
-import type { ShakeDirection } from '../hooks/useDeviceShake'
 
 export interface GameCanvasHandle {
   swapCurrentAndNext(): boolean

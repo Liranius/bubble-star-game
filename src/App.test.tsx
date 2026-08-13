@@ -10,7 +10,8 @@ const canvasProps = vi.hoisted(() => [] as GameCanvasProps[])
 const gameMounts = vi.hoisted(() => ({ value: 0 }))
 const phoneLandscape = vi.hoisted(() => ({ value: false }))
 const swapCurrentAndNext = vi.hoisted(() => vi.fn(() => true))
-const shake = vi.hoisted(() => vi.fn(() => true))
+const setGravityTilt = vi.hoisted(() => vi.fn(() => true))
+const resetGravityTilt = vi.hoisted(() => vi.fn())
 const motionPermission = vi.hoisted(() => vi.fn())
 const canvasDrop = vi.hoisted(() => vi.fn())
 const pwaUpdate = vi.hoisted(() => ({
@@ -18,9 +19,10 @@ const pwaUpdate = vi.hoisted(() => ({
   applyUpdate: vi.fn<() => Promise<void>>(),
   dismissUpdate: vi.fn(),
 }))
-const shakeOptions = vi.hoisted(() => [] as Array<{
+const tiltOptions = vi.hoisted(() => [] as Array<{
   enabled: boolean
-  onShake: (command: { direction: -1 | 1; strength: number }) => void
+  onTilt: (tiltRadians: number, at: number) => void
+  onReset: () => void
   onUnavailable?: () => void
 }>)
 
@@ -32,10 +34,10 @@ vi.mock('./hooks/usePwaUpdate', () => ({
   usePwaUpdate: () => pwaUpdate,
 }))
 
-vi.mock('./hooks/useDeviceShake', async (importOriginal) => ({
-  ...await importOriginal<typeof import('./hooks/useDeviceShake')>(),
+vi.mock('./hooks/useDeviceTilt', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./hooks/useDeviceTilt')>(),
   requestDeviceMotionPermission: motionPermission,
-  useDeviceShake: (options: (typeof shakeOptions)[number]) => shakeOptions.push(options),
+  useDeviceTilt: (options: (typeof tiltOptions)[number]) => tiltOptions.push(options),
 }))
 
 vi.mock('./components/GameCanvas', async () => {
@@ -47,7 +49,12 @@ vi.mock('./components/GameCanvas', async () => {
       useEffect(() => {
         gameMounts.value += 1
       }, [])
-      useImperativeHandle(ref, () => ({ shake, swapCurrentAndNext }))
+      useImperativeHandle(ref, () => ({
+        shake: () => true,
+        setGravityTilt,
+        resetGravityTilt,
+        swapCurrentAndNext,
+      }))
       return (
         <>
           <canvas aria-label="气泡星星游戏区域" />
@@ -98,9 +105,10 @@ describe('App', () => {
     gameMounts.value = 0
     phoneLandscape.value = false
     swapCurrentAndNext.mockClear()
-    shake.mockClear()
+    setGravityTilt.mockClear()
+    resetGravityTilt.mockClear()
     canvasDrop.mockClear()
-    shakeOptions.length = 0
+    tiltOptions.length = 0
     motionPermission.mockReset()
     motionPermission.mockResolvedValue('granted')
     pwaUpdate.updateAvailable = false
@@ -263,7 +271,7 @@ describe('App', () => {
     await waitFor(() => expect(canvasDrop).toHaveBeenCalledTimes(2))
 
     expect(motionPermission).toHaveBeenCalledTimes(1)
-    expect(shakeOptions.at(-1)?.enabled).toBe(false)
+    expect(tiltOptions.at(-1)?.enabled).toBe(false)
   })
 
   it('deduplicates an active motion request', async () => {
@@ -389,28 +397,30 @@ describe('App', () => {
     expect(canvasProps.at(-1)?.restartKey).toBe(1)
   })
 
-  it('keeps granted shake active only while gameplay actions are safe', async () => {
+  it('forwards granted tilt only while gameplay actions are safe', async () => {
     const view = render(<App />)
     fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
     await screen.findByLabelText('气泡星星游戏区域')
-    await waitFor(() => expect(shakeOptions.at(-1)?.enabled).toBe(true))
+    await waitFor(() => expect(tiltOptions.at(-1)?.enabled).toBe(true))
 
-    act(() => shakeOptions.at(-1)?.onShake({ direction: -1, strength: 1.25 }))
-    expect(shake).toHaveBeenCalledWith(-1, 1.25)
+    act(() => tiltOptions.at(-1)?.onTilt(Math.PI / 6, 123))
+    expect(setGravityTilt).toHaveBeenCalledWith(Math.PI / 6, 123)
+    act(() => tiltOptions.at(-1)?.onReset())
+    expect(resetGravityTilt).toHaveBeenCalledOnce()
 
     fireEvent.click(screen.getByRole('button', { name: '设置' }))
-    expect(shakeOptions.at(-1)?.enabled).toBe(false)
+    expect(tiltOptions.at(-1)?.enabled).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: '关闭设置' }))
-    expect(shakeOptions.at(-1)?.enabled).toBe(true)
+    expect(tiltOptions.at(-1)?.enabled).toBe(true)
 
     fireEvent.click(screen.getByRole('button', { name: 'test game over' }))
-    expect(shakeOptions.at(-1)?.enabled).toBe(false)
+    expect(tiltOptions.at(-1)?.enabled).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: '再玩一次' }))
-    expect(shakeOptions.at(-1)?.enabled).toBe(true)
+    expect(tiltOptions.at(-1)?.enabled).toBe(true)
 
     phoneLandscape.value = true
     view.rerender(<App />)
-    expect(shakeOptions.at(-1)?.enabled).toBe(false)
+    expect(tiltOptions.at(-1)?.enabled).toBe(false)
   })
 
   it('pauses the mounted game behind settings and phone landscape', () => {
