@@ -7,7 +7,6 @@ import { GameCanvas, type GameCanvasHandle, type GameCanvasProps } from './GameC
 const controller = vi.hoisted(() => ({
   destroy: vi.fn(),
   resetGravityTilt: vi.fn(),
-  shake: vi.fn(() => true),
   setGravityTilt: vi.fn(() => true),
   setMuted: vi.fn(),
   setPaused: vi.fn(),
@@ -26,7 +25,6 @@ vi.mock('../game/BubbleStarGame', () => ({
 
     destroy = controller.destroy
     resetGravityTilt = controller.resetGravityTilt
-    shake = controller.shake
     setGravityTilt = controller.setGravityTilt
     setMuted = controller.setMuted
     setPaused = controller.setPaused
@@ -185,14 +183,12 @@ describe('GameCanvas', () => {
     expect(nextDrop).toHaveBeenCalledOnce()
   })
 
-  it('exposes swap, shake, and tilt gravity through a narrow imperative handle', () => {
+  it('exposes swap and tilt gravity through a narrow imperative handle', () => {
     const ref = createRef<GameCanvasHandle>()
     render(<GameCanvas ref={ref} {...props()} />)
 
     expect(ref.current?.swapCurrentAndNext()).toBe(true)
     expect(controller.swapCurrentAndNext).toHaveBeenCalledOnce()
-    expect(ref.current?.shake(-1, 1.4)).toBe(true)
-    expect(controller.shake).toHaveBeenCalledWith(-1, 1.4)
     expect(ref.current?.setGravityTilt(Math.PI / 6, 123)).toBe(true)
     expect(controller.setGravityTilt).toHaveBeenNthCalledWith(1, Math.PI / 6, 123)
     expect(ref.current?.setGravityTilt(-Math.PI / 6)).toBe(true)

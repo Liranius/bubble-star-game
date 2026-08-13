@@ -40,7 +40,7 @@ export interface MiniGameAppDependencies {
   cancelFrame(id: number): void
   audio: MiniGameAudioPort
   render(view: MiniGameView): void
-  setShakeEnabled(enabled: boolean): void
+  setTiltEnabled(enabled: boolean): void
 }
 
 export class MiniGameApp {
@@ -51,7 +51,7 @@ export class MiniGameApp {
   private hidden = false
   private frameId: number | null = null
   private enginePaused = false
-  private shakeEnabled: boolean | null = null
+  private tiltEnabled: boolean | null = null
   private engineGeneration = 0
   private activeTouchId: number | null = null
   private activeTouchAction: MiniGameHitAction = { kind: 'none' }
@@ -87,7 +87,7 @@ export class MiniGameApp {
     this.dependencies.audio.setMuted(!this.view.settings.soundEnabled)
 
     if (this.view.screen === 'playing') this.createEngine()
-    this.syncShakeAvailability()
+    this.syncTiltAvailability()
     this.publish()
     this.scheduleFrame()
   }
@@ -95,7 +95,7 @@ export class MiniGameApp {
   destroy(): void {
     if (this.destroyed) return
     this.destroyed = true
-    this.syncShakeAvailability()
+    this.syncTiltAvailability()
     this.clearActiveTouch()
     if (this.frameId !== null) {
       this.dependencies.cancelFrame(this.frameId)
@@ -157,7 +157,7 @@ export class MiniGameApp {
     this.clearActiveTouch()
     if (hidden) this.dependencies.audio.suspend()
     this.syncPause()
-    this.syncShakeAvailability()
+    this.syncTiltAvailability()
     if (this.started) this.publish()
   }
 
@@ -230,7 +230,7 @@ export class MiniGameApp {
       case 'board':
         break
     }
-    this.syncShakeAvailability()
+    this.syncTiltAvailability()
     this.publish()
   }
 
@@ -271,7 +271,7 @@ export class MiniGameApp {
         this.view.settingsOpen = false
         this.view.gameOver = true
         this.syncPause()
-        this.syncShakeAvailability()
+        this.syncTiltAvailability()
         this.publish()
       },
       onSound: event => {
@@ -291,7 +291,7 @@ export class MiniGameApp {
       this.destroyEngine()
       this.view.fatalError = error instanceof Error ? error.message : '未知错误'
     }
-    this.syncShakeAvailability()
+    this.syncTiltAvailability()
   }
 
   private destroyEngine(): void {
@@ -316,7 +316,7 @@ export class MiniGameApp {
     engine.setPaused(paused, this.dependencies.now())
   }
 
-  private syncShakeAvailability(): void {
+  private syncTiltAvailability(): void {
     const enabled = this.started
       && !this.destroyed
       && this.view.screen === 'playing'
@@ -324,9 +324,9 @@ export class MiniGameApp {
       && !this.hidden
       && !this.view.settingsOpen
       && !this.view.gameOver
-    if (enabled === this.shakeEnabled) return
-    this.shakeEnabled = enabled
-    this.dependencies.setShakeEnabled(enabled)
+    if (enabled === this.tiltEnabled) return
+    this.tiltEnabled = enabled
+    this.dependencies.setTiltEnabled(enabled)
   }
 
   private refreshSnapshot(now: number): void {

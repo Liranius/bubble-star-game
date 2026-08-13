@@ -45,7 +45,6 @@ const engineMock = vi.hoisted(() => {
       this.events.onNextStar({ ...this.nextStar }, 'swapped')
       return true
     })
-    shake = vi.fn(() => true)
     setGravityTilt = vi.fn(() => true)
     resetGravityTilt = vi.fn()
     setPreviewEnabled = vi.fn()
@@ -307,14 +306,12 @@ describe('BubbleStarGame', () => {
     game.setMuted(false)
     game.setPreviewEnabled(false)
     expect(game.swapCurrentAndNext()).toBe(true)
-    expect(game.shake(-1, 1.2)).toBe(true)
     game.setPaused(true)
     game.setPaused(false)
 
     expect(audio.setMuted).toHaveBeenCalledWith(false)
     expect(engine.setPreviewEnabled).toHaveBeenLastCalledWith(false)
     expect(engine.swapCurrentAndNext).toHaveBeenCalledOnce()
-    expect(engine.shake).toHaveBeenCalledWith(-1, 1.2)
     expect(engine.setPaused).toHaveBeenNthCalledWith(1, true, 2_000)
     expect(engine.setPaused).toHaveBeenNthCalledWith(2, false, 2_000)
     game.destroy()

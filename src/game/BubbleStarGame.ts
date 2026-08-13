@@ -8,7 +8,6 @@ import {
   type GameSoundEvent,
   type NextStarUpdateReason,
 } from './BubbleStarEngine'
-import type { ShakeDirection } from './shakeDetection'
 import type { StarKind } from './starConfig'
 
 export type { NextStarUpdateReason } from './BubbleStarEngine'
@@ -115,10 +114,6 @@ export class BubbleStarGame {
 
   swapCurrentAndNext(): boolean {
     return this.engine?.swapCurrentAndNext() ?? false
-  }
-
-  shake(direction: ShakeDirection, strength: number): boolean {
-    return this.engine?.shake(direction, strength) ?? false
   }
 
   setGravityTilt(tiltRadians: number, realNow = performance.now()): boolean {

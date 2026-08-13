@@ -11,8 +11,6 @@ import {
   type EffectRing,
 } from './effects'
 import { CollisionLedger, DangerTracker, getStarCollisionResult } from './gameRules'
-import type { ShakeDirection } from './shakeDetection'
-import { applyShakeForce } from './shakePhysics'
 import {
   getStarTier,
   randomStarKind,
@@ -88,7 +86,6 @@ export interface BubbleStarEnginePort {
   movePreview(designX: number): void
   dropAt(designX: number, realNow: number): boolean
   swapCurrentAndNext(): boolean
-  shake(direction: ShakeDirection, strength: number): boolean
   setGravityTilt(tiltRadians: number, realNow: number): boolean
   resetGravityTilt(): void
   setPreviewEnabled(enabled: boolean): void
@@ -243,16 +240,6 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     )
     this.events.onNextStar(copyStar(this.nextStar), 'swapped')
     return true
-  }
-
-  shake(direction: ShakeDirection, strength: number): boolean {
-    if (!this.engine || this.destroyed || this.gameOver || this.paused) return false
-
-    const activeBodies = Composite.allBodies(this.engine.world).filter(body => {
-      const data = starData(body)
-      return data !== null && !data.consumed
-    })
-    return applyShakeForce(activeBodies, direction, strength)
   }
 
   setGravityTilt(tiltRadians: number, realNow: number): boolean {

@@ -3,12 +3,10 @@ import {
   BubbleStarGame,
   type NextStarUpdateReason,
 } from '../game/BubbleStarGame'
-import type { ShakeDirection } from '../game/shakeDetection'
 import type { StarKind } from '../game/starConfig'
 
 export interface GameCanvasHandle {
   swapCurrentAndNext(): boolean
-  shake(direction: ShakeDirection, strength: number): boolean
   setGravityTilt(tiltRadians: number, realNow?: number): boolean
   resetGravityTilt(): void
 }
@@ -41,7 +39,6 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function
 
   useImperativeHandle(ref, () => ({
     swapCurrentAndNext: () => gameRef.current?.swapCurrentAndNext() ?? false,
-    shake: (direction, strength) => gameRef.current?.shake(direction, strength) ?? false,
     setGravityTilt: (tiltRadians, realNow) =>
       gameRef.current?.setGravityTilt(tiltRadians, realNow) ?? false,
     resetGravityTilt: () => gameRef.current?.resetGravityTilt(),
