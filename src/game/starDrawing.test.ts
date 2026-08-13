@@ -1,9 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Canvas2D } from './canvas2d'
-import { buildStarPoints, drawBubbleStar } from './starDrawing'
+import {
+  buildStarPoints,
+  drawBubbleStar,
+  drawBubbleStarEntity,
+  drawBubbleStarGlow,
+} from './starDrawing'
 
 type PaintLogEntry =
-  | { kind: 'arc'; start: number; end: number }
+  | { kind: 'arc'; x: number; y: number; radius: number; start: number; end: number }
   | { kind: 'fill' | 'stroke' | 'rotate' }
 
 interface RecordedGradient {
@@ -14,8 +19,8 @@ const createContext = () => {
   const log: PaintLogEntry[] = []
   const radialGradients: RecordedGradient[] = []
   const context = ({
-  arc: vi.fn((_x, _y, _radius, start, end) => {
-    log.push({ kind: 'arc', start, end })
+  arc: vi.fn((x, y, radius, start, end) => {
+    log.push({ kind: 'arc', x, y, radius, start, end })
   }),
   beginPath: vi.fn(),
   clip: vi.fn(),
@@ -74,8 +79,35 @@ describe('starDrawing', () => {
     expect(context.moveTo).toHaveBeenCalledTimes(1)
     expect(context.lineTo).toHaveBeenCalledTimes(9)
     expect(context.closePath).toHaveBeenCalledTimes(1)
-    expect(context.save).toHaveBeenCalledTimes(3)
-    expect(context.restore).toHaveBeenCalledTimes(3)
+    expect(context.save).toHaveBeenCalledTimes(4)
+    expect(context.restore).toHaveBeenCalledTimes(4)
+  })
+
+  it('keeps the entity radius unchanged and the glow at 1.12 times the tier radius', () => {
+    const glow = createContext()
+    drawBubbleStarGlow(glow.context, 10, 20, { color: 'coral', tier: 2 })
+    expect(glow.context.arc).toHaveBeenCalledWith(0, 0, 38 * 1.12, 0, Math.PI * 2)
+    expect(glow.context.save).toHaveBeenCalledTimes(1)
+    expect(glow.context.restore).toHaveBeenCalledTimes(1)
+
+    const entity = createContext()
+    drawBubbleStarEntity(entity.context, 10, 20, { color: 'coral', tier: 2 }, 0)
+    expect(entity.context.arc).toHaveBeenCalledWith(0, 0, 38, 0, Math.PI * 2)
+    expect(entity.context.save).toHaveBeenCalledTimes(
+      vi.mocked(entity.context.restore).mock.calls.length,
+    )
+  })
+
+  it('composes the glow before the entity for an isolated star', () => {
+    const { context, log } = createContext()
+
+    drawBubbleStar(context, 0, 0, { color: 'mint', tier: 1 }, 0)
+
+    const fullCircles = log.filter(
+      entry => entry.kind === 'arc' && entry.start === 0 && entry.end === Math.PI * 2,
+    )
+    expect(fullCircles[0]).toMatchObject({ radius: 24 * 1.12 })
+    expect(fullCircles[1]).toMatchObject({ radius: 24 })
   })
 
   it('adds tier-specific highlight, glow, and sparkle drawing calls', () => {
