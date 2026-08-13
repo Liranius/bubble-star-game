@@ -1,47 +1,10 @@
 export const BASE_GRAVITY = 1.05
-export const TILT_DEAD_ZONE_RADIANS = 5 * Math.PI / 180
 export const TILT_MAX_RADIANS = 20 * Math.PI / 180
 export const TILT_SMOOTHING_MS = 80
-export const TILT_STALE_MS = 500
-
-const MIN_SCREEN_PLANE_RATIO = 0.2
-
-export interface DeviceGravitySample {
-  x?: number | null
-  y?: number | null
-  z?: number | null
-}
 
 export interface GravityVector {
   x: number
   y: number
-}
-
-export type TiltXDirection = -1 | 1
-
-export const mapGravitySampleToTilt = (
-  sample: DeviceGravitySample,
-  xDirection: TiltXDirection = 1,
-): number | null => {
-  const values = [sample.x, sample.y, sample.z]
-  if (!values.every(value => typeof value === 'number' && Number.isFinite(value))) return null
-  const x = Number(sample.x) * xDirection
-  const y = Number(sample.y)
-  const z = Number(sample.z)
-  const magnitude = Math.hypot(x, y, z)
-  const screenPlane = Math.hypot(x, y)
-  if (magnitude === 0 || y <= 0 || screenPlane / magnitude < MIN_SCREEN_PLANE_RATIO) return null
-
-  const raw = Math.atan2(x, y)
-  const progress = Math.min(
-    1,
-    Math.max(
-      0,
-      (Math.abs(raw) - TILT_DEAD_ZONE_RADIANS)
-        / (TILT_MAX_RADIANS - TILT_DEAD_ZONE_RADIANS),
-    ),
-  )
-  return Math.sign(raw) * progress * TILT_MAX_RADIANS
 }
 
 const vectorFor = (angle: number): GravityVector => ({

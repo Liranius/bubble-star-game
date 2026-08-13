@@ -49,12 +49,15 @@ export class FusedTiltController {
   private hasGyroscope = false
   private lastAccelerationAt: number | null = null
   private lastAdvancedAt: number | null = null
+  private pendingUprightChange = false
 
   pushAcceleration(sample: DeviceGravitySample, at: number): boolean {
     const measuredAngle = gravityAngle(sample)
     if (measuredAngle === null || !Number.isFinite(at)) return false
     if (this.isTimestampRegression(at)) {
+      const changed = this.state !== 'upright'
       this.reset()
+      this.pendingUprightChange = changed
       return false
     }
 
@@ -78,7 +81,9 @@ export class FusedTiltController {
   pushGyroscope(zRadiansPerSecond: number, at: number): boolean {
     if (!Number.isFinite(zRadiansPerSecond) || !Number.isFinite(at)) return false
     if (this.isTimestampRegression(at)) {
+      const changed = this.state !== 'upright'
       this.reset()
+      this.pendingUprightChange = changed
       return false
     }
 
@@ -98,7 +103,9 @@ export class FusedTiltController {
     }
     if (!this.hasAcceleration || this.lastAccelerationAt === null) {
       this.lastAdvancedAt = at
-      return this.result(false)
+      const changed = this.pendingUprightChange
+      this.pendingUprightChange = false
+      return this.result(changed)
     }
 
     this.predictTo(at)
@@ -123,6 +130,7 @@ export class FusedTiltController {
     this.hasGyroscope = false
     this.lastAccelerationAt = null
     this.lastAdvancedAt = null
+    this.pendingUprightChange = false
   }
 
   private predictTo(at: number): void {
