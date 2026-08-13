@@ -3,8 +3,11 @@ import {
   BUBBLE_STAR_DESIGN_WIDTH,
 } from '../game/BubbleStarEngine'
 import { drawBubbleStarBoard } from '../game/BubbleStarBoardRenderer'
+import {
+  directBubbleStarPainter,
+  type BubbleStarPainter,
+} from '../game/BubbleStarPainter'
 import type { Canvas2D } from '../game/canvas2d'
-import { drawBubbleStar } from '../game/starDrawing'
 import { getStarTier } from '../game/starConfig'
 import {
   clipRoundedRect,
@@ -142,6 +145,10 @@ const drawOption = (
 }
 
 export class MiniGameRenderer {
+  constructor(
+    private readonly bubblePainter: BubbleStarPainter = directBubbleStarPainter,
+  ) {}
+
   render(context: Canvas2D, view: MiniGameView): void {
     const { viewport } = view.layout
     context.clearRect(viewport.x, viewport.y, viewport.width, viewport.height)
@@ -252,7 +259,7 @@ export class MiniGameRenderer {
         board.width / BUBBLE_STAR_DESIGN_WIDTH,
         board.height / BUBBLE_STAR_DESIGN_HEIGHT,
       )
-      drawBubbleStarBoard(context, view.snapshot)
+      drawBubbleStarBoard(context, view.snapshot, this.bubblePainter)
       context.restore()
     }
 
@@ -318,7 +325,15 @@ export class MiniGameRenderer {
 
     context.save()
     if (revealing) context.translate(0, -diameter * (1 - progress))
-    drawBubbleStar(context, centerX(pipe), restingY, view.nextStar, 0, 1, pipeScale)
+    this.bubblePainter.drawComplete(
+      context,
+      centerX(pipe),
+      restingY,
+      view.nextStar,
+      0,
+      1,
+      pipeScale,
+    )
     context.restore()
   }
 
