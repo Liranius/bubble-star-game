@@ -34,6 +34,7 @@ const createContext = () => ({
   ellipse: vi.fn(),
   clearRect: vi.fn(),
   fillRect: vi.fn(),
+  drawImage: vi.fn(),
   fill: vi.fn(),
   stroke: vi.fn(),
   setLineDash: vi.fn(),
@@ -47,9 +48,13 @@ const createContext = () => ({
 const createWxHarness = () => {
   const values = new Map<string, unknown>()
   const context = createContext()
+  const atlasContext = createContext()
   const canvas = { width: 0, height: 0, getContext: vi.fn(() => context) }
+  const atlasCanvas = { width: 0, height: 0, getContext: vi.fn(() => atlasContext) }
   const raw = {
-    createCanvas: vi.fn(() => canvas),
+    createCanvas: vi.fn()
+      .mockReturnValueOnce(canvas)
+      .mockReturnValueOnce(atlasCanvas),
     getWindowInfo: vi.fn(() => ({
       windowWidth: 390,
       windowHeight: 844,

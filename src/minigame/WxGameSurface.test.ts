@@ -1,13 +1,43 @@
 import { describe, expect, it, vi } from 'vitest'
+import { directBubbleStarPainter } from '../game/BubbleStarPainter'
+import type { Canvas2D } from '../game/canvas2d'
 import type { MiniGameTouch } from './MiniGameApp'
+import type { MiniGameView } from './MiniGameRenderer'
 import { WxGameSurface } from './WxGameSurface'
 import type { WxApi } from './wxApi'
 
-const createContext = () => ({
+const createContext = (): Canvas2D => ({
+  fillStyle: '',
+  font: '',
+  globalAlpha: 1,
+  lineJoin: '',
+  lineWidth: 1,
+  shadowBlur: 0,
+  shadowColor: '',
+  strokeStyle: '',
+  textAlign: '',
+  textBaseline: '',
+  save: vi.fn(),
+  restore: vi.fn(),
   setTransform: vi.fn(),
+  translate: vi.fn(),
+  scale: vi.fn(),
+  rotate: vi.fn(),
+  beginPath: vi.fn(),
   clearRect: vi.fn(),
   clip: vi.fn(),
+  closePath: vi.fn(),
+  moveTo: vi.fn(),
+  lineTo: vi.fn(),
   quadraticCurveTo: vi.fn(),
+  arc: vi.fn(),
+  ellipse: vi.fn(),
+  fillRect: vi.fn(),
+  drawImage: vi.fn(),
+  fill: vi.fn(),
+  stroke: vi.fn(),
+  setLineDash: vi.fn(),
+  fillText: vi.fn(),
   createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
   createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
   shadowOffsetX: 0,
@@ -15,10 +45,22 @@ const createContext = () => ({
 })
 
 const createWxMock = (pixelRatio = 3) => {
-  const context = createContext()
-  const canvas = { width: 0, height: 0, getContext: vi.fn(() => context) }
+  const screenContext = createContext()
+  const atlasContext = createContext()
+  const screenCanvas = {
+    width: 0,
+    height: 0,
+    getContext: vi.fn(() => screenContext),
+  }
+  const atlasCanvas = {
+    width: 0,
+    height: 0,
+    getContext: vi.fn(() => atlasContext),
+  }
   const wxApi = {
-    createCanvas: vi.fn(() => canvas),
+    createCanvas: vi.fn()
+      .mockReturnValueOnce(screenCanvas)
+      .mockReturnValueOnce(atlasCanvas),
     getWindowInfo: vi.fn(() => ({
       windowWidth: 390,
       windowHeight: 844,
@@ -41,8 +83,56 @@ const createWxMock = (pixelRatio = 3) => {
     offTouchCancel: vi.fn(),
     showModal: vi.fn(),
   }
-  return { canvas, context, wxApi: wxApi as unknown as WxApi, raw: wxApi }
+  return {
+    atlasCanvas,
+    atlasContext,
+    canvas: screenCanvas,
+    context: screenContext,
+    screenCanvas,
+    screenContext,
+    wxApi: wxApi as unknown as WxApi,
+    raw: wxApi,
+  }
 }
+
+const playingView = (surface: WxGameSurface): MiniGameView => ({
+  layout: surface.layout,
+  screen: 'playing',
+  settingsOpen: false,
+  gameOver: false,
+  score: 0,
+  highScore: 0,
+  scoreDisplayMode: 'current',
+  displayedScore: 0,
+  nextStar: { color: 'gold', tier: 1 },
+  nextRevealId: 0,
+  nextRevealStartedAt: null,
+  now: 100,
+  settings: { soundEnabled: true, showNext: true },
+  snapshot: {
+    now: 100,
+    currentStar: { color: 'coral', tier: 1 },
+    nextStar: { color: 'gold', tier: 1 },
+    previewX: 210,
+    waitingStarY: 72,
+    stars: [{
+      id: 1,
+      x: 120,
+      y: 240,
+      vx: 0,
+      vy: 0,
+      angle: 0,
+      angularVelocity: 0,
+      star: { color: 'coral', tier: 1 },
+    }],
+    particles: [],
+    rings: [],
+    comboFeedback: [],
+    hasDanger: false,
+    gameOver: false,
+  },
+  fatalError: null,
+})
 
 describe('WxGameSurface', () => {
   it.each([
@@ -58,8 +148,31 @@ describe('WxGameSurface', () => {
     surface.destroy()
   })
 
+  it('creates the atlas after the screen canvas and rebuilds it when DPR changes', () => {
+    const { raw, screenCanvas, atlasCanvas, wxApi } = createWxMock(3)
+    const surface = new WxGameSurface(wxApi)
+
+    expect(raw.createCanvas.mock.results.map(result => result.value)).toEqual([
+      screenCanvas,
+      atlasCanvas,
+    ])
+    expect(atlasCanvas.width).toBe(690 * 3)
+    expect(atlasCanvas.height).toBe(620 * 3)
+
+    raw.getWindowInfo.mockReturnValue({
+      windowWidth: 390,
+      windowHeight: 844,
+      pixelRatio: 2,
+      safeArea: { left: 0, top: 47, right: 390, bottom: 810 },
+    })
+    surface.resize()
+
+    expect(atlasCanvas.width).toBe(690 * 2)
+    expect(atlasCanvas.height).toBe(620 * 2)
+  })
+
   it('renders in logical pixels after applying the clamped pixel ratio', () => {
-    const { context, wxApi } = createWxMock(8)
+    const { context, raw, wxApi } = createWxMock(8)
     const renderer = { render: vi.fn() }
     const surface = new WxGameSurface(wxApi, renderer)
     const view = {} as never
@@ -69,6 +182,55 @@ describe('WxGameSurface', () => {
     expect(context.setTransform).toHaveBeenCalledWith(3, 0, 0, 3, 0, 0)
     expect(context.clearRect).toHaveBeenCalledWith(0, 0, 390, 844)
     expect(renderer.render).toHaveBeenCalledWith(context, view)
+    expect(raw.createCanvas).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    'canvas-null',
+    'canvas-throws',
+    'context-null',
+    'context-throws',
+    'screen-draw-image-missing',
+    'screen-draw-image-throws',
+  ] as const)('falls back to direct painting when the atlas path fails: %s', failure => {
+    const { atlasCanvas, raw, screenCanvas, screenContext, wxApi } = createWxMock()
+    raw.createCanvas.mockReset().mockReturnValueOnce(screenCanvas)
+    if (failure === 'canvas-null') raw.createCanvas.mockReturnValueOnce(null as never)
+    if (failure === 'canvas-throws') {
+      raw.createCanvas.mockImplementationOnce(() => { throw new Error('atlas failed') })
+    }
+    if (failure === 'context-null') {
+      raw.createCanvas.mockReturnValueOnce({
+        width: 0,
+        height: 0,
+        getContext: () => null,
+      } as never)
+    }
+    if (failure === 'context-throws') {
+      raw.createCanvas.mockReturnValueOnce({
+        width: 0,
+        height: 0,
+        getContext: () => { throw new Error('atlas context failed') },
+      } as never)
+    }
+    if (failure === 'screen-draw-image-missing' || failure === 'screen-draw-image-throws') {
+      if (failure === 'screen-draw-image-missing') screenContext.drawImage = undefined
+      else vi.mocked(screenContext.drawImage!).mockImplementationOnce(() => {
+        throw new Error('screen draw failed')
+      })
+      raw.createCanvas.mockReturnValueOnce(atlasCanvas)
+    }
+    const drawGlow = vi.spyOn(directBubbleStarPainter, 'drawGlow')
+
+    try {
+      const surface = new WxGameSurface(wxApi)
+      expect(() => surface.render(playingView(surface))).not.toThrow()
+
+      expect(drawGlow).toHaveBeenCalled()
+      expect(raw.showModal).not.toHaveBeenCalled()
+    } finally {
+      drawGlow.mockRestore()
+    }
   })
 
   it('adapts touches and removes the exact registered callback identities', () => {
@@ -101,6 +263,7 @@ describe('WxGameSurface', () => {
     'shows one modal and throws when %s is unavailable',
     missing => {
     const { raw, wxApi } = createWxMock()
+    raw.createCanvas.mockReset()
     if (missing === 'canvas') raw.createCanvas.mockReturnValueOnce(undefined as never)
     if (missing === 'canvas-throws') {
       raw.createCanvas.mockImplementationOnce(() => { throw new Error('factory failed') })

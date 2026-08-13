@@ -299,6 +299,66 @@ const matchingRestoreIndex = (operations: string[], saveIndex: number): number =
 }
 
 describe('MiniGameRenderer', () => {
+  it('uses one injected painter for board stars, the waiting star, and the pipe preview', () => {
+    const { context } = createRecordingContext()
+    const painter = {
+      drawGlow: vi.fn(),
+      drawEntity: vi.fn(),
+      drawComplete: vi.fn(),
+    }
+    const boardStar = {
+      id: 1,
+      x: 120,
+      y: 240,
+      vx: 0,
+      vy: 0,
+      angle: 0.25,
+      angularVelocity: 0,
+      star: { color: 'coral' as const, tier: 1 as const },
+    }
+
+    new MiniGameRenderer(painter).render(context, view({
+      screen: 'playing',
+      snapshot: { ...snapshot, stars: [boardStar] },
+      settings: { soundEnabled: true, showNext: true },
+    }))
+
+    expect(painter.drawGlow).toHaveBeenCalledWith(
+      expect.anything(),
+      boardStar.x,
+      boardStar.y,
+      boardStar.star,
+      1,
+      1,
+    )
+    expect(painter.drawEntity).toHaveBeenCalledWith(
+      expect.anything(),
+      boardStar.x,
+      boardStar.y,
+      boardStar.star,
+      boardStar.angle,
+      1,
+      1,
+    )
+    expect(painter.drawComplete).toHaveBeenCalledWith(
+      expect.anything(),
+      snapshot.previewX,
+      snapshot.waitingStarY,
+      snapshot.currentStar,
+      0,
+      0.78,
+    )
+    expect(painter.drawComplete).toHaveBeenCalledWith(
+      expect.anything(),
+      layout.pipe.x + layout.pipe.width / 2,
+      expect.any(Number),
+      expect.any(Object),
+      0,
+      1,
+      expect.any(Number),
+    )
+  })
+
   it('layers two radial accents over the cream page background', () => {
     const { context, recording } = createRecordingContext()
     new MiniGameRenderer().render(context, view())
