@@ -3,7 +3,6 @@ export const MINIGAME_TILT_EXIT_RADIANS = 3 * Math.PI / 180
 export const MINIGAME_TILT_TARGET_RADIANS = 15 * Math.PI / 180
 export const GRAVITY_FILTER_TIME_CONSTANT_MS = 120
 
-const ANGLE_EPSILON = 1e-12
 const MIN_VECTOR_LENGTH = 1e-6
 
 export type MiniGameTiltState = 'left' | 'upright' | 'right'
@@ -32,8 +31,8 @@ export class ThreeStateTiltMapper {
   pushAngle(angleRadians: number): MiniGameTiltResult {
     if (!Number.isFinite(angleRadians)) return this.result(false)
     let next = this.state
-    if (angleRadians <= -MINIGAME_TILT_ENTRY_RADIANS + ANGLE_EPSILON) next = 'left'
-    else if (angleRadians >= MINIGAME_TILT_ENTRY_RADIANS - ANGLE_EPSILON) next = 'right'
+    if (angleRadians <= -MINIGAME_TILT_ENTRY_RADIANS) next = 'left'
+    else if (angleRadians >= MINIGAME_TILT_ENTRY_RADIANS) next = 'right'
     else if (
       angleRadians > -MINIGAME_TILT_EXIT_RADIANS
       && angleRadians < MINIGAME_TILT_EXIT_RADIANS

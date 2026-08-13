@@ -21,6 +21,18 @@ describe('ThreeStateTiltMapper', () => {
     })
   })
 
+  it.each([
+    [-4.99999999999, 'upright'],
+    [4.99999999999, 'upright'],
+  ] as const)('does not enter a side just inside the exact threshold at %s°', (input, state) => {
+    const mapper = new ThreeStateTiltMapper()
+    expect(mapper.pushAngle(radians(input))).toEqual({
+      angle: 0,
+      state,
+      changed: false,
+    })
+  })
+
   it('holds a side through the dead band and exits only strictly inside ±3°', () => {
     const mapper = new ThreeStateTiltMapper()
     expect(mapper.pushAngle(radians(-6)).state).toBe('left')
