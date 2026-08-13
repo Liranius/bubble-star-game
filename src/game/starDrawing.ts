@@ -132,18 +132,16 @@ export const drawBubbleStarGlow = (
   context.restore()
 }
 
-export const drawBubbleStarEntity = (
+export const drawBubbleStarShell = (
   context: Canvas2D,
   x: number,
   y: number,
   star: StarKind,
-  angle: number,
   alpha = 1,
   scale = 1,
 ): void => {
   const color = getStarColor(star.color)
   const { radius } = getStarTier(star.tier)
-  const starRadius = radius * STAR_RADIUS_RATIOS[star.tier]
 
   context.save()
   context.translate(x, y)
@@ -182,8 +180,31 @@ export const drawBubbleStarEntity = (
   context.stroke()
   context.restore()
 
+  if (star.tier === 3) {
+    context.fillStyle = color.highlight
+    drawSparkles(context, radius, alpha)
+  }
+  context.restore()
+}
+
+export const drawBubbleStarGlyph = (
+  context: Canvas2D,
+  x: number,
+  y: number,
+  star: StarKind,
+  angle: number,
+  alpha = 1,
+  scale = 1,
+): void => {
+  const color = getStarColor(star.color)
+  const { radius } = getStarTier(star.tier)
+  const starRadius = radius * STAR_RADIUS_RATIOS[star.tier]
+
   context.save()
+  context.translate(x, y)
+  context.scale(scale, scale)
   context.rotate(angle)
+  context.globalAlpha = alpha
   if (star.tier === 3) {
     context.shadowColor = color.fill
     context.shadowBlur = radius * 0.28
@@ -204,12 +225,19 @@ export const drawBubbleStarEntity = (
     context.stroke()
   }
   context.restore()
+}
 
-  if (star.tier === 3) {
-    context.fillStyle = color.highlight
-    drawSparkles(context, radius, alpha)
-  }
-  context.restore()
+export const drawBubbleStarEntity = (
+  context: Canvas2D,
+  x: number,
+  y: number,
+  star: StarKind,
+  angle: number,
+  alpha = 1,
+  scale = 1,
+): void => {
+  drawBubbleStarShell(context, x, y, star, alpha, scale)
+  drawBubbleStarGlyph(context, x, y, star, angle, alpha, scale)
 }
 
 export const drawBubbleStar = (

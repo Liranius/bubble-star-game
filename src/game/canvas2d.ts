@@ -48,6 +48,17 @@ export interface Canvas2D {
   ): void
   clearRect(x: number, y: number, width: number, height: number): void
   fillRect(x: number, y: number, width: number, height: number): void
+  drawImage?(
+    image: unknown,
+    sourceX: number,
+    sourceY: number,
+    sourceWidth: number,
+    sourceHeight: number,
+    destinationX: number,
+    destinationY: number,
+    destinationWidth: number,
+    destinationHeight: number,
+  ): void
   fill(): void
   stroke(): void
   setLineDash(segments: number[]): void
