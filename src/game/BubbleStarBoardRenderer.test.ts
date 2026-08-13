@@ -132,6 +132,26 @@ const snapshot = (): BubbleStarSnapshot => ({
 })
 
 describe('drawBubbleStarBoard', () => {
+  it('paints every glow before every entity and completes the waiting star last', () => {
+    const context = createRecordingContext()
+    const calls: string[] = []
+    const painter = {
+      drawGlow: vi.fn(() => calls.push('glow')),
+      drawEntity: vi.fn(() => calls.push('entity')),
+      drawComplete: vi.fn(() => calls.push('complete')),
+    }
+
+    drawBubbleStarBoard(context, {
+      ...snapshot(),
+      stars: [
+        { id: 1, x: 100, y: 200, angle: 0, star: { color: 'coral', tier: 1 } },
+        { id: 2, x: 160, y: 200, angle: 0, star: { color: 'mint', tier: 1 } },
+      ],
+    }, painter)
+
+    expect(calls).toEqual(['glow', 'glow', 'entity', 'entity', 'complete'])
+  })
+
   it('draws the board entirely in design coordinates', () => {
     const context = createRecordingContext()
 
