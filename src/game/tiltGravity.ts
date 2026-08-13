@@ -1,7 +1,7 @@
 export const BASE_GRAVITY = 1.05
 export const TILT_DEAD_ZONE_RADIANS = 5 * Math.PI / 180
-export const TILT_MAX_RADIANS = 30 * Math.PI / 180
-export const TILT_SMOOTHING_MS = 120
+export const TILT_MAX_RADIANS = 20 * Math.PI / 180
+export const TILT_SMOOTHING_MS = 80
 export const TILT_STALE_MS = 500
 
 const MIN_SCREEN_PLANE_RATIO = 0.2
@@ -75,11 +75,8 @@ export class TiltGravityController {
     }
     const elapsed = now - this.lastAdvancedAt
     this.lastAdvancedAt = now
-    const target = this.lastSampleAt !== null && now - this.lastSampleAt < TILT_STALE_MS
-      ? this.targetAngle
-      : 0
     const alpha = 1 - Math.exp(-elapsed / TILT_SMOOTHING_MS)
-    this.currentAngle += (target - this.currentAngle) * alpha
+    this.currentAngle += (this.targetAngle - this.currentAngle) * alpha
     return vectorFor(this.currentAngle)
   }
 

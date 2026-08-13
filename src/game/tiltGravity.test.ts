@@ -3,59 +3,27 @@ import {
   BASE_GRAVITY,
   TILT_MAX_RADIANS,
   TILT_SMOOTHING_MS,
-  TILT_STALE_MS,
   TiltGravityController,
-  mapGravitySampleToTilt,
 } from './tiltGravity'
 
 const radians = (degrees: number) => degrees * Math.PI / 180
-const gravitySample = (degrees: number) => ({
-  x: Math.sin(radians(degrees)) * 9.80665,
-  y: Math.cos(radians(degrees)) * 9.80665,
-  z: 0,
-})
-
-describe('mapGravitySampleToTilt', () => {
-  it.each([
-    [0, 0],
-    [5, 0],
-    [-5, 0],
-    [17.5, 15],
-    [-17.5, -15],
-    [30, 30],
-    [-30, -30],
-    [45, 30],
-    [-45, -30],
-  ])('maps %s° to an effective %s°', (input, expected) => {
-    expect(mapGravitySampleToTilt(gravitySample(input)))
-      .toBeCloseTo(radians(expected), 6)
-  })
-
-  it('supports an explicit host x-axis direction adapter', () => {
-    expect(mapGravitySampleToTilt(gravitySample(30), -1))
-      .toBeCloseTo(-TILT_MAX_RADIANS, 6)
-  })
-
-  it.each([
-    [{ x: null, y: 1, z: 0 }],
-    [{ x: 0, y: Number.NaN, z: 0 }],
-    [{ x: 0, y: 1, z: undefined }],
-    [{ x: 0, y: -1, z: 0 }],
-    [{ x: 0.01, y: 0.01, z: 9.8 }],
-  ])('rejects unreliable sample %#', sample => {
-    expect(mapGravitySampleToTilt(sample)).toBeNull()
-  })
-
-  it('keeps the declared base gravity unchanged', () => {
-    expect(BASE_GRAVITY).toBe(1.05)
-  })
-})
 
 const expectMagnitude = (vector: { x: number; y: number }) => {
   expect(Math.hypot(vector.x, vector.y)).toBeCloseTo(BASE_GRAVITY, 8)
 }
 
 describe('TiltGravityController', () => {
+  it('keeps the declared base gravity unchanged and clamps targets to 20°', () => {
+    const controller = new TiltGravityController()
+    controller.advance(0)
+    controller.setTarget(radians(90), 0)
+    const vector = controller.advance(10_000)
+
+    expect(BASE_GRAVITY).toBe(1.05)
+    expect(TILT_MAX_RADIANS).toBeCloseTo(radians(20), 10)
+    expect(vector.x).toBeCloseTo(BASE_GRAVITY * Math.sin(radians(20)), 8)
+  })
+
   it('smooths by elapsed time and preserves gravity magnitude', () => {
     const controller = new TiltGravityController()
     controller.advance(0)
@@ -79,26 +47,16 @@ describe('TiltGravityController', () => {
     expect(run([30, 60, 90, 120]).x).toBeCloseTo(run([120]).x, 8)
   })
 
-  it('smoothly returns upright after exactly 500ms without a valid target', () => {
+  it('holds a discrete target until another state or reset is supplied', () => {
     const controller = new TiltGravityController()
     controller.advance(0)
     controller.setTarget(TILT_MAX_RADIANS, 0)
-    const tilted = controller.advance(499)
-    const returning = controller.advance(TILT_STALE_MS + TILT_SMOOTHING_MS)
-    expect(tilted.x).toBeGreaterThan(0)
-    expect(returning.x).toBeGreaterThanOrEqual(0)
-    expect(returning.x).toBeLessThan(tilted.x)
-    expectMagnitude(returning)
-  })
+    const settled = controller.advance(10_000)
+    const stillTilted = controller.advance(20_000)
 
-  it('ignores invalid targets without refreshing the 500ms deadline', () => {
-    const controller = new TiltGravityController()
-    controller.advance(0)
-    controller.setTarget(TILT_MAX_RADIANS, 0)
-    expect(controller.setTarget(Number.NaN, 490)).toBe(false)
-    const beforeReturn = controller.advance(499)
-    const afterReturn = controller.advance(620)
-    expect(afterReturn.x).toBeLessThan(beforeReturn.x)
+    expect(stillTilted.x).toBeCloseTo(settled.x, 8)
+    expect(stillTilted.y).toBeCloseTo(settled.y, 8)
+    expectMagnitude(stillTilted)
   })
 
   it('resets immediately to upright and resets on timestamp regression', () => {
