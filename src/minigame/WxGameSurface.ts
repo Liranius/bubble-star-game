@@ -1,4 +1,6 @@
+import { directBubbleStarPainter } from '../game/BubbleStarPainter'
 import type { Canvas2D } from '../game/canvas2d'
+import { CachedBubbleStarPainter } from './CachedBubbleStarPainter'
 import { calculateMiniGameLayout, type MiniGameLayout } from './layout'
 import type { MiniGameTouch } from './MiniGameApp'
 import { MiniGameRenderer, type MiniGameView } from './MiniGameRenderer'
@@ -43,6 +45,8 @@ export class WxGameSurface {
   readonly context: Canvas2D
   layout: MiniGameLayout
 
+  private readonly renderer: RendererPort
+  private cachedPainter: CachedBubbleStarPainter | null = null
   private pixelRatio = 1
   private logicalWidth = 0
   private logicalHeight = 0
@@ -57,7 +61,7 @@ export class WxGameSurface {
 
   constructor(
     private readonly wxApi: WxApi,
-    private readonly renderer: RendererPort = new MiniGameRenderer(),
+    renderer?: RendererPort,
   ) {
     let canvas: MiniGameCanvas | undefined
     try {
@@ -84,6 +88,22 @@ export class WxGameSurface {
       menuButton: { left: 0, top: 0, right: 0, bottom: 0 },
     })
     this.resize()
+
+    if (renderer) {
+      this.renderer = renderer
+      return
+    }
+
+    try {
+      const atlasCanvas = wxApi.createCanvas()
+      if (!atlasCanvas) throw new Error('Atlas canvas unavailable')
+      const cachedPainter = new CachedBubbleStarPainter(atlasCanvas, this.pixelRatio)
+      if (!cachedPainter.isUsable()) throw new Error('Bubble atlas unavailable')
+      this.cachedPainter = cachedPainter
+      this.renderer = new MiniGameRenderer(cachedPainter)
+    } catch {
+      this.renderer = new MiniGameRenderer(directBubbleStarPainter)
+    }
   }
 
   resize(): void {
@@ -115,6 +135,7 @@ export class WxGameSurface {
       safeArea,
       menuButton,
     })
+    this.cachedPainter?.rebuild(this.pixelRatio)
   }
 
   subscribeTouches(handlers: TouchHandlers): void {
