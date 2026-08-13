@@ -37,7 +37,7 @@ const matter = vi.hoisted(() => {
           positionIterations: 6,
           world: { bodies: [] as unknown[] },
         })),
-        update: vi.fn((engine: { gravity: { x: number; y: number } }) => {
+        update: vi.fn((engine: { gravity: { x: number; y: number } }, _delta?: number) => {
           state.updateGravities.push({ ...engine.gravity })
         }),
         clear: vi.fn(),
