@@ -108,7 +108,6 @@ const createHarness = ({
       movePreview: vi.fn(),
       dropAt: vi.fn(() => true),
       swapCurrentAndNext: vi.fn(() => true),
-      shake: vi.fn(() => true),
       setGravityTilt: vi.fn(() => true),
       resetGravityTilt: vi.fn(),
       setPreviewEnabled: vi.fn(),
@@ -132,7 +131,7 @@ const createHarness = ({
     return id
   })
   const cancelFrame = vi.fn((id: number) => frameCallbacks.delete(id))
-  const setShakeEnabled = vi.fn()
+  const setTiltEnabled = vi.fn()
   const dependencies = {
     storage,
     engineFactory,
@@ -141,7 +140,7 @@ const createHarness = ({
     cancelFrame,
     audio,
     render,
-    setShakeEnabled,
+    setTiltEnabled,
   }
   const app = new MiniGameApp(layout, dependencies)
 
@@ -161,7 +160,7 @@ const createHarness = ({
     layout,
     render,
     requestFrame,
-    setShakeEnabled,
+    setTiltEnabled,
     storage,
     values,
     setNow(value: number) {
@@ -421,10 +420,10 @@ describe('MiniGameApp', () => {
     expect(harness.engines[0].setPaused).toHaveBeenLastCalledWith(true, 180)
   })
 
-  it('enables shake only while an active game can accept input', () => {
+  it('enables tilt only while an active game can accept input', () => {
     const harness = createHarness({ hasStarted: false })
     harness.app.start()
-    expect(harness.setShakeEnabled.mock.calls).toEqual([[false]])
+    expect(harness.setTiltEnabled.mock.calls).toEqual([[false]])
 
     harness.tap(layout.startButton)
     harness.tap(layout.settingsButton, 2)
@@ -436,7 +435,7 @@ describe('MiniGameApp', () => {
     harness.tap(layout.restartButton, 4)
     harness.app.destroy()
 
-    expect(harness.setShakeEnabled.mock.calls).toEqual([
+    expect(harness.setTiltEnabled.mock.calls).toEqual([
       [false],
       [true],
       [false],

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import gameSource from './game.ts?raw'
 import lifecycleSource from './WxLifecycle.ts?raw'
-import shakeInputSource from './WxShakeInput.ts?raw'
+import tiltInputSource from './WxTiltInput.ts?raw'
 import startMiniGameSource from './startMiniGame.ts?raw'
 import surfaceSource from './WxGameSurface.ts?raw'
 import toneAudioSource from './WxToneAudio.ts?raw'
@@ -42,7 +42,7 @@ describe('WeChat mini-game composition root', () => {
     const injectableSources = [
       surfaceSource,
       toneAudioSource,
-      shakeInputSource,
+      tiltInputSource,
       lifecycleSource,
       startMiniGameSource,
     ]
@@ -54,5 +54,7 @@ describe('WeChat mini-game composition root', () => {
     expect(gameSource).toContain('Object.create(wx)')
     expect(gameSource).toContain('startMiniGame(wxApi)')
     expect(gameSource).not.toMatch(/(?:from|import\s*\()\s*['"]minigame-api-typings/)
+    expect(startMiniGameSource).not.toContain(['Wx', 'Shake', 'Input'].join(''))
+    expect(startMiniGameSource).not.toContain(['set', 'Shake', 'Enabled'].join(''))
   })
 })

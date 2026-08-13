@@ -1,4 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  BubbleStarEngine,
+  type BubbleStarEngineEvents,
+} from '../game/BubbleStarEngine'
 import { calculateMiniGameLayout } from './layout'
 import { startMiniGame } from './startMiniGame'
 import type { WxApi } from './wxApi'
@@ -87,8 +91,14 @@ const createWxHarness = () => {
 }
 
 describe('startMiniGame', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('starts after sizing the first layout and fully cleans up every runtime registration', () => {
     const { canvas, raw, wxApi } = createWxHarness()
+    const resetGravityTilt = vi.spyOn(BubbleStarEngine.prototype, 'resetGravityTilt')
+    const destroyEngine = vi.spyOn(BubbleStarEngine.prototype, 'destroy')
     const handle = startMiniGame(wxApi)
 
     expect(canvas).toMatchObject({ width: 1170, height: 2532 })
@@ -126,6 +136,63 @@ describe('startMiniGame', () => {
     expect(raw.offShow).toHaveBeenCalledWith(raw.onShow.mock.calls[0][0])
     expect(raw.offWindowResize).toHaveBeenCalledWith(raw.onWindowResize.mock.calls[0][0])
     expect(raw.stopAccelerometer).toHaveBeenCalledTimes(1)
+    expect(resetGravityTilt.mock.invocationCallOrder[0]).toBeLessThan(
+      destroyEngine.mock.invocationCallOrder[0],
+    )
+  })
+
+  it('routes tilt and reset to the current engine across a restart', () => {
+    const { raw, wxApi } = createWxHarness()
+    let now = 123
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const startEngine = vi.spyOn(BubbleStarEngine.prototype, 'start')
+    const setGravityTilt = vi.spyOn(BubbleStarEngine.prototype, 'setGravityTilt')
+    const resetGravityTilt = vi.spyOn(BubbleStarEngine.prototype, 'resetGravityTilt')
+    const handle = startMiniGame(wxApi)
+    const layout = calculateMiniGameLayout({
+      width: 390,
+      height: 844,
+      pixelRatio: 3,
+      safeArea: { left: 0, top: 47, right: 390, bottom: 810 },
+      menuButton: { left: 296, top: 52, right: 383, bottom: 84 },
+    })
+    const tap = (region: { x: number; y: number; width: number; height: number }) => {
+      const touch = {
+        identifier: 1,
+        clientX: region.x + region.width / 2,
+        clientY: region.y + region.height / 2,
+      }
+      raw.onTouchStart.mock.calls[0][0]({ changedTouches: [touch] })
+      raw.onTouchEnd.mock.calls[0][0]({ changedTouches: [touch] })
+    }
+
+    tap(layout.startButton)
+    const firstEngine = startEngine.mock.instances[0] as BubbleStarEngine
+    raw.onAccelerometerChange.mock.calls[0][0]({
+      x: 0.5,
+      y: Math.sqrt(0.75),
+      z: 0,
+    })
+    expect(setGravityTilt).toHaveBeenNthCalledWith(1, Math.PI / 6, 123)
+    expect(setGravityTilt.mock.contexts[0]).toBe(firstEngine)
+
+    ;(firstEngine as unknown as { events: BubbleStarEngineEvents }).events.onGameOver()
+    tap(layout.restartButton)
+    const secondEngine = startEngine.mock.instances[1] as BubbleStarEngine
+    now = 456
+    raw.onAccelerometerChange.mock.calls.at(-1)![0]({
+      x: -0.5,
+      y: Math.sqrt(0.75),
+      z: 0,
+    })
+    expect(setGravityTilt).toHaveBeenNthCalledWith(2, -Math.PI / 6, 456)
+    expect(setGravityTilt.mock.contexts[1]).toBe(secondEngine)
+
+    resetGravityTilt.mockClear()
+    raw.onHide.mock.calls[0][0]()
+    expect(resetGravityTilt).toHaveBeenCalledTimes(2)
+    expect(resetGravityTilt.mock.contexts).toEqual([secondEngine, secondEngine])
+    handle.destroy()
   })
 
   it('cleans up partial composition when lifecycle registration throws', () => {

@@ -3,7 +3,7 @@ import { createWxStorage } from './wxStorage'
 import { MiniGameApp } from './MiniGameApp'
 import { WxGameSurface } from './WxGameSurface'
 import { WxLifecycle } from './WxLifecycle'
-import { WxShakeInput } from './WxShakeInput'
+import { WxTiltInput } from './WxTiltInput'
 import { WxToneAudio } from './WxToneAudio'
 import type { WxApi } from './wxApi'
 
@@ -15,7 +15,7 @@ export const startMiniGame = (wxApi: WxApi): MiniGameRuntimeHandle => {
   let surface: WxGameSurface | null = null
   let audio: WxToneAudio | null = null
   let app: MiniGameApp | null = null
-  let shake: WxShakeInput | null = null
+  let tilt: WxTiltInput | null = null
   let lifecycle: WxLifecycle | null = null
   let currentEngine: BubbleStarEnginePort | null = null
   let destroyed = false
@@ -24,7 +24,7 @@ export const startMiniGame = (wxApi: WxApi): MiniGameRuntimeHandle => {
     if (destroyed) return
     destroyed = true
     lifecycle?.destroy()
-    shake?.destroy()
+    tilt?.destroy()
     surface?.destroy()
     app?.destroy()
   }
@@ -32,9 +32,11 @@ export const startMiniGame = (wxApi: WxApi): MiniGameRuntimeHandle => {
   try {
     surface = new WxGameSurface(wxApi)
     audio = new WxToneAudio(wxApi)
-    shake = new WxShakeInput(wxApi, command => {
-      currentEngine?.shake(command.direction, command.strength)
-    })
+    tilt = new WxTiltInput(
+      wxApi,
+      (tiltRadians, at) => currentEngine?.setGravityTilt(tiltRadians, at),
+      () => currentEngine?.resetGravityTilt(),
+    )
     app = new MiniGameApp(surface.layout, {
       storage: createWxStorage(wxApi),
       engineFactory: events => {
@@ -47,7 +49,7 @@ export const startMiniGame = (wxApi: WxApi): MiniGameRuntimeHandle => {
       cancelFrame: id => wxApi.cancelAnimationFrame(id),
       audio,
       render: view => surface?.render(view),
-      setShakeEnabled: enabled => shake?.setEnabled(enabled),
+      setTiltEnabled: enabled => tilt?.setEnabled(enabled),
     })
     lifecycle = new WxLifecycle(wxApi, app, surface)
     surface.subscribeTouches({

@@ -1,10 +1,7 @@
-import { ShakeDetector, type ShakeCommand } from '../game/shakeDetection'
+import { mapGravitySampleToTilt } from '../game/tiltGravity'
 import type { WxApi } from './wxApi'
 
-const STANDARD_GRAVITY = 9.80665
-
-export class WxShakeInput {
-  private readonly detector = new ShakeDetector()
+export class WxTiltInput {
   private enabled = false
   private destroyed = false
   private enableGeneration = 0
@@ -17,7 +14,8 @@ export class WxShakeInput {
       | 'startAccelerometer'
       | 'stopAccelerometer'
     >,
-    private readonly onShake: (command: ShakeCommand) => void,
+    private readonly onTilt: (tiltRadians: number, at: number) => void,
+    private readonly onReset: () => void,
     private readonly now: () => number = Date.now,
   ) {}
 
@@ -49,27 +47,22 @@ export class WxShakeInput {
   }
 
   private disable(): void {
-    const wasEnabled = this.enabled
+    if (!this.enabled) return
     this.enableGeneration += 1
     this.enabled = false
-    if (wasEnabled) {
-      try {
-        this.wxApi.offAccelerometerChange(
-          this.handleSample as unknown as Parameters<WxApi['offAccelerometerChange']>[0],
-        )
-      } catch { /* best effort */ }
-      try { this.wxApi.stopAccelerometer() } catch { /* best effort */ }
-    }
-    this.detector.reset()
+    try {
+      this.wxApi.offAccelerometerChange(
+        this.handleSample as unknown as Parameters<WxApi['offAccelerometerChange']>[0],
+      )
+    } catch { /* best effort */ }
+    try { this.wxApi.stopAccelerometer() } catch { /* best effort */ }
+    this.onReset()
   }
 
-  private readonly handleSample = (sample: { x: number }): void => {
+  private readonly handleSample = (sample: { x: number; y: number; z: number }): void => {
     if (!this.enabled || this.destroyed) return
-    const command = this.detector.push(
-      { gravityX: sample.x * STANDARD_GRAVITY },
-      this.now(),
-    )
-    if (command) this.onShake(command)
+    const tilt = mapGravitySampleToTilt(sample, 1)
+    if (tilt !== null) this.onTilt(tilt, this.now())
   }
 
   private handleFailure(generation: number): void {
