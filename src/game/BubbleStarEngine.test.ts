@@ -32,7 +32,11 @@ const matter = vi.hoisted(() => {
         allBodies: vi.fn((world: { bodies: unknown[] }) => world.bodies),
       },
       Engine: {
-        create: vi.fn(() => ({ gravity: { x: 0, y: 0 }, world: { bodies: [] as unknown[] } })),
+        create: vi.fn(() => ({
+          gravity: { x: 0, y: 0 },
+          positionIterations: 6,
+          world: { bodies: [] as unknown[] },
+        })),
         update: vi.fn((engine: { gravity: { x: number; y: number } }) => {
           state.updateGravities.push({ ...engine.gravity })
         }),
@@ -121,6 +125,7 @@ describe('BubbleStarEngine', () => {
     engine.start(now)
     const matterEngine = matter.api.Engine.create.mock.results.at(-1)?.value as {
       gravity: { x: number; y: number }
+      positionIterations: number
       world: { bodies: unknown[] }
     }
     return { engine, events, matterEngine }
@@ -165,6 +170,30 @@ describe('BubbleStarEngine', () => {
     expect(Math.hypot(matterEngine.gravity.x, matterEngine.gravity.y)).toBeCloseTo(1.05)
     expect(matter.state.updateGravities.at(-1)).toEqual(matterEngine.gravity)
     expect(matter.api.Engine.update).toHaveBeenCalled()
+  })
+
+  it('runs fixed 60 Hz physics steps and carries fractional host-frame time', () => {
+    const { engine } = startEngine({ now: 0 })
+
+    engine.step(10)
+    expect(matter.api.Engine.update).not.toHaveBeenCalled()
+
+    engine.step(20)
+    expect(matter.api.Engine.update).toHaveBeenCalledOnce()
+    expect(matter.api.Engine.update).toHaveBeenLastCalledWith(expect.anything(), 1000 / 60)
+  })
+
+  it('limits a slow host frame to two fixed physics substeps', () => {
+    const { engine, matterEngine } = startEngine({ now: 0 })
+
+    engine.step(1_000)
+
+    expect(matterEngine.positionIterations).toBe(8)
+    expect(matter.api.Engine.update).toHaveBeenCalledTimes(2)
+    expect(matter.api.Engine.update.mock.calls.map(([, delta]) => delta)).toEqual([
+      1000 / 60,
+      1000 / 60,
+    ])
   })
 
   it('rejects tilt updates outside the active lifecycle', () => {
@@ -484,9 +513,9 @@ describe('BubbleStarEngine', () => {
     expect(engine.dropAt(210, 12_000)).toBe(false)
 
     engine.setPaused(false, 12_000)
-    engine.step(12_016)
+    engine.step(12_017)
     expect(matter.api.Engine.update).toHaveBeenLastCalledWith(expect.anything(), 1000 / 60)
-    expect(engine.getSnapshot(12_016).now).toBe(2_016)
+    expect(engine.getSnapshot(12_017).now).toBe(2_017)
     engine.destroy()
   })
 
