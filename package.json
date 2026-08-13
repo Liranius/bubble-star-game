@@ -13,6 +13,7 @@
     "build:minigame": "npm run typecheck:minigame && npm run bundle:minigame && npm run write:minigame-config",
     "verify:web-build": "node scripts/verify-web-build.mjs dist",
     "verify:minigame-build": "node --env-file-if-exists=.env.local scripts/verify-minigame-build.mjs dist/minigame",
+    "verify:three-state-tilt": "node scripts/verify-three-state-tilt.mjs",
     "upload:minigame": "node --env-file-if-exists=.env.local scripts/upload-minigame.mjs dist/minigame",
     "build:release": "node scripts/build-release.mjs",
     "generate:pwa-assets": "pwa-assets-generator --preset minimal-2023 public/pwa-icon.svg",
