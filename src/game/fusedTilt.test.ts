@@ -111,6 +111,6 @@ describe('FusedTiltController', () => {
     expect(sample(controller, 6, 100).state).toBe('right')
 
     expect(controller.pushGyroscope(radians(10), 90)).toBe(false)
-    expect(controller.advance(90)).toMatchObject({ angle: 0, state: 'upright' })
+    expect(controller.advance(90)).toEqual({ angle: 0, state: 'upright', changed: true })
   })
 })
