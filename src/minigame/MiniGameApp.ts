@@ -138,7 +138,6 @@ export class MiniGameApp {
 
     if (action.kind === 'board') {
       this.engine?.dropAt(toBoardPoint(this.view.layout, touch).x, this.dependencies.now())
-      this.publish()
       return
     }
 
@@ -254,7 +253,6 @@ export class MiniGameApp {
           this.view.highScore = highScore
           writeHighScore(highScore, this.dependencies.storage)
         }
-        this.publish()
       },
       onNextStar: (star, reason) => {
         if (!this.isCurrentEngine(generation)) return
@@ -263,7 +261,6 @@ export class MiniGameApp {
           this.view.nextRevealId += 1
           this.view.nextRevealStartedAt = this.dependencies.now()
         }
-        this.publish()
       },
       onGameOver: () => {
         if (!this.isCurrentEngine(generation)) return
@@ -272,7 +269,6 @@ export class MiniGameApp {
         this.view.gameOver = true
         this.syncPause()
         this.syncTiltAvailability()
-        this.publish()
       },
       onSound: event => {
         if (this.isCurrentEngine(generation)) this.dependencies.audio.play(event)
