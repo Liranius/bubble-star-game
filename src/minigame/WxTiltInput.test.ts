@@ -4,6 +4,10 @@ import type { WxApi } from './wxApi'
 
 const createWxMock = () => {
   const raw = {
+    onDeviceMotionChange: vi.fn(),
+    offDeviceMotionChange: vi.fn(),
+    startDeviceMotionListening: vi.fn(),
+    stopDeviceMotionListening: vi.fn(),
     onAccelerometerChange: vi.fn(),
     offAccelerometerChange: vi.fn(),
     startAccelerometer: vi.fn(),
@@ -16,13 +20,9 @@ const createWxMock = () => {
   return { raw, wxApi: raw as unknown as WxApi }
 }
 
-// Raw WeChat coordinates observed by this host adapter: +X is right-edge-down.
 const WX_GRAVITY = {
   upright: { x: 0, y: 1, z: 0 },
-  right3: { x: 0.05233595624294383, y: 0.9986295347545738, z: 0 },
-  right5: { x: 0.08715574274765817, y: 0.9961946980917455, z: 0 },
   right6: { x: 0.10452846326765346, y: 0.9945218953682733, z: 0 },
-  right10: { x: 0.17364817766693033, y: 0.984807753012208, z: 0 },
   left6: { x: -0.10452846326765346, y: 0.9945218953682733, z: 0 },
 } as const
 
@@ -31,228 +31,162 @@ const radians = (degrees: number) => degrees * Math.PI / 180
 describe('WxTiltInput', () => {
   afterEach(() => vi.useRealTimers())
 
-  it('maps raw WeChat right-edge-down and left-edge-down poses to fixed ±20° targets', () => {
+  it('uses gamma as an absolute pose and emits fixed ±15° state changes', () => {
     const { raw, wxApi } = createWxMock()
     let now = 123
     const onTilt = vi.fn()
-    const onReset = vi.fn()
-    const input = new WxTiltInput(wxApi, onTilt, onReset, () => now)
-
+    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => now)
     input.setEnabled(true)
-    const callback = raw.onAccelerometerChange.mock.calls[0][0]
-    callback(WX_GRAVITY.right6)
+    const sample = raw.onDeviceMotionChange.mock.calls[0][0]
+    sample({ alpha: 0, beta: 0, gamma: radians(-6) })
     now = 456
-    callback(WX_GRAVITY.left6)
-
-    expect(raw.startAccelerometer).toHaveBeenCalledWith(
+    sample({ alpha: 0, beta: 0, gamma: radians(6) })
+    expect(onTilt.mock.calls).toEqual([
+      [-radians(15), 123],
+      [radians(15), 456],
+    ])
+    expect(raw.startDeviceMotionListening).toHaveBeenCalledWith(
       expect.objectContaining({ interval: 'game' }),
     )
-    expect(WX_GRAVITY.right6.x).toBeGreaterThan(0)
-    expect(onTilt.mock.calls[0][0]).toBeCloseTo(Math.PI / 9, 10)
-    expect(onTilt.mock.calls[0][1]).toBe(123)
-    expect(onTilt.mock.calls[1][0]).toBeCloseTo(-Math.PI / 9, 10)
-    expect(onTilt.mock.calls[1][1]).toBe(456)
-  })
-
-  it('emits only state changes at the ±5° entry and ±3° exit thresholds', () => {
-    const { raw, wxApi } = createWxMock()
-    const onTilt = vi.fn()
-    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => 100)
-    input.setEnabled(true)
-    const callback = raw.onAccelerometerChange.mock.calls[0][0]
-
-    callback(WX_GRAVITY.right5)
-    callback(WX_GRAVITY.right10)
-    callback(WX_GRAVITY.right3)
-    callback({ x: 0.05059294011157612, y: 0.9987190122338729, z: 0 })
-
-    expect(onTilt.mock.calls.map(([angle]) => angle)).toEqual([Math.PI / 9, 0])
-  })
-
-  it('uses raw negative gyro Z for right-edge-down prediction after acceleration anchors orientation', () => {
-    const { raw, wxApi } = createWxMock()
-    let now = 0
-    const onTilt = vi.fn()
-    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => now)
-    input.setEnabled(true)
-    const acceleration = raw.onAccelerometerChange.mock.calls[0][0]
-    const gyroscope = raw.onGyroscopeChange.mock.calls[0][0]
-
-    acceleration(WX_GRAVITY.upright)
-    gyroscope({ x: 0, y: 0, z: -radians(60) })
-    now = 100
-    gyroscope({ x: 0, y: 0, z: -radians(60) })
-
-    expect(onTilt).toHaveBeenCalledOnce()
-    expect(onTilt).toHaveBeenCalledWith(Math.PI / 9, 100)
-  })
-
-  it('never permits gyro-only input to leave upright', () => {
-    const { raw, wxApi } = createWxMock()
-    let now = 0
-    const onTilt = vi.fn()
-    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => now)
-    input.setEnabled(true)
-    const gyroscope = raw.onGyroscopeChange.mock.calls[0][0]
-
-    gyroscope({ x: 0, y: 0, z: -radians(60) })
-    now = 200
-    gyroscope({ x: 0, y: 0, z: -radians(60) })
-
-    expect(onTilt).not.toHaveBeenCalled()
-  })
-
-  it('keeps accelerometer control active when gyroscope startup fails', () => {
-    const { raw, wxApi } = createWxMock()
-    const onTilt = vi.fn()
-    const onReset = vi.fn()
-    const input = new WxTiltInput(wxApi, onTilt, onReset, () => 100)
-    input.setEnabled(true)
-    const gyroCallback = raw.onGyroscopeChange.mock.calls[0][0]
-
-    raw.startGyroscope.mock.calls[0][0].fail()
-    raw.onAccelerometerChange.mock.calls[0][0](WX_GRAVITY.right6)
-
-    expect(raw.offGyroscopeChange).toHaveBeenCalledWith(gyroCallback)
-    expect(raw.stopGyroscope).toHaveBeenCalledOnce()
-    expect(raw.stopAccelerometer).not.toHaveBeenCalled()
-    expect(onReset).not.toHaveBeenCalled()
-    expect(onTilt.mock.calls[0][0]).toBeCloseTo(Math.PI / 9, 10)
-  })
-
-  it('does not start gyroscope after a synchronous accelerometer failure callback', () => {
-    const { raw, wxApi } = createWxMock()
-    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
-    const input = new WxTiltInput(wxApi, vi.fn(), vi.fn())
-
-    input.setEnabled(true)
-
-    expect(raw.onGyroscopeChange).not.toHaveBeenCalled()
+    expect(raw.startAccelerometer).not.toHaveBeenCalled()
     expect(raw.startGyroscope).not.toHaveBeenCalled()
   })
 
-  it('clears the last gyro rate when startup failure switches to accelerometer fallback', () => {
-    const { raw, wxApi } = createWxMock()
-    let now = 0
-    const onTilt = vi.fn()
-    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => now)
-    input.setEnabled(true)
-    const acceleration = raw.onAccelerometerChange.mock.calls[0][0]
-    const gyroscope = raw.onGyroscopeChange.mock.calls[0][0]
-
-    acceleration(WX_GRAVITY.upright)
-    gyroscope({ x: 0, y: 0, z: -radians(60) })
-    now = 100
-    gyroscope({ x: 0, y: 0, z: -radians(60) })
-    expect(onTilt.mock.calls.at(-1)?.[0]).toBeCloseTo(Math.PI / 9, 10)
-
-    raw.startGyroscope.mock.calls[0][0].fail()
-    now = 300
-    acceleration(WX_GRAVITY.upright)
-
-    expect(onTilt.mock.calls.at(-1)).toEqual([0, 300])
-  })
-
-  it('returns upright when acceleration is stale for 500ms', () => {
+  it('holds a single static side sample beyond two seconds', () => {
     vi.useFakeTimers()
     const { raw, wxApi } = createWxMock()
-    let now = 0
     const onTilt = vi.fn()
-    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => now)
+    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => Date.now())
     input.setEnabled(true)
-    raw.onAccelerometerChange.mock.calls[0][0](WX_GRAVITY.right6)
-
-    now = 500
-    vi.advanceTimersByTime(500)
-
-    expect(onTilt.mock.calls.map(([angle, at]) => [angle, at])).toEqual([
-      [Math.PI / 9, 0],
-      [0, 500],
-    ])
+    raw.onDeviceMotionChange.mock.calls[0][0]({ gamma: radians(-6) })
+    vi.advanceTimersByTime(2_100)
+    expect(onTilt.mock.calls.map(([angle]) => angle)).toEqual([-radians(15)])
   })
 
-  it('ignores invalid samples and resets exactly once when disabled', () => {
+  it('falls back exactly once after device-motion startup failure', () => {
+    const { raw, wxApi } = createWxMock()
+    raw.startDeviceMotionListening.mockImplementationOnce(options => options.fail())
+    const onTilt = vi.fn()
+    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => 100)
+    input.setEnabled(true)
+    expect(raw.offDeviceMotionChange).toHaveBeenCalledWith(
+      raw.onDeviceMotionChange.mock.calls[0][0],
+    )
+    expect(raw.startAccelerometer).toHaveBeenCalledOnce()
+    raw.onAccelerometerChange.mock.calls[0][0](WX_GRAVITY.left6)
+    expect(onTilt.mock.calls[0][0]).toBeCloseTo(-radians(15), 10)
+  })
+
+  it('cleans both failed sources and resets once without failing game startup', () => {
+    const { raw, wxApi } = createWxMock()
+    raw.startDeviceMotionListening.mockImplementationOnce(options => options.fail())
+    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
+    const onReset = vi.fn()
+    const input = new WxTiltInput(wxApi, vi.fn(), onReset)
+    expect(() => input.setEnabled(true)).not.toThrow()
+    expect(raw.stopDeviceMotionListening).toHaveBeenCalledOnce()
+    expect(raw.stopAccelerometer).toHaveBeenCalledOnce()
+    expect(onReset).toHaveBeenCalledOnce()
+  })
+
+  it('does not start fallback twice when device-motion failure repeats', () => {
+    const { raw, wxApi } = createWxMock()
+    const input = new WxTiltInput(wxApi, vi.fn(), vi.fn())
+    input.setEnabled(true)
+    const failure = raw.startDeviceMotionListening.mock.calls[0][0].fail
+
+    failure()
+    failure()
+
+    expect(raw.onAccelerometerChange).toHaveBeenCalledOnce()
+    expect(raw.startAccelerometer).toHaveBeenCalledOnce()
+    expect(raw.stopDeviceMotionListening).toHaveBeenCalledOnce()
+  })
+
+  it('ignores invalid device-motion samples and resets exactly once when disabled', () => {
     const { raw, wxApi } = createWxMock()
     const onTilt = vi.fn()
     const onReset = vi.fn()
     const input = new WxTiltInput(wxApi, onTilt, onReset)
 
     input.setEnabled(true)
-    raw.onAccelerometerChange.mock.calls[0][0]({ x: 0.5, y: Number.NaN, z: 0 })
+    const sample = raw.onDeviceMotionChange.mock.calls[0][0]
+    sample({ gamma: null })
+    sample({ gamma: Number.NaN })
     expect(onTilt).not.toHaveBeenCalled()
 
     input.setEnabled(false)
     input.setEnabled(false)
 
     expect(onReset).toHaveBeenCalledOnce()
-    expect(raw.stopAccelerometer).toHaveBeenCalledOnce()
+    expect(raw.stopDeviceMotionListening).toHaveBeenCalledOnce()
   })
 
-  it('keeps one listener and removes the exact registered callback', () => {
+  it('keeps one primary listener and removes the exact registered callback', () => {
     const { raw, wxApi } = createWxMock()
     const input = new WxTiltInput(wxApi, vi.fn(), vi.fn())
 
     input.setEnabled(true)
     input.setEnabled(true)
-    const accelerationCallback = raw.onAccelerometerChange.mock.calls[0][0]
-    const gyroscopeCallback = raw.onGyroscopeChange.mock.calls[0][0]
+    const callback = raw.onDeviceMotionChange.mock.calls[0][0]
     input.setEnabled(false)
 
-    expect(raw.onAccelerometerChange).toHaveBeenCalledOnce()
-    expect(raw.startAccelerometer).toHaveBeenCalledOnce()
-    expect(raw.offAccelerometerChange).toHaveBeenCalledWith(accelerationCallback)
-    expect(raw.onGyroscopeChange).toHaveBeenCalledOnce()
-    expect(raw.startGyroscope).toHaveBeenCalledWith(expect.objectContaining({ interval: 'game' }))
-    expect(raw.offGyroscopeChange).toHaveBeenCalledWith(gyroscopeCallback)
-    expect(raw.stopGyroscope).toHaveBeenCalledOnce()
+    expect(raw.onDeviceMotionChange).toHaveBeenCalledOnce()
+    expect(raw.startDeviceMotionListening).toHaveBeenCalledOnce()
+    expect(raw.offDeviceMotionChange).toHaveBeenCalledWith(callback)
+    expect(raw.stopDeviceMotionListening).toHaveBeenCalledOnce()
+    expect(raw.onAccelerometerChange).not.toHaveBeenCalled()
   })
 
-  it('ignores a stale gyroscope startup failure from an earlier enable session', () => {
+  it('removes the exact fallback listener when disabled', () => {
     const { raw, wxApi } = createWxMock()
-    const onTilt = vi.fn()
-    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => 100)
+    raw.startDeviceMotionListening.mockImplementationOnce(options => options.fail())
+    const input = new WxTiltInput(wxApi, vi.fn(), vi.fn())
 
     input.setEnabled(true)
-    const staleFailure = raw.startGyroscope.mock.calls[0][0].fail
+    const callback = raw.onAccelerometerChange.mock.calls[0][0]
     input.setEnabled(false)
-    input.setEnabled(true)
-    raw.offGyroscopeChange.mockClear()
-    raw.stopGyroscope.mockClear()
 
-    staleFailure()
-    raw.onAccelerometerChange.mock.calls[1][0](WX_GRAVITY.right6)
-
-    expect(raw.offGyroscopeChange).not.toHaveBeenCalled()
-    expect(raw.stopGyroscope).not.toHaveBeenCalled()
-    expect(onTilt.mock.calls.at(-1)?.[0]).toBeCloseTo(Math.PI / 9, 10)
+    expect(raw.offAccelerometerChange).toHaveBeenCalledWith(callback)
+    expect(raw.stopAccelerometer).toHaveBeenCalledOnce()
   })
 
-  it('ignores a stale startup failure without stopping, resetting, or disabling the new session', () => {
+  it('falls back when device-motion startup throws synchronously', () => {
     const { raw, wxApi } = createWxMock()
+    raw.startDeviceMotionListening.mockImplementationOnce(() => {
+      throw new Error('denied')
+    })
     const onTilt = vi.fn()
     const onReset = vi.fn()
     const input = new WxTiltInput(wxApi, onTilt, onReset, () => 100)
 
-    input.setEnabled(true)
-    const firstFailure = raw.startAccelerometer.mock.calls[0][0].fail
-    input.setEnabled(false)
-    input.setEnabled(true)
-    const secondCallback = raw.onAccelerometerChange.mock.calls[1][0]
-    onReset.mockClear()
-    raw.offAccelerometerChange.mockClear()
-    raw.stopAccelerometer.mockClear()
+    expect(() => input.setEnabled(true)).not.toThrow()
+    raw.onAccelerometerChange.mock.calls[0][0](WX_GRAVITY.right6)
 
-    firstFailure()
-    secondCallback(WX_GRAVITY.right6)
-
-    expect(onTilt).toHaveBeenCalledOnce()
+    expect(raw.stopDeviceMotionListening).toHaveBeenCalledOnce()
+    expect(raw.startAccelerometer).toHaveBeenCalledOnce()
     expect(onReset).not.toHaveBeenCalled()
-    expect(raw.offAccelerometerChange).not.toHaveBeenCalled()
-    expect(raw.stopAccelerometer).not.toHaveBeenCalled()
+    expect(onTilt.mock.calls[0][0]).toBeCloseTo(radians(15), 10)
   })
 
-  it('cleans up and resets once when startup throws synchronously', () => {
+  it('cleans the exact device-motion listener when registration throws after capture', () => {
     const { raw, wxApi } = createWxMock()
+    raw.onDeviceMotionChange.mockImplementationOnce(() => {
+      throw new Error('registration interrupted')
+    })
+    const input = new WxTiltInput(wxApi, vi.fn(), vi.fn())
+
+    expect(() => input.setEnabled(true)).not.toThrow()
+    const callback = raw.onDeviceMotionChange.mock.calls[0][0]
+
+    expect(raw.offDeviceMotionChange).toHaveBeenCalledWith(callback)
+    expect(raw.stopDeviceMotionListening).toHaveBeenCalledOnce()
+    expect(raw.startAccelerometer).toHaveBeenCalledOnce()
+  })
+
+  it('cleans up and resets once when fallback startup throws synchronously', () => {
+    const { raw, wxApi } = createWxMock()
+    raw.startDeviceMotionListening.mockImplementationOnce(options => options.fail())
     raw.startAccelerometer.mockImplementationOnce(() => {
       throw new Error('denied')
     })
@@ -270,32 +204,30 @@ describe('WxTiltInput', () => {
     expect(onTilt).not.toHaveBeenCalled()
   })
 
-  it('cleans up and resets once for the current asynchronous startup failure', () => {
+  it('cleans the exact fallback listener when registration throws after capture', () => {
     const { raw, wxApi } = createWxMock()
-    const onTilt = vi.fn()
+    raw.startDeviceMotionListening.mockImplementationOnce(options => options.fail())
+    raw.onAccelerometerChange.mockImplementationOnce(() => {
+      throw new Error('registration interrupted')
+    })
     const onReset = vi.fn()
-    const input = new WxTiltInput(wxApi, onTilt, onReset)
+    const input = new WxTiltInput(wxApi, vi.fn(), onReset)
 
-    input.setEnabled(true)
+    expect(() => input.setEnabled(true)).not.toThrow()
     const callback = raw.onAccelerometerChange.mock.calls[0][0]
-    const failure = raw.startAccelerometer.mock.calls[0][0].fail
-    failure()
-    failure()
-    callback(WX_GRAVITY.right6)
 
     expect(raw.offAccelerometerChange).toHaveBeenCalledWith(callback)
     expect(raw.stopAccelerometer).toHaveBeenCalledOnce()
     expect(onReset).toHaveBeenCalledOnce()
-    expect(onTilt).not.toHaveBeenCalled()
   })
 
   it('best-effort cleanup still resets once when listener removal and stop throw', () => {
     const { raw, wxApi } = createWxMock()
-    raw.offAccelerometerChange.mockImplementationOnce(() => {
+    raw.offDeviceMotionChange.mockImplementationOnce(() => {
       throw new Error('listener already gone')
     })
-    raw.stopAccelerometer.mockImplementationOnce(() => {
-      throw new Error('accelerometer already stopped')
+    raw.stopDeviceMotionListening.mockImplementationOnce(() => {
+      throw new Error('device motion already stopped')
     })
     const onReset = vi.fn()
     const input = new WxTiltInput(wxApi, vi.fn(), onReset)
@@ -306,20 +238,82 @@ describe('WxTiltInput', () => {
     expect(onReset).toHaveBeenCalledOnce()
   })
 
+  it('ignores a stale device-motion failure from an earlier enable session', () => {
+    const { raw, wxApi } = createWxMock()
+    const onTilt = vi.fn()
+    const onReset = vi.fn()
+    const input = new WxTiltInput(wxApi, onTilt, onReset, () => 100)
+
+    input.setEnabled(true)
+    const staleFailure = raw.startDeviceMotionListening.mock.calls[0][0].fail
+    input.setEnabled(false)
+    input.setEnabled(true)
+    const currentSample = raw.onDeviceMotionChange.mock.calls[1][0]
+    onReset.mockClear()
+    raw.onAccelerometerChange.mockClear()
+    raw.startAccelerometer.mockClear()
+
+    staleFailure()
+    currentSample({ gamma: radians(6) })
+
+    expect(raw.onAccelerometerChange).not.toHaveBeenCalled()
+    expect(raw.startAccelerometer).not.toHaveBeenCalled()
+    expect(onReset).not.toHaveBeenCalled()
+    expect(onTilt).toHaveBeenCalledWith(radians(15), 100)
+  })
+
+  it('ignores a stale fallback failure without disabling the new session', () => {
+    const { raw, wxApi } = createWxMock()
+    const onTilt = vi.fn()
+    const onReset = vi.fn()
+    const input = new WxTiltInput(wxApi, onTilt, onReset, () => 100)
+
+    input.setEnabled(true)
+    raw.startDeviceMotionListening.mock.calls[0][0].fail()
+    const staleFailure = raw.startAccelerometer.mock.calls[0][0].fail
+    input.setEnabled(false)
+    input.setEnabled(true)
+    const currentSample = raw.onDeviceMotionChange.mock.calls[1][0]
+    onReset.mockClear()
+    raw.stopDeviceMotionListening.mockClear()
+    raw.stopAccelerometer.mockClear()
+
+    staleFailure()
+    currentSample({ gamma: radians(-6) })
+
+    expect(raw.stopDeviceMotionListening).not.toHaveBeenCalled()
+    expect(raw.stopAccelerometer).not.toHaveBeenCalled()
+    expect(onReset).not.toHaveBeenCalled()
+    expect(onTilt).toHaveBeenCalledWith(-radians(15), 100)
+  })
+
   it('destroy resets a live input once and prevents re-enable', () => {
     const { raw, wxApi } = createWxMock()
     const onReset = vi.fn()
     const input = new WxTiltInput(wxApi, vi.fn(), onReset)
 
     input.setEnabled(true)
-    const callback = raw.onAccelerometerChange.mock.calls[0][0]
+    const callback = raw.onDeviceMotionChange.mock.calls[0][0]
     input.destroy()
     input.destroy()
     input.setEnabled(true)
 
-    expect(raw.offAccelerometerChange).toHaveBeenCalledWith(callback)
-    expect(raw.stopAccelerometer).toHaveBeenCalledOnce()
+    expect(raw.offDeviceMotionChange).toHaveBeenCalledWith(callback)
+    expect(raw.stopDeviceMotionListening).toHaveBeenCalledOnce()
     expect(onReset).toHaveBeenCalledOnce()
-    expect(raw.onAccelerometerChange).toHaveBeenCalledOnce()
+    expect(raw.onDeviceMotionChange).toHaveBeenCalledOnce()
+  })
+
+  it('does not call any gyroscope lifecycle method', () => {
+    const { raw, wxApi } = createWxMock()
+    const input = new WxTiltInput(wxApi, vi.fn(), vi.fn())
+
+    input.setEnabled(true)
+    input.setEnabled(false)
+
+    expect(raw.onGyroscopeChange).not.toHaveBeenCalled()
+    expect(raw.offGyroscopeChange).not.toHaveBeenCalled()
+    expect(raw.startGyroscope).not.toHaveBeenCalled()
+    expect(raw.stopGyroscope).not.toHaveBeenCalled()
   })
 })
