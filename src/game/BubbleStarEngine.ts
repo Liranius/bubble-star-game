@@ -29,7 +29,7 @@ import {
 } from './tiltGravity'
 import { getWaitingStarY } from './waitingStarLayout'
 
-const { Bodies, Composite, Engine, Events, World } = Matter
+const { Bodies, Composite, Engine, Events, Sleeping, World } = Matter
 
 export const BUBBLE_STAR_DESIGN_WIDTH = 420
 export const BUBBLE_STAR_DESIGN_HEIGHT = 640
@@ -44,6 +44,11 @@ const PHYSICS_STEP_MS = 1000 / 60
 const MAX_PHYSICS_SUBSTEPS = 2
 const MAX_ACCUMULATED_PHYSICS_MS = PHYSICS_STEP_MS * MAX_PHYSICS_SUBSTEPS
 const POSITION_ITERATIONS = 8
+
+type GravityTiltState = -1 | 0 | 1
+
+const gravityTiltStateFor = (angle: number): GravityTiltState =>
+  angle < 0 ? -1 : angle > 0 ? 1 : 0
 
 export type GameSoundEvent =
   | { kind: 'drop' }
@@ -122,6 +127,8 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
   private readonly rings: EffectRing[] = []
   private readonly comboFeedback: ComboFeedback[] = []
   private readonly tiltGravity = new TiltGravityController()
+  private gravityTiltState: GravityTiltState = 0
+  private lastGravityTiltAt: number | null = null
   private comboCount = 0
   private comboExpiresAt = Number.NEGATIVE_INFINITY
   private currentStar = randomStarKind()
@@ -145,6 +152,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     if (this.destroyed || this.engine) return
 
     const engine = Engine.create()
+    engine.enableSleeping = true
     engine.positionIterations = POSITION_ITERATIONS
     engine.gravity.x = 0
     engine.gravity.y = BASE_GRAVITY
@@ -261,11 +269,24 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
 
   setGravityTilt(tiltRadians: number, realNow: number): boolean {
     if (!this.engine || this.destroyed || this.gameOver || this.paused) return false
-    return this.tiltGravity.setTarget(tiltRadians, realNow)
+    const accepted = this.tiltGravity.setTarget(tiltRadians, realNow)
+    if (!accepted) return false
+    const nextState = gravityTiltStateFor(tiltRadians)
+    const timestampRegressed = this.lastGravityTiltAt !== null && realNow < this.lastGravityTiltAt
+    this.lastGravityTiltAt = realNow
+    if (nextState !== this.gravityTiltState || timestampRegressed) {
+      this.gravityTiltState = nextState
+      this.wakeActiveStars()
+    }
+    return true
   }
 
   resetGravityTilt(): void {
+    const shouldWake = this.gravityTiltState !== 0
+    this.gravityTiltState = 0
+    this.lastGravityTiltAt = null
     this.applyGravity(this.tiltGravity.reset())
+    if (shouldWake) this.wakeActiveStars()
   }
 
   setPreviewEnabled(enabled: boolean): void {
@@ -415,8 +436,18 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
       consumed: false,
       scaleStartedAt,
     }
+    Sleeping.set(body, false)
     World.add(engine.world, body)
     return body
+  }
+
+  private wakeActiveStars(): void {
+    if (!this.engine) return
+    for (const body of Composite.allBodies(this.engine.world)) {
+      const data = starData(body)
+      if (body.isStatic || !data || data.consumed) continue
+      Sleeping.set(body, false)
+    }
   }
 
   private checkDanger(now: number): void {

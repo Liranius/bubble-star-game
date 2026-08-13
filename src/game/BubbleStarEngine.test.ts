@@ -13,12 +13,14 @@ const matter = vi.hoisted(() => {
     updateGravities: Array<{ x: number; y: number }>
   } = { collisionHandler: null, nextId: 1, updateGravities: [] }
 
-  const makeBody = (x: number, y: number) => ({
+  const makeBody = (x: number, y: number, isStatic = false) => ({
     id: state.nextId++,
     position: { x, y },
     plugin: {},
     angle: 0,
     mass: 2,
+    isStatic,
+    isSleeping: false,
   })
 
   return {
@@ -26,7 +28,9 @@ const matter = vi.hoisted(() => {
     api: {
       Bodies: {
         circle: vi.fn((x: number, y: number) => makeBody(x, y)),
-        rectangle: vi.fn((x: number, y: number) => makeBody(x, y)),
+        rectangle: vi.fn((x: number, y: number, _width: number, _height: number, options?: { isStatic?: boolean }) => (
+          makeBody(x, y, options?.isStatic ?? false)
+        )),
       },
       Composite: {
         allBodies: vi.fn((world: { bodies: unknown[] }) => world.bodies),
@@ -35,6 +39,7 @@ const matter = vi.hoisted(() => {
         create: vi.fn(() => ({
           gravity: { x: 0, y: 0 },
           positionIterations: 6,
+          enableSleeping: false,
           world: { bodies: [] as unknown[] },
         })),
         update: vi.fn((engine: { gravity: { x: number; y: number } }, _delta?: number) => {
@@ -47,6 +52,11 @@ const matter = vi.hoisted(() => {
           if (name === 'collisionStart') state.collisionHandler = handler
         }),
         off: vi.fn(),
+      },
+      Sleeping: {
+        set: vi.fn((body: { isSleeping: boolean }, sleeping: boolean) => {
+          body.isSleeping = sleeping
+        }),
       },
       World: {
         add: vi.fn((world: { bodies: unknown[] }, value: unknown | unknown[]) => {
@@ -80,6 +90,8 @@ interface TestStarBody {
   }
   angle: number
   mass: number
+  isStatic: boolean
+  isSleeping: boolean
 }
 
 const starBody = (
@@ -93,6 +105,8 @@ const starBody = (
   plugin: { game: { kind: 'star', star, bornAt, consumed: false } },
   angle: 0,
   mass: 2,
+  isStatic: false,
+  isSleeping: false,
 })
 
 describe('BubbleStarEngine', () => {
@@ -126,6 +140,7 @@ describe('BubbleStarEngine', () => {
     const matterEngine = matter.api.Engine.create.mock.results.at(-1)?.value as {
       gravity: { x: number; y: number }
       positionIterations: number
+      enableSleeping: boolean
       world: { bodies: unknown[] }
     }
     return { engine, events, matterEngine }
@@ -159,6 +174,49 @@ describe('BubbleStarEngine', () => {
     expect(onNextStar).toHaveBeenCalledWith(expect.any(Object), 'initial')
     expect(onSound).toHaveBeenCalledWith({ kind: 'drop' })
     engine.destroy()
+  })
+
+  it('enables sleeping and creates dropped stars awake', () => {
+    const { engine, matterEngine } = startEngine({ now: 0 })
+
+    expect(matterEngine.enableSleeping).toBe(true)
+    expect(engine.dropAt(210, 1_000)).toBe(true)
+    const star = matterEngine.world.bodies.find(body => (
+      (body as TestStarBody).plugin.game?.kind === 'star'
+    )) as TestStarBody
+    expect(matter.api.Sleeping.set).toHaveBeenCalledWith(star, false)
+  })
+
+  it('wakes active stars once per accepted left/upright/right state change', () => {
+    const { engine, matterEngine } = startEngine({ now: 0 })
+    expect(engine.dropAt(210, 1_000)).toBe(true)
+    const star = matterEngine.world.bodies.find(body => (
+      (body as TestStarBody).plugin.game?.kind === 'star'
+    )) as TestStarBody
+    matter.api.Sleeping.set.mockClear()
+
+    engine.setGravityTilt(15 * Math.PI / 180, 1_001)
+    expect(matter.api.Sleeping.set).toHaveBeenCalledWith(star, false)
+    matter.api.Sleeping.set.mockClear()
+    engine.setGravityTilt(15 * Math.PI / 180, 1_002)
+    expect(matter.api.Sleeping.set).not.toHaveBeenCalled()
+    engine.resetGravityTilt()
+    expect(matter.api.Sleeping.set).toHaveBeenCalledWith(star, false)
+  })
+
+  it('does not wake walls or consumed stars during a gravity state change', () => {
+    const { engine, matterEngine } = startEngine({ now: 0 })
+    const consumed = starBody(900, 200, { color: 'coral', tier: 1 })
+    consumed.plugin.game.consumed = true
+    matterEngine.world.bodies.push(consumed)
+    matter.api.Sleeping.set.mockClear()
+
+    engine.setGravityTilt(-15 * Math.PI / 180, 1)
+
+    expect(matter.api.Sleeping.set).not.toHaveBeenCalledWith(consumed, false)
+    expect(matter.api.Sleeping.set.mock.calls.every(
+      ([body]) => !(body as TestStarBody).isStatic,
+    )).toBe(true)
   })
 
   it('smooths a tilt target into the Matter world gravity before updating', () => {
@@ -375,6 +433,21 @@ describe('BubbleStarEngine', () => {
       y: 220,
     }))
     engine.destroy()
+  })
+
+  it('creates merged stars awake', () => {
+    const { engine, matterEngine } = startEngine({ now: 20_000 })
+    const first = starBody(101, 180, { color: 'sky', tier: 2 })
+    const second = starBody(102, 220, { color: 'sky', tier: 2 })
+    matter.api.Sleeping.set.mockClear()
+
+    collide(engine, first, second, 20_000)
+
+    const merged = matterEngine.world.bodies.find(body => (
+      (body as TestStarBody).plugin.game?.star.tier === 3
+    )) as TestStarBody
+    expect(matter.api.Sleeping.set).toHaveBeenCalledWith(merged, false)
+    expect(merged.isSleeping).toBe(false)
   })
 
   it('clears matching tier-three stars and ignores mismatched colors', () => {
