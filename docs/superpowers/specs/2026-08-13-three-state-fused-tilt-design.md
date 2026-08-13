@@ -90,7 +90,7 @@ accelerometerAngle = atan2(x, y)
 右侧更低 -> 正角
 ```
 
-PWA 从 `DeviceMotionEvent.accelerationIncludingGravity` 读取重力样本，并从 `rotationRate` 读取绕屏幕法线的角速度。微信小游戏分别使用加速度计和陀螺仪监听器。两个宿主各自拥有明确的 X 轴和陀螺仪 Z 轴符号适配，不再共享一个未经真机验证的硬编码翻转值。
+PWA 从 `DeviceMotionEvent.accelerationIncludingGravity` 读取重力样本，并从当前 W3C 标准定义的 `rotationRate.gamma` 读取绕屏幕法线的 Z 轴角速度。微信小游戏分别使用加速度计和陀螺仪监听器。两个宿主各自拥有明确的 X 轴和陀螺仪 Z 轴符号适配，不再共享一个未经真机验证的硬编码翻转值。
 
 方向测试必须从宿主原始坐标样本开始，断言最终物理语义；不得通过测试辅助函数预先构造“已经符合实现符号”的样本来自证。
 
