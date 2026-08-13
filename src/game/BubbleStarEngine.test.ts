@@ -24,9 +24,6 @@ const matter = vi.hoisted(() => {
   return {
     state,
     api: {
-      Body: {
-        applyForce: vi.fn(),
-      },
       Bodies: {
         circle: vi.fn((x: number, y: number) => makeBody(x, y)),
         rectangle: vi.fn((x: number, y: number) => makeBody(x, y)),
@@ -301,27 +298,6 @@ describe('BubbleStarEngine', () => {
     expect(engine.swapCurrentAndNext()).toBe(false)
   })
 
-  it('applies density-aware force only to active stars and reports empty worlds', () => {
-    const { engine, matterEngine } = startEngine()
-    expect(engine.shake(1, 1)).toBe(false)
-
-    const consumed = starBody(101, 180, { color: 'sky', tier: 1 })
-    consumed.plugin.game.consumed = true
-    const active = starBody(102, 220, { color: 'gold', tier: 2 })
-    matterEngine.world.bodies.push(consumed, active)
-
-    expect(engine.shake(-1, 2)).toBe(true)
-    expect(matter.api.Body.applyForce).toHaveBeenCalledOnce()
-    expect(matter.api.Body.applyForce).toHaveBeenCalledWith(active, active.position, {
-      x: expect.closeTo(-0.0144),
-      y: expect.closeTo(-0.00324),
-    })
-    engine.setPaused(true, 1_100)
-    expect(engine.shake(1, 1)).toBe(false)
-    engine.destroy()
-    expect(engine.shake(1, 1)).toBe(false)
-  })
-
   it.each([
     [0.1, 24, 70],
     [0.7, 38, 70],
@@ -536,7 +512,6 @@ describe('BubbleStarEngine', () => {
     expect(matterEngine.gravity).toMatchObject({ x: 0, y: 1.05 })
     expect(engine.dropAt(210, 7_000)).toBe(false)
     expect(engine.swapCurrentAndNext()).toBe(false)
-    expect(engine.shake(1, 1)).toBe(false)
     expect(engine.setGravityTilt(Math.PI / 6, 7_000)).toBe(false)
     engine.destroy()
   })
