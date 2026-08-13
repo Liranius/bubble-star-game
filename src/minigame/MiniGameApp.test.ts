@@ -109,6 +109,8 @@ const createHarness = ({
       dropAt: vi.fn(() => true),
       swapCurrentAndNext: vi.fn(() => true),
       shake: vi.fn(() => true),
+      setGravityTilt: vi.fn(() => true),
+      resetGravityTilt: vi.fn(),
       setPreviewEnabled: vi.fn(),
       setPaused: vi.fn(),
       getSnapshot: vi.fn(snapshot),

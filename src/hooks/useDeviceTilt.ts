@@ -1,13 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { ShakeDetector, type ShakeCommand } from '../game/shakeDetection'
-
-export {
-  SHAKE_COOLDOWN_MS,
-  SHAKE_THRESHOLD,
-  type ShakeCommand,
-  type ShakeDirection,
-  type ShakeSample,
-} from '../game/shakeDetection'
+import {
+  mapGravitySampleToTilt,
+  type DeviceGravitySample,
+} from '../game/tiltGravity'
 
 export type MotionPermissionStatus = 'idle' | 'granted' | 'denied' | 'unsupported'
 
@@ -26,46 +21,51 @@ export async function requestDeviceMotionPermission(): Promise<MotionPermissionS
   }
 }
 
-interface UseDeviceShakeOptions {
+interface UseDeviceTiltOptions {
   enabled: boolean
-  onShake: (command: ShakeCommand) => void
+  onTilt: (tiltRadians: number, at: number) => void
+  onReset: () => void
   onUnavailable?: () => void
 }
 
-export function useDeviceShake({ enabled, onShake, onUnavailable }: UseDeviceShakeOptions): void {
-  const onShakeRef = useRef(onShake)
+export function useDeviceTilt({
+  enabled,
+  onTilt,
+  onReset,
+  onUnavailable,
+}: UseDeviceTiltOptions): void {
+  const onTiltRef = useRef(onTilt)
+  const onResetRef = useRef(onReset)
   const onUnavailableRef = useRef(onUnavailable)
-  const detectorRef = useRef<ShakeDetector | null>(null)
-  if (detectorRef.current === null) detectorRef.current = new ShakeDetector()
-  onShakeRef.current = onShake
+  onTiltRef.current = onTilt
+  onResetRef.current = onReset
   onUnavailableRef.current = onUnavailable
 
   useEffect(() => {
-    const detector = detectorRef.current!
-
-    if (!enabled) {
-      detector.reset()
-      return
-    }
+    if (!enabled) return
 
     const handleMotion = (event: DeviceMotionEvent) => {
-      const command = detector.push({
-        accelerationX: event.acceleration?.x,
-        gravityX: event.accelerationIncludingGravity?.x,
-      }, Date.now())
-      if (command !== null) onShakeRef.current(command)
+      const gravity = event.accelerationIncludingGravity
+      const sample: DeviceGravitySample = {
+        x: gravity?.x,
+        y: gravity?.y,
+        z: gravity?.z,
+      }
+      const tilt = mapGravitySampleToTilt(sample, 1)
+      if (tilt !== null) onTiltRef.current(tilt, performance.now())
     }
 
     try {
       window.addEventListener('devicemotion', handleMotion)
     } catch {
-      detector.reset()
+      onResetRef.current()
       onUnavailableRef.current?.()
       return
     }
+
     return () => {
       window.removeEventListener('devicemotion', handleMotion)
-      detector.reset()
+      onResetRef.current()
     }
   }, [enabled])
 }
