@@ -14,6 +14,12 @@ const motionEvent = (gravity: { x: number | null; y: number | null; z: number | 
   return event
 }
 
+const physicalRoll = (degrees: number) => ({
+  x: -Math.sin(degrees * Math.PI / 180) * 9.80665,
+  y: Math.cos(degrees * Math.PI / 180) * 9.80665,
+  z: 0,
+})
+
 describe('requestDeviceMotionPermission', () => {
   afterEach(() => vi.unstubAllGlobals())
 
@@ -64,7 +70,7 @@ describe('useDeviceTilt', () => {
     vi.restoreAllMocks()
   })
 
-  it('emits right and left tilt from accelerationIncludingGravity using the performance clock', () => {
+  it('maps physical right-edge-down and left-edge-down poses using the performance clock', () => {
     const onTilt = vi.fn()
     const onReset = vi.fn()
     const now = vi.spyOn(performance, 'now')
@@ -72,16 +78,16 @@ describe('useDeviceTilt', () => {
 
     now.mockReturnValue(123)
     act(() => {
-      window.dispatchEvent(motionEvent({ x: 4.903325, y: 8.492809, z: 0 }))
+      window.dispatchEvent(motionEvent(physicalRoll(10)))
     })
     now.mockReturnValue(456)
     act(() => {
-      window.dispatchEvent(motionEvent({ x: -4.903325, y: 8.492809, z: 0 }))
+      window.dispatchEvent(motionEvent(physicalRoll(-10)))
     })
 
-    expect(onTilt.mock.calls[0][0]).toBeCloseTo(Math.PI / 6, 5)
+    expect(onTilt.mock.calls[0][0]).toBeCloseTo(Math.PI / 30, 6)
     expect(onTilt.mock.calls[0][1]).toBe(123)
-    expect(onTilt.mock.calls[1][0]).toBeCloseTo(-Math.PI / 6, 5)
+    expect(onTilt.mock.calls[1][0]).toBeCloseTo(-Math.PI / 30, 6)
     expect(onTilt.mock.calls[1][1]).toBe(456)
   })
 

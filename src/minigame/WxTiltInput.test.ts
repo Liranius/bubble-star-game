@@ -12,8 +12,14 @@ const createWxMock = () => {
   return { raw, wxApi: raw as unknown as WxApi }
 }
 
+const physicalRoll = (degrees: number) => ({
+  x: -Math.sin(degrees * Math.PI / 180),
+  y: Math.cos(degrees * Math.PI / 180),
+  z: 0,
+})
+
 describe('WxTiltInput', () => {
-  it('emits shared right and left tilt from raw gravity units with the injected clock', () => {
+  it('maps physical right-edge-down and left-edge-down poses with raw units and the injected clock', () => {
     const { raw, wxApi } = createWxMock()
     let now = 123
     const onTilt = vi.fn()
@@ -22,9 +28,9 @@ describe('WxTiltInput', () => {
 
     input.setEnabled(true)
     const callback = raw.onAccelerometerChange.mock.calls[0][0]
-    callback({ x: Math.sin(Math.PI / 18), y: Math.cos(Math.PI / 18), z: 0 })
+    callback(physicalRoll(10))
     now = 456
-    callback({ x: -Math.sin(Math.PI / 18), y: Math.cos(Math.PI / 18), z: 0 })
+    callback(physicalRoll(-10))
 
     expect(raw.startAccelerometer).toHaveBeenCalledWith(
       expect.objectContaining({ interval: 'game' }),

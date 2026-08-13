@@ -51,7 +51,7 @@ export function useDeviceTilt({
         y: gravity?.y,
         z: gravity?.z,
       }
-      const tilt = mapGravitySampleToTilt(sample, 1)
+      const tilt = mapGravitySampleToTilt(sample, -1)
       if (tilt !== null) onTiltRef.current(tilt, performance.now())
     }
 

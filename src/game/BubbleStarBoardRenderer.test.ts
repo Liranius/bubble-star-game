@@ -46,13 +46,49 @@ interface TaggedGradient {
   addColorStop(offset: number, color: string): void
 }
 
+interface RecordedRadialPaint {
+  kind: 'glow' | 'entity'
+  outerRadius: number
+  x: number
+  y: number
+  scale: number
+  alpha: number
+}
+
 const createLayerRecordingContext = () => {
-  const radialPaints: Array<{ kind: 'glow' | 'entity'; outerRadius: number }> = []
+  const radialPaints: RecordedRadialPaint[] = []
+  const transformStack: Array<{ x: number; y: number; scale: number; alpha: number }> = []
+  let transform = { x: 0, y: 0, scale: 1 }
+  let currentAlpha = 1
   let currentFillStyle: string | object = ''
   const context = createRecordingContext()
   Object.defineProperty(context, 'fillStyle', {
     get: () => currentFillStyle,
     set: value => { currentFillStyle = value },
+  })
+  Object.defineProperty(context, 'globalAlpha', {
+    get: () => currentAlpha,
+    set: value => { currentAlpha = value },
+  })
+  context.save = vi.fn(() => {
+    transformStack.push({ ...transform, alpha: currentAlpha })
+  })
+  context.restore = vi.fn(() => {
+    const restored = transformStack.pop()
+    if (!restored) return
+    transform = { x: restored.x, y: restored.y, scale: restored.scale }
+    currentAlpha = restored.alpha
+  })
+  context.translate = vi.fn((x, y) => {
+    transform = {
+      ...transform,
+      x: transform.x + x * transform.scale,
+      y: transform.y + y * transform.scale,
+    }
+  })
+  context.scale = vi.fn((x, y) => {
+    expect(y).toBe(x)
+    transform = { ...transform, scale: transform.scale * x }
   })
   context.createRadialGradient = vi.fn((x0, y0, r0, _x1, _y1, r1) => ({
     kind: x0 === 0 && y0 === 0 && r0 === 0 ? 'glow' : 'entity',
@@ -67,7 +103,14 @@ const createLayerRecordingContext = () => {
       && 'outerRadius' in currentFillStyle
     ) {
       const gradient = currentFillStyle as TaggedGradient
-      radialPaints.push({ kind: gradient.kind, outerRadius: gradient.outerRadius })
+      radialPaints.push({
+        kind: gradient.kind,
+        outerRadius: gradient.outerRadius,
+        x: transform.x,
+        y: transform.y,
+        scale: transform.scale,
+        alpha: currentAlpha,
+      })
     }
   })
   return { context, radialPaints }
@@ -177,24 +220,45 @@ describe('drawBubbleStarBoard', () => {
     expect(context.createRadialGradient).toHaveBeenCalledTimes(2)
   })
 
-  it('paints every board glow before the first bubble entity', () => {
+  it('pairs every board glow and entity at the same translate, alpha, and successor scale', () => {
     const { context, radialPaints } = createLayerRecordingContext()
     const state: BubbleStarSnapshot = {
       ...snapshot(),
       gameOver: true,
       stars: [
         { id: 1, x: 80, y: 400, angle: 0, star: { color: 'coral', tier: 1 } },
-        { id: 2, x: 140, y: 400, angle: 0, star: { color: 'mint', tier: 2 } },
+        {
+          id: 2,
+          x: 140,
+          y: 400,
+          angle: 0,
+          star: { color: 'mint', tier: 2 },
+          scaleStartedAt: 900,
+        },
       ],
     }
 
     drawBubbleStarBoard(context, state)
 
     expect(radialPaints.slice(0, 4)).toEqual([
-      { kind: 'glow', outerRadius: 24 * 1.12 },
-      { kind: 'glow', outerRadius: 38 * 1.12 },
-      { kind: 'entity', outerRadius: 24 },
-      { kind: 'entity', outerRadius: 38 },
+      { kind: 'glow', outerRadius: 24 * 1.12, x: 80, y: 400, scale: 1, alpha: 1 },
+      {
+        kind: 'glow',
+        outerRadius: 38 * 1.12,
+        x: 140,
+        y: 400,
+        scale: 0.9285416666666667,
+        alpha: 1,
+      },
+      { kind: 'entity', outerRadius: 24, x: 80, y: 400, scale: 1, alpha: 1 },
+      {
+        kind: 'entity',
+        outerRadius: 38,
+        x: 140,
+        y: 400,
+        scale: 0.9285416666666667,
+        alpha: 1,
+      },
     ])
   })
 })

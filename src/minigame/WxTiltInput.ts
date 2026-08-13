@@ -61,7 +61,7 @@ export class WxTiltInput {
 
   private readonly handleSample = (sample: { x: number; y: number; z: number }): void => {
     if (!this.enabled || this.destroyed) return
-    const tilt = mapGravitySampleToTilt(sample, 1)
+    const tilt = mapGravitySampleToTilt(sample, -1)
     if (tilt !== null) this.onTilt(tilt, this.now())
   }
 
