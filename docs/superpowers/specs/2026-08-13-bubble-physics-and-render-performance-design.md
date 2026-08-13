@@ -63,4 +63,3 @@ Matter `positionIterations` 从默认 6 提高到 8。`velocityIterations`、
 - 验证同一物理帧内多个 `onScore`/`onNextStar` 事件合并为一次渲染，并且最终状态完整。
 - 验证设置、尺寸变化、隐藏/恢复和首页操作仍能立即更新界面。
 - 运行完整 Web/小游戏测试、类型检查和两端构建；不执行微信上传。
-

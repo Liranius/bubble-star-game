@@ -194,10 +194,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
         ? 0
         : Math.max(0, now - this.lastFrameAt)
       this.lastFrameAt = now
-      this.physicsAccumulatorMs = Math.min(
-        MAX_ACCUMULATED_PHYSICS_MS,
-        this.physicsAccumulatorMs + elapsed,
-      )
+      this.physicsAccumulatorMs += Math.min(elapsed, MAX_ACCUMULATED_PHYSICS_MS)
       this.applyGravity(this.tiltGravity.advance(realNow))
       let substeps = 0
       while (
