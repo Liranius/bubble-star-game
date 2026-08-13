@@ -74,6 +74,8 @@ export function useDeviceTilt({
       const gamma = event.rotationRate?.gamma
       if (typeof gamma === 'number' && Number.isFinite(gamma)) {
         controller.pushGyroscope(gamma * DEGREES_TO_RADIANS, at)
+      } else {
+        controller.disableGyroscope(at)
       }
 
       const gravity = event.accelerationIncludingGravity

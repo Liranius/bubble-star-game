@@ -12,7 +12,8 @@
 
 - State entry threshold is exactly `±5°`; return-to-upright threshold is exactly `±3°`.
 - State outputs are only `-20°`, `0°`, and `+20°`.
-- Fusion correction time constant is `250ms`; gravity transition time constant is `80ms`; acceleration staleness is `500ms`.
+- Fusion correction time constant is `250ms`; gravity transition time constant is `80ms`;
+  gyroscope staleness is `100ms`; acceleration staleness is `500ms`.
 - Preserve base gravity `1.05` and all current body friction, density, restitution, size, scoring, and generation settings.
 - Left edge down must move bubbles left; right edge down must move bubbles right in both hosts.
 - Never run a gyro-only mode when no valid accelerometer establishes absolute orientation.
