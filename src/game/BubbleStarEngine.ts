@@ -24,6 +24,11 @@ import {
   generateNextStar,
   type GenerationState,
 } from './starGeneration'
+import {
+  BASE_GRAVITY,
+  TiltGravityController,
+  type GravityVector,
+} from './tiltGravity'
 import { getWaitingStarY } from './waitingStarLayout'
 
 const { Bodies, Composite, Engine, Events, World } = Matter
@@ -84,6 +89,8 @@ export interface BubbleStarEnginePort {
   dropAt(designX: number, realNow: number): boolean
   swapCurrentAndNext(): boolean
   shake(direction: ShakeDirection, strength: number): boolean
+  setGravityTilt(tiltRadians: number, realNow: number): boolean
+  resetGravityTilt(): void
   setPreviewEnabled(enabled: boolean): void
   setPaused(paused: boolean, realNow: number): void
   getSnapshot(realNow: number): BubbleStarSnapshot
@@ -113,6 +120,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
   private readonly particles: EffectParticle[] = []
   private readonly rings: EffectRing[] = []
   private readonly comboFeedback: ComboFeedback[] = []
+  private readonly tiltGravity = new TiltGravityController()
   private comboCount = 0
   private comboExpiresAt = Number.NEGATIVE_INFINITY
   private currentStar = randomStarKind()
@@ -135,8 +143,11 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     if (this.destroyed || this.engine) return
 
     const engine = Engine.create()
-    engine.gravity.y = 1.05
+    engine.gravity.x = 0
+    engine.gravity.y = BASE_GRAVITY
     this.engine = engine
+    this.tiltGravity.reset()
+    this.tiltGravity.advance(realNow)
     this.currentNow = this.gameNow(realNow)
 
     World.add(engine.world, [
@@ -178,6 +189,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
         ? 1000 / 60
         : Math.min(34, Math.max(1, now - this.lastFrameAt))
       this.lastFrameAt = now
+      this.applyGravity(this.tiltGravity.advance(realNow))
       Engine.update(engine, elapsed)
       this.checkDanger(now)
     }
@@ -243,6 +255,15 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     return applyShakeForce(activeBodies, direction, strength)
   }
 
+  setGravityTilt(tiltRadians: number, realNow: number): boolean {
+    if (!this.engine || this.destroyed || this.gameOver || this.paused) return false
+    return this.tiltGravity.setTarget(tiltRadians, realNow)
+  }
+
+  resetGravityTilt(): void {
+    this.applyGravity(this.tiltGravity.reset())
+  }
+
   setPreviewEnabled(enabled: boolean): void {
     this.previewEnabled = enabled
   }
@@ -253,6 +274,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
       this.paused = true
       this.pauseStartedAt = realNow
       this.currentNow = this.gameNow(realNow)
+      this.resetGravityTilt()
       return
     }
 
@@ -309,6 +331,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     this.lastFrameAt = null
 
     const engine = this.engine
+    this.resetGravityTilt()
     this.engine = null
     if (engine) {
       Events.off(engine, 'collisionStart', this.handleCollisions)
@@ -404,6 +427,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
       if (!this.dangerTracker.update(body.id, overLine, now)) continue
 
       this.gameOver = true
+      this.resetGravityTilt()
       this.resetCombo()
       this.events.onGameOver()
       this.events.onSound({ kind: 'game-over' })
@@ -473,6 +497,12 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     const particles = appendEffectParticles(this.particles, effect.particles)
     this.particles.splice(0, this.particles.length, ...particles)
     this.rings.push(effect.ring)
+  }
+
+  private applyGravity(vector: GravityVector): void {
+    if (!this.engine) return
+    this.engine.gravity.x = vector.x
+    this.engine.gravity.y = vector.y
   }
 
   private pruneEffects(now: number): void {
