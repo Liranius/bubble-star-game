@@ -63,6 +63,18 @@ describe('WxTiltInput', () => {
     expect(onTilt.mock.calls.map(([angle]) => angle)).toEqual([-radians(15)])
   })
 
+  it('holds a single fallback side sample beyond two seconds', () => {
+    vi.useFakeTimers()
+    const { raw, wxApi } = createWxMock()
+    raw.startDeviceMotionListening.mockImplementationOnce(options => options.fail())
+    const onTilt = vi.fn()
+    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => Date.now())
+    input.setEnabled(true)
+    raw.onAccelerometerChange.mock.calls[0][0](WX_GRAVITY.right6)
+    vi.advanceTimersByTime(2_100)
+    expect(onTilt.mock.calls.map(([angle]) => angle)).toEqual([radians(15)])
+  })
+
   it('falls back exactly once after device-motion startup failure', () => {
     const { raw, wxApi } = createWxMock()
     raw.startDeviceMotionListening.mockImplementationOnce(options => options.fail())
@@ -262,6 +274,27 @@ describe('WxTiltInput', () => {
     expect(onTilt).toHaveBeenCalledWith(radians(15), 100)
   })
 
+  it('ignores a stale device-motion sample without changing the current mapper state', () => {
+    const { raw, wxApi } = createWxMock()
+    let now = 100
+    const onTilt = vi.fn()
+    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => now)
+
+    input.setEnabled(true)
+    const staleSample = raw.onDeviceMotionChange.mock.calls[0][0]
+    input.setEnabled(false)
+    input.setEnabled(true)
+    const currentSample = raw.onDeviceMotionChange.mock.calls[1][0]
+    onTilt.mockClear()
+
+    staleSample({ gamma: radians(6) })
+    expect(onTilt).not.toHaveBeenCalled()
+    now = 200
+    currentSample({ gamma: radians(6) })
+
+    expect(onTilt.mock.calls).toEqual([[radians(15), 200]])
+  })
+
   it('ignores a stale fallback failure without disabling the new session', () => {
     const { raw, wxApi } = createWxMock()
     const onTilt = vi.fn()
@@ -285,6 +318,29 @@ describe('WxTiltInput', () => {
     expect(raw.stopAccelerometer).not.toHaveBeenCalled()
     expect(onReset).not.toHaveBeenCalled()
     expect(onTilt).toHaveBeenCalledWith(-radians(15), 100)
+  })
+
+  it('ignores a stale fallback sample without changing the current mapper state', () => {
+    const { raw, wxApi } = createWxMock()
+    let now = 100
+    const onTilt = vi.fn()
+    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => now)
+
+    input.setEnabled(true)
+    raw.startDeviceMotionListening.mock.calls[0][0].fail()
+    const staleSample = raw.onAccelerometerChange.mock.calls[0][0]
+    input.setEnabled(false)
+    input.setEnabled(true)
+    raw.startDeviceMotionListening.mock.calls[1][0].fail()
+    const currentSample = raw.onAccelerometerChange.mock.calls[1][0]
+    onTilt.mockClear()
+
+    staleSample(WX_GRAVITY.left6)
+    expect(onTilt).not.toHaveBeenCalled()
+    now = 200
+    currentSample(WX_GRAVITY.left6)
+
+    expect(onTilt.mock.calls).toEqual([[-radians(15), 200]])
   })
 
   it('destroy resets a live input once and prevents re-enable', () => {
