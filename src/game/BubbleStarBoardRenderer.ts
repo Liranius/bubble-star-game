@@ -10,7 +10,11 @@ import {
   getComboFeedbackProgress,
   getSuccessorScale,
 } from './effects'
-import { drawBubbleStar } from './starDrawing'
+import {
+  drawBubbleStar,
+  drawBubbleStarEntity,
+  drawBubbleStarGlow,
+} from './starDrawing'
 import { getStarTier } from './starConfig'
 
 const drawDangerLine = (context: Canvas2D, hasDanger: boolean): void => {
@@ -122,11 +126,26 @@ export const drawBubbleStarBoard = (
   drawDangerLine(context, snapshot.hasDanger)
   drawGuide(context, snapshot)
 
-  for (const star of snapshot.stars) {
-    const starScale = star.scaleStartedAt === undefined
+  const renderStars = snapshot.stars.map(star => ({
+    ...star,
+    renderScale: star.scaleStartedAt === undefined
       ? 1
-      : getSuccessorScale(star.scaleStartedAt, snapshot.now)
-    drawBubbleStar(context, star.x, star.y, star.star, star.angle, 1, starScale)
+      : getSuccessorScale(star.scaleStartedAt, snapshot.now),
+  }))
+
+  for (const star of renderStars) {
+    drawBubbleStarGlow(context, star.x, star.y, star.star, 1, star.renderScale)
+  }
+  for (const star of renderStars) {
+    drawBubbleStarEntity(
+      context,
+      star.x,
+      star.y,
+      star.star,
+      star.angle,
+      1,
+      star.renderScale,
+    )
   }
 
   if (!snapshot.gameOver) {
