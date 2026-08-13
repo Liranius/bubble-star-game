@@ -53,7 +53,9 @@
 - Modify: `src/components/GameCanvas.test.tsx`
 
 **Interfaces:**
-- The hook consumes `accelerationIncludingGravity`, `rotationRate.alpha`, and `performance.now()`.
+- The hook consumes `accelerationIncludingGravity`, the current W3C-standard
+  Z-axis rate at `rotationRate.gamma`, and `performance.now()`. Host gyro signs
+  remain explicit adapter policy so legacy engines can be verified separately.
 - It emits a new discrete target only when `TiltState` changes and calls reset on disable, failure, or cleanup.
 
 - [ ] Replace self-fulfilling `physicalRoll()` tests with raw Web-coordinate fixtures: device X positive points right and Web acceleration-with-gravity signs are asserted before host normalization.
