@@ -22,7 +22,7 @@ export const assessTiltReport = (report) => {
   if (!(Math.abs(report.gravityMagnitude - 1.05) <= 1e-8)) {
     failures.push(`gravity magnitude was ${report.gravityMagnitude}`)
   }
-  if (!(report.maxFrameInterval <= 17)) {
+  if (!(report.maxFrameInterval <= 34)) {
     failures.push(`maximum frame interval was ${report.maxFrameInterval}ms`)
   }
   if (!(report.maxOverlap <= 5)) failures.push(`maximum nominal overlap was ${report.maxOverlap}px`)
@@ -106,8 +106,9 @@ const waitForPage = async (client) => {
 
 const browserExpression = String.raw`
 (async () => {
-  const [{ BubbleStarEngine }, { drawBubbleStarBoard }, { getStarTier }, fused, gravity] = await Promise.all([
+  const [{ BubbleStarEngine }, { BubbleStarGame }, { drawBubbleStarBoard }, { getStarTier }, fused, gravity] = await Promise.all([
     import('/src/game/BubbleStarEngine.ts'),
+    import('/src/game/BubbleStarGame.ts'),
     import('/src/game/BubbleStarBoardRenderer.ts'),
     import('/src/game/starConfig.ts'),
     import('/src/game/fusedTilt.ts'),
@@ -115,6 +116,50 @@ const browserExpression = String.raw`
   ])
   const frameMs = 16.666
   const colors = ['coral', 'gold', 'mint', 'sky', 'grape']
+  const frameIntervals = []
+  await new Promise(resolve => {
+    let previous = null
+    const collectFrame = now => {
+      if (previous !== null) frameIntervals.push(now - previous)
+      previous = now
+      if (frameIntervals.length >= 8) resolve()
+      else requestAnimationFrame(collectFrame)
+    }
+    requestAnimationFrame(collectFrame)
+  })
+  if (typeof window.DeviceMotionEvent === 'undefined') {
+    window.DeviceMotionEvent = class DeviceMotionEvent extends Event {}
+  }
+  const adapterTargets = []
+  const originalSetGravityTilt = BubbleStarGame.prototype.setGravityTilt
+  BubbleStarGame.prototype.setGravityTilt = function(angle, at) {
+    adapterTargets.push(angle)
+    return originalSetGravityTilt.call(this, angle, at)
+  }
+  let startButton = null
+  for (let attempt = 0; attempt < 50 && !startButton; attempt += 1) {
+    startButton = document.querySelector('.intro-screen__start')
+    if (!startButton) await new Promise(resolve => setTimeout(resolve, 50))
+  }
+  if (!startButton) throw new Error('PWA start button did not mount')
+  startButton.click()
+  await new Promise(resolve => setTimeout(resolve, 100))
+  const dispatchMotion = (gravitySample, gamma = null) => {
+    const event = new Event('devicemotion')
+    Object.defineProperties(event, {
+      accelerationIncludingGravity: { value: gravitySample },
+      rotationRate: { value: gamma === null ? null : { alpha: 999, beta: -999, gamma } },
+    })
+    window.dispatchEvent(event)
+  }
+  dispatchMotion({ x: 0.12186934340514748, y: 0.992546151641322, z: 0 })
+  dispatchMotion({ x: 0, y: 1, z: 0 })
+  dispatchMotion({ x: -0.12186934340514748, y: 0.992546151641322, z: 0 })
+  dispatchMotion({ x: 0, y: 1, z: 0 })
+  BubbleStarGame.prototype.setGravityTilt = originalSetGravityTilt
+  const adapterTransitions = adapterTargets.map(angle =>
+    angle < 0 ? 'left' : angle > 0 ? 'right' : 'upright')
+
   const engine = new BubbleStarEngine({ onScore() {}, onNextStar() {}, onGameOver() {}, onSound() {} })
   const controller = new fused.FusedTiltController()
   let at = 0
@@ -129,7 +174,7 @@ const browserExpression = String.raw`
       )
     }
   }
-  const transitions = []
+  const coreTransitions = []
   const gravitySample = degrees => {
     const angle = degrees * Math.PI / 180
     return { x: Math.sin(angle), y: Math.cos(angle), z: 0 }
@@ -140,7 +185,7 @@ const browserExpression = String.raw`
       controller.pushAcceleration(gravitySample(physicalDegrees), at)
       const target = controller.advance(at)
       if (target.changed) {
-        transitions.push(target.state)
+        coreTransitions.push(target.state)
         engine.setGravityTilt(target.angle, at)
       }
       engine.step(at)
@@ -171,12 +216,17 @@ const browserExpression = String.raw`
   const afterRight = centroid(engine.getSnapshot(at).stars)
   drive(0, 120)
   const snapshot = engine.getSnapshot(at)
+  const gravityController = new gravity.TiltGravityController()
+  gravityController.advance(0)
+  gravityController.setTarget(fused.TILT_TARGET_RADIANS, 0)
+  const gravityVector = gravityController.advance(10_000)
   const report = {
-    transitions,
+    transitions: adapterTransitions,
+    coreTransitions,
     leftDelta: afterLeft - beforeLeft,
     rightDelta: afterRight - beforeRight,
-    gravityMagnitude: gravity.BASE_GRAVITY,
-    maxFrameInterval: frameMs,
+    gravityMagnitude: Math.hypot(gravityVector.x, gravityVector.y),
+    maxFrameInterval: Math.max(...frameIntervals),
     maxOverlap: maximumOverlap(snapshot.stars),
     bubbles: snapshot.stars.length,
   }
@@ -196,6 +246,9 @@ export const runBrowserVerification = async ({ port, pageUrl }) => {
   const { client, socket } = await connect(port)
   try {
     await client.command('Page.enable')
+    await client.command('Runtime.evaluate', {
+      expression: 'localStorage.clear()',
+    })
     await client.command('Page.navigate', { url: pageUrl })
     await waitForPage(client)
     const evaluated = await client.command('Runtime.evaluate', {

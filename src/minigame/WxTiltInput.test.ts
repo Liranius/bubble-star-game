@@ -120,6 +120,39 @@ describe('WxTiltInput', () => {
     expect(onTilt.mock.calls[0][0]).toBeCloseTo(Math.PI / 9, 10)
   })
 
+  it('does not start gyroscope after a synchronous accelerometer failure callback', () => {
+    const { raw, wxApi } = createWxMock()
+    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
+    const input = new WxTiltInput(wxApi, vi.fn(), vi.fn())
+
+    input.setEnabled(true)
+
+    expect(raw.onGyroscopeChange).not.toHaveBeenCalled()
+    expect(raw.startGyroscope).not.toHaveBeenCalled()
+  })
+
+  it('clears the last gyro rate when startup failure switches to accelerometer fallback', () => {
+    const { raw, wxApi } = createWxMock()
+    let now = 0
+    const onTilt = vi.fn()
+    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => now)
+    input.setEnabled(true)
+    const acceleration = raw.onAccelerometerChange.mock.calls[0][0]
+    const gyroscope = raw.onGyroscopeChange.mock.calls[0][0]
+
+    acceleration(WX_GRAVITY.upright)
+    gyroscope({ x: 0, y: 0, z: -radians(60) })
+    now = 100
+    gyroscope({ x: 0, y: 0, z: -radians(60) })
+    expect(onTilt.mock.calls.at(-1)?.[0]).toBeCloseTo(Math.PI / 9, 10)
+
+    raw.startGyroscope.mock.calls[0][0].fail()
+    now = 300
+    acceleration(WX_GRAVITY.upright)
+
+    expect(onTilt.mock.calls.at(-1)).toEqual([0, 300])
+  })
+
   it('returns upright when acceleration is stale for 500ms', () => {
     vi.useFakeTimers()
     const { raw, wxApi } = createWxMock()

@@ -3,6 +3,7 @@ export const TILT_EXIT_RADIANS = 3 * Math.PI / 180
 export const TILT_TARGET_RADIANS = 20 * Math.PI / 180
 export const FUSION_CORRECTION_MS = 250
 export const FUSED_TILT_STALE_MS = 500
+export const GYROSCOPE_STALE_MS = 100
 
 const MIN_SCREEN_PLANE_RATIO = 0.2
 const ANGLE_EPSILON = 1e-12
@@ -48,6 +49,7 @@ export class FusedTiltController {
   private hasAcceleration = false
   private hasGyroscope = false
   private lastAccelerationAt: number | null = null
+  private lastGyroscopeAt: number | null = null
   private lastAdvancedAt: number | null = null
   private pendingUprightChange = false
 
@@ -60,6 +62,17 @@ export class FusedTiltController {
       this.pendingUprightChange = changed
       return false
     }
+
+    if (
+      this.hasAcceleration
+      && this.lastAccelerationAt !== null
+      && at - this.lastAccelerationAt >= FUSED_TILT_STALE_MS
+    ) {
+      const changed = this.state !== 'upright'
+      this.reset()
+      this.pendingUprightChange = changed
+    }
+    this.expireGyroscope(at)
 
     if (!this.hasAcceleration) {
       this.fusedAngle = measuredAngle
@@ -78,6 +91,23 @@ export class FusedTiltController {
     return true
   }
 
+  disableGyroscope(at: number): boolean {
+    if (!Number.isFinite(at)) return false
+    if (this.isTimestampRegression(at)) {
+      const changed = this.state !== 'upright'
+      this.reset()
+      this.pendingUprightChange = changed
+      return false
+    }
+
+    this.expireGyroscope(at)
+    if (this.hasAcceleration) this.predictTo(at)
+    this.gyroRate = 0
+    this.hasGyroscope = false
+    this.lastGyroscopeAt = null
+    return true
+  }
+
   pushGyroscope(zRadiansPerSecond: number, at: number): boolean {
     if (!Number.isFinite(zRadiansPerSecond) || !Number.isFinite(at)) return false
     if (this.isTimestampRegression(at)) {
@@ -87,10 +117,12 @@ export class FusedTiltController {
       return false
     }
 
+    this.expireGyroscope(at)
     if (this.hasAcceleration) this.predictTo(at)
     else this.lastAdvancedAt = at
     this.gyroRate = zRadiansPerSecond
     this.hasGyroscope = true
+    this.lastGyroscopeAt = at
     return true
   }
 
@@ -108,6 +140,7 @@ export class FusedTiltController {
       return this.result(changed)
     }
 
+    this.expireGyroscope(at)
     this.predictTo(at)
     if (at - this.lastAccelerationAt >= FUSED_TILT_STALE_MS) {
       const changed = this.state !== 'upright'
@@ -117,7 +150,8 @@ export class FusedTiltController {
     }
 
     const nextState = this.nextState()
-    const changed = nextState !== this.state
+    const changed = this.pendingUprightChange || nextState !== this.state
+    this.pendingUprightChange = false
     this.state = nextState
     return this.result(changed)
   }
@@ -129,6 +163,7 @@ export class FusedTiltController {
     this.hasAcceleration = false
     this.hasGyroscope = false
     this.lastAccelerationAt = null
+    this.lastGyroscopeAt = null
     this.lastAdvancedAt = null
     this.pendingUprightChange = false
   }
@@ -142,6 +177,20 @@ export class FusedTiltController {
 
   private isTimestampRegression(at: number): boolean {
     return this.lastAdvancedAt !== null && at < this.lastAdvancedAt
+  }
+
+  private expireGyroscope(at: number): void {
+    if (
+      !this.hasGyroscope
+      || this.lastGyroscopeAt === null
+      || at - this.lastGyroscopeAt < GYROSCOPE_STALE_MS
+    ) return
+
+    const cutoff = this.lastGyroscopeAt + GYROSCOPE_STALE_MS
+    if (this.lastAdvancedAt === null || cutoff > this.lastAdvancedAt) this.predictTo(cutoff)
+    this.gyroRate = 0
+    this.hasGyroscope = false
+    this.lastGyroscopeAt = null
   }
 
   private nextState(): TiltState {

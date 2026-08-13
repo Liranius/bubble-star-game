@@ -49,6 +49,7 @@ export class WxTiltInput {
       this.disable()
       return
     }
+    if (generation !== this.enableGeneration || !this.enabled || this.destroyed) return
     this.startGyroscope(generation)
   }
 
@@ -101,10 +102,12 @@ export class WxTiltInput {
         interval: 'game',
         fail: () => {
           if (generation !== this.enableGeneration || !this.enabled || this.destroyed) return
+          this.controller.disableGyroscope(this.now())
           this.stopGyroscope()
         },
       })
     } catch {
+      this.controller.disableGyroscope(this.now())
       this.stopGyroscope()
     }
   }
