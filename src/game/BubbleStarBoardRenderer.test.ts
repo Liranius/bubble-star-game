@@ -40,6 +40,39 @@ const createRecordingContext = (): Canvas2D => ({
   textBaseline: 'alphabetic',
 })
 
+interface TaggedGradient {
+  kind: 'glow' | 'entity'
+  outerRadius: number
+  addColorStop(offset: number, color: string): void
+}
+
+const createLayerRecordingContext = () => {
+  const radialPaints: Array<{ kind: 'glow' | 'entity'; outerRadius: number }> = []
+  let currentFillStyle: string | object = ''
+  const context = createRecordingContext()
+  Object.defineProperty(context, 'fillStyle', {
+    get: () => currentFillStyle,
+    set: value => { currentFillStyle = value },
+  })
+  context.createRadialGradient = vi.fn((x0, y0, r0, _x1, _y1, r1) => ({
+    kind: x0 === 0 && y0 === 0 && r0 === 0 ? 'glow' : 'entity',
+    outerRadius: r1,
+    addColorStop: vi.fn(),
+  }) satisfies TaggedGradient)
+  context.fill = vi.fn(() => {
+    if (
+      typeof currentFillStyle === 'object'
+      && currentFillStyle !== null
+      && 'kind' in currentFillStyle
+      && 'outerRadius' in currentFillStyle
+    ) {
+      const gradient = currentFillStyle as TaggedGradient
+      radialPaints.push({ kind: gradient.kind, outerRadius: gradient.outerRadius })
+    }
+  })
+  return { context, radialPaints }
+}
+
 const snapshot = (): BubbleStarSnapshot => ({
   now: 1_000,
   currentStar: { color: 'coral', tier: 1 },
@@ -142,5 +175,26 @@ describe('drawBubbleStarBoard', () => {
     drawBubbleStarBoard(context, snapshot())
 
     expect(context.createRadialGradient).toHaveBeenCalledTimes(2)
+  })
+
+  it('paints every board glow before the first bubble entity', () => {
+    const { context, radialPaints } = createLayerRecordingContext()
+    const state: BubbleStarSnapshot = {
+      ...snapshot(),
+      gameOver: true,
+      stars: [
+        { id: 1, x: 80, y: 400, angle: 0, star: { color: 'coral', tier: 1 } },
+        { id: 2, x: 140, y: 400, angle: 0, star: { color: 'mint', tier: 2 } },
+      ],
+    }
+
+    drawBubbleStarBoard(context, state)
+
+    expect(radialPaints.slice(0, 4)).toEqual([
+      { kind: 'glow', outerRadius: 24 * 1.12 },
+      { kind: 'glow', outerRadius: 38 * 1.12 },
+      { kind: 'entity', outerRadius: 24 },
+      { kind: 'entity', outerRadius: 38 },
+    ])
   })
 })

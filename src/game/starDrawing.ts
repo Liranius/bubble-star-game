@@ -115,7 +115,24 @@ const drawSparkles = (
   }
 }
 
-export const drawBubbleStar = (
+export const drawBubbleStarGlow = (
+  context: Canvas2D,
+  x: number,
+  y: number,
+  star: StarKind,
+  alpha = 1,
+  scale = 1,
+): void => {
+  const { radius } = getStarTier(star.tier)
+
+  context.save()
+  context.translate(x, y)
+  context.scale(scale, scale)
+  fillBubbleGlow(context, radius, alpha)
+  context.restore()
+}
+
+export const drawBubbleStarEntity = (
   context: Canvas2D,
   x: number,
   y: number,
@@ -131,7 +148,6 @@ export const drawBubbleStar = (
   context.save()
   context.translate(x, y)
   context.scale(scale, scale)
-  fillBubbleGlow(context, radius, alpha)
   fillBubbleFilm(context, radius, alpha, color)
 
   context.globalAlpha = alpha
@@ -194,4 +210,17 @@ export const drawBubbleStar = (
     drawSparkles(context, radius, alpha)
   }
   context.restore()
+}
+
+export const drawBubbleStar = (
+  context: Canvas2D,
+  x: number,
+  y: number,
+  star: StarKind,
+  angle: number,
+  alpha = 1,
+  scale = 1,
+): void => {
+  drawBubbleStarGlow(context, x, y, star, alpha, scale)
+  drawBubbleStarEntity(context, x, y, star, angle, alpha, scale)
 }
