@@ -49,8 +49,6 @@ Create `src/minigame/threeStateTilt.test.ts` with the following cases:
 ```ts
 import { describe, expect, it } from 'vitest'
 import {
-  GRAVITY_FILTER_TIME_CONSTANT_MS,
-  MINIGAME_TILT_TARGET_RADIANS,
   GravityAngleFilter,
   ThreeStateTiltMapper,
 } from './threeStateTilt'
@@ -84,9 +82,9 @@ describe('ThreeStateTiltMapper', () => {
 
   it('switches directly to the opposite side and ignores invalid angles', () => {
     const mapper = new ThreeStateTiltMapper()
-    expect(mapper.pushAngle(radians(-6)).angle).toBe(-MINIGAME_TILT_TARGET_RADIANS)
+    expect(mapper.pushAngle(radians(-6)).angle).toBe(-radians(15))
     expect(mapper.pushAngle(radians(6))).toEqual({
-      angle: MINIGAME_TILT_TARGET_RADIANS,
+      angle: radians(15),
       state: 'right',
       changed: true,
     })
@@ -109,8 +107,7 @@ describe('GravityAngleFilter', () => {
   it('applies the 120ms elapsed-time response to later vectors', () => {
     const filter = new GravityAngleFilter()
     filter.push(gravity(6), 0)
-    expect(GRAVITY_FILTER_TIME_CONSTANT_MS).toBe(120)
-    const alpha = 1 - Math.exp(-120 / GRAVITY_FILTER_TIME_CONSTANT_MS)
+    const alpha = 1 - Math.exp(-1)
     const expectedX = gravity(6).x + (gravity(0).x - gravity(6).x) * alpha
     const expectedY = gravity(6).y + (gravity(0).y - gravity(6).y) * alpha
     expect(filter.push(gravity(0), 120)).toBeCloseTo(Math.atan2(expectedX, expectedY), 10)
