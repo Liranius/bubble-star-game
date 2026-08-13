@@ -9,6 +9,8 @@ import type { ShakeDirection } from '../hooks/useDeviceShake'
 export interface GameCanvasHandle {
   swapCurrentAndNext(): boolean
   shake(direction: ShakeDirection, strength: number): boolean
+  setGravityTilt(tiltRadians: number, realNow?: number): boolean
+  resetGravityTilt(): void
 }
 
 export interface GameCanvasProps {
@@ -40,6 +42,9 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function
   useImperativeHandle(ref, () => ({
     swapCurrentAndNext: () => gameRef.current?.swapCurrentAndNext() ?? false,
     shake: (direction, strength) => gameRef.current?.shake(direction, strength) ?? false,
+    setGravityTilt: (tiltRadians, realNow) =>
+      gameRef.current?.setGravityTilt(tiltRadians, realNow) ?? false,
+    resetGravityTilt: () => gameRef.current?.resetGravityTilt(),
   }), [])
 
   useEffect(() => {
