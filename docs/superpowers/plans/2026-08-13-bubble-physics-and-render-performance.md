@@ -222,4 +222,3 @@ Confirm no body material constant, radius, scoring rule, generation rule, creden
 - [ ] **Step 3: Run review and report measurements**
 
 Review the implementation range against the design. Report fixed-step count, position iterations, real-Matter overlap threshold, render-coalescing count, full test counts, and both build results. Keep the feature branch/worktree until the user chooses merge, PR, or preservation.
-
