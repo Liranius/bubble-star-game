@@ -5,20 +5,33 @@ import {
   useDeviceTilt,
 } from './useDeviceTilt'
 
-const motionEvent = (gravity: { x: number | null; y: number | null; z: number | null }) => {
+const motionEvent = (
+  gravity: { x: number | null; y: number | null; z: number | null },
+  gamma: number | null = null,
+) => {
   const event = new Event('devicemotion')
   Object.defineProperties(event, {
     acceleration: { value: { x: 99, y: 99, z: 99 } },
     accelerationIncludingGravity: { value: gravity },
+    rotationRate: { value: gamma === null ? null : { alpha: -999, beta: 999, gamma } },
   })
   return event
 }
 
-const physicalRoll = (degrees: number) => ({
-  x: -Math.sin(degrees * Math.PI / 180) * 9.80665,
-  y: Math.cos(degrees * Math.PI / 180) * 9.80665,
-  z: 0,
-})
+// Raw W3C device coordinates: +X points toward the device's right edge.
+// accelerationIncludingGravity has negative X when the physical right edge is down.
+const WEB_GRAVITY = {
+  upright: { x: 0, y: 1, z: 0 },
+  right2_9: { x: -0.05059294011157612, y: 0.9987190122338729, z: 0 },
+  right3: { x: -0.05233595624294383, y: 0.9986295347545738, z: 0 },
+  right5: { x: -0.08715574274765817, y: 0.9961946980917455, z: 0 },
+  right6: { x: -0.10452846326765346, y: 0.9945218953682733, z: 0 },
+  right10: { x: -0.17364817766693033, y: 0.984807753012208, z: 0 },
+  left2_9: { x: 0.05059294011157612, y: 0.9987190122338729, z: 0 },
+  left3: { x: 0.05233595624294383, y: 0.9986295347545738, z: 0 },
+  left5: { x: 0.08715574274765817, y: 0.9961946980917455, z: 0 },
+  left6: { x: 0.10452846326765346, y: 0.9945218953682733, z: 0 },
+} as const
 
 describe('requestDeviceMotionPermission', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -67,10 +80,11 @@ describe('requestDeviceMotionPermission', () => {
 
 describe('useDeviceTilt', () => {
   afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
-  it('maps physical right-edge-down and left-edge-down poses using the performance clock', () => {
+  it('maps raw Web right-edge-down and left-edge-down poses to fixed ±20° targets', () => {
     const onTilt = vi.fn()
     const onReset = vi.fn()
     const now = vi.spyOn(performance, 'now')
@@ -78,17 +92,82 @@ describe('useDeviceTilt', () => {
 
     now.mockReturnValue(123)
     act(() => {
-      window.dispatchEvent(motionEvent(physicalRoll(10)))
+      window.dispatchEvent(motionEvent(WEB_GRAVITY.right6))
     })
     now.mockReturnValue(456)
     act(() => {
-      window.dispatchEvent(motionEvent(physicalRoll(-10)))
+      window.dispatchEvent(motionEvent(WEB_GRAVITY.left6))
     })
 
-    expect(onTilt.mock.calls[0][0]).toBeCloseTo(Math.PI / 30, 6)
+    expect(WEB_GRAVITY.right6.x).toBeLessThan(0)
+    expect(WEB_GRAVITY.left6.x).toBeGreaterThan(0)
+    expect(onTilt.mock.calls[0][0]).toBeCloseTo(Math.PI / 9, 10)
     expect(onTilt.mock.calls[0][1]).toBe(123)
-    expect(onTilt.mock.calls[1][0]).toBeCloseTo(-Math.PI / 30, 6)
+    expect(onTilt.mock.calls[1][0]).toBeCloseTo(-Math.PI / 9, 10)
     expect(onTilt.mock.calls[1][1]).toBe(456)
+  })
+
+  it('enters at ±5°, exits only inside ±3°, and does not emit duplicates', () => {
+    const onTilt = vi.fn()
+    renderHook(() => useDeviceTilt({ enabled: true, onTilt, onReset: vi.fn() }))
+
+    act(() => {
+      window.dispatchEvent(motionEvent(WEB_GRAVITY.right5))
+      window.dispatchEvent(motionEvent(WEB_GRAVITY.right10))
+      window.dispatchEvent(motionEvent(WEB_GRAVITY.right3))
+      window.dispatchEvent(motionEvent(WEB_GRAVITY.right2_9))
+      window.dispatchEvent(motionEvent(WEB_GRAVITY.left5))
+      window.dispatchEvent(motionEvent(WEB_GRAVITY.left3))
+      window.dispatchEvent(motionEvent(WEB_GRAVITY.left2_9))
+    })
+
+    expect(onTilt.mock.calls.map(([angle]) => angle)).toEqual([
+      Math.PI / 9,
+      0,
+      -Math.PI / 9,
+      0,
+    ])
+  })
+
+  it('uses standard rotationRate.gamma prediction instead of legacy alpha', () => {
+    const onTilt = vi.fn()
+    const now = vi.spyOn(performance, 'now')
+    renderHook(() => useDeviceTilt({ enabled: true, onTilt, onReset: vi.fn() }))
+
+    now.mockReturnValue(0)
+    act(() => window.dispatchEvent(motionEvent(WEB_GRAVITY.upright, 60)))
+    now.mockReturnValue(100)
+    act(() => window.dispatchEvent(motionEvent({ x: null, y: null, z: null }, 60)))
+
+    expect(onTilt).toHaveBeenCalledOnce()
+    expect(onTilt).toHaveBeenCalledWith(Math.PI / 9, 100)
+  })
+
+  it('falls back to accelerometer-only state changes when rotationRate is absent', () => {
+    const onTilt = vi.fn()
+    renderHook(() => useDeviceTilt({ enabled: true, onTilt, onReset: vi.fn() }))
+
+    act(() => window.dispatchEvent(motionEvent(WEB_GRAVITY.right6)))
+
+    expect(onTilt).toHaveBeenCalledOnce()
+    expect(onTilt.mock.calls[0][0]).toBeCloseTo(Math.PI / 9, 10)
+  })
+
+  it('returns upright when valid acceleration is stale for 500ms', () => {
+    vi.useFakeTimers()
+    const onTilt = vi.fn()
+    const now = vi.spyOn(performance, 'now')
+    now.mockReturnValue(0)
+    renderHook(() => useDeviceTilt({ enabled: true, onTilt, onReset: vi.fn() }))
+    act(() => window.dispatchEvent(motionEvent(WEB_GRAVITY.right6)))
+
+    now.mockReturnValue(500)
+    act(() => vi.advanceTimersByTime(500))
+
+    expect(onTilt.mock.calls.map(([angle, at]) => [angle, at])).toEqual([
+      [Math.PI / 9, 0],
+      [0, 500],
+    ])
   })
 
   it('ignores direct acceleration and invalid gravity samples', () => {
