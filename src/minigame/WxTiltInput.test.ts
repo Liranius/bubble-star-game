@@ -36,6 +36,8 @@ describe('WxTiltInput', () => {
     sample({ x: Math.sin(radians(13)), y: Math.cos(radians(13)), z: 0 })
     now = 1_100
     sample({ x: 0, y: 1, z: 0 })
+    now = 2_100
+    sample({ x: 0, y: 1, z: 0 })
 
     expect(onTilt.mock.calls).toEqual([
       [-radians(15), 100],
@@ -251,6 +253,29 @@ describe('WxTiltInput', () => {
     input.setEnabled(true)
 
     expect(() => input.setEnabled(false)).not.toThrow()
+    expect(onReset).toHaveBeenCalledOnce()
+  })
+
+  it('best-effort fallback cleanup remains idempotent when listener removal and stop throw', () => {
+    const { raw, wxApi } = createWxMock()
+    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
+    raw.offDeviceMotionChange.mockImplementationOnce(() => {
+      throw new Error('listener already gone')
+    })
+    raw.stopDeviceMotionListening.mockImplementationOnce(() => {
+      throw new Error('device motion already stopped')
+    })
+    const onReset = vi.fn()
+    const input = new WxTiltInput(wxApi, vi.fn(), onReset)
+
+    input.setEnabled(true)
+    const callback = raw.onDeviceMotionChange.mock.calls[0][0]
+
+    expect(() => input.setEnabled(false)).not.toThrow()
+    expect(() => input.setEnabled(false)).not.toThrow()
+
+    expect(raw.offDeviceMotionChange).toHaveBeenCalledWith(callback)
+    expect(raw.stopDeviceMotionListening).toHaveBeenCalledOnce()
     expect(onReset).toHaveBeenCalledOnce()
   })
 
