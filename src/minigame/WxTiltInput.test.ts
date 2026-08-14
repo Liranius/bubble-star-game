@@ -33,7 +33,7 @@ describe('WxTiltInput', () => {
 
     input.setEnabled(true)
     const sample = raw.onAccelerometerChange.mock.calls[0][0]
-    sample({ x: Math.sin(radians(13)), y: Math.cos(radians(13)), z: 0 })
+    sample({ x: -Math.sin(radians(13)), y: Math.cos(radians(13)), z: 0 })
     now = 1_100
     sample({ x: 0, y: 1, z: 0 })
     now = 2_100
@@ -56,7 +56,7 @@ describe('WxTiltInput', () => {
 
     input.setEnabled(true)
     raw.onAccelerometerChange.mock.calls[0][0]({
-      x: -Math.sin(radians(13)),
+      x: Math.sin(radians(13)),
       y: Math.cos(radians(13)),
       z: 0,
     })
@@ -71,7 +71,7 @@ describe('WxTiltInput', () => {
     const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => Date.now())
     input.setEnabled(true)
     raw.onAccelerometerChange.mock.calls[0][0]({
-      x: Math.sin(radians(13)),
+      x: -Math.sin(radians(13)),
       y: Math.cos(radians(13)),
       z: 0,
     })
@@ -304,7 +304,7 @@ describe('WxTiltInput', () => {
     expect(raw.onDeviceMotionChange).not.toHaveBeenCalled()
     expect(raw.startDeviceMotionListening).not.toHaveBeenCalled()
     expect(onReset).not.toHaveBeenCalled()
-    expect(onTilt).toHaveBeenCalledWith(radians(15), 100)
+    expect(onTilt).toHaveBeenCalledWith(-radians(15), 100)
   })
 
   it('ignores a stale accelerometer sample without changing the current mapper state', () => {
@@ -333,7 +333,7 @@ describe('WxTiltInput', () => {
       z: 0,
     })
 
-    expect(onTilt.mock.calls).toEqual([[radians(15), 200]])
+    expect(onTilt.mock.calls).toEqual([[-radians(15), 200]])
   })
 
   it('ignores a stale fallback failure without disabling the new session', () => {
@@ -362,7 +362,7 @@ describe('WxTiltInput', () => {
     expect(raw.stopDeviceMotionListening).not.toHaveBeenCalled()
     expect(raw.stopAccelerometer).not.toHaveBeenCalled()
     expect(onReset).not.toHaveBeenCalled()
-    expect(onTilt).toHaveBeenCalledWith(-radians(15), 100)
+    expect(onTilt).toHaveBeenCalledWith(radians(15), 100)
   })
 
   it('ignores a stale fallback sample without changing the current mapper state', () => {
