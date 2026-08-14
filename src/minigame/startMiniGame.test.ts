@@ -128,10 +128,10 @@ describe('startMiniGame', () => {
     }
     raw.onTouchStart.mock.calls[0][0]({ changedTouches: [startTouch] })
     raw.onTouchEnd.mock.calls[0][0]({ changedTouches: [startTouch] })
-    expect(raw.startDeviceMotionListening).toHaveBeenCalledWith(
+    expect(raw.startAccelerometer).toHaveBeenCalledWith(
       expect.objectContaining({ interval: 'game' }),
     )
-    expect(raw.startAccelerometer).not.toHaveBeenCalled()
+    expect(raw.startDeviceMotionListening).not.toHaveBeenCalled()
 
     handle.destroy()
     handle.destroy()
@@ -141,13 +141,13 @@ describe('startMiniGame', () => {
     expect(raw.offTouchMove).toHaveBeenCalledWith(raw.onTouchMove.mock.calls[0][0])
     expect(raw.offTouchEnd).toHaveBeenCalledWith(raw.onTouchEnd.mock.calls[0][0])
     expect(raw.offTouchCancel).toHaveBeenCalledWith(raw.onTouchCancel.mock.calls[0][0])
-    expect(raw.offDeviceMotionChange).toHaveBeenCalledWith(
-      raw.onDeviceMotionChange.mock.calls[0][0],
+    expect(raw.offAccelerometerChange).toHaveBeenCalledWith(
+      raw.onAccelerometerChange.mock.calls[0][0],
     )
     expect(raw.offHide).toHaveBeenCalledWith(raw.onHide.mock.calls[0][0])
     expect(raw.offShow).toHaveBeenCalledWith(raw.onShow.mock.calls[0][0])
     expect(raw.offWindowResize).toHaveBeenCalledWith(raw.onWindowResize.mock.calls[0][0])
-    expect(raw.stopDeviceMotionListening).toHaveBeenCalledTimes(1)
+    expect(raw.stopAccelerometer).toHaveBeenCalledTimes(1)
     expect(resetGravityTilt.mock.invocationCallOrder[0]).toBeLessThan(
       destroyEngine.mock.invocationCallOrder[0],
     )
@@ -180,17 +180,29 @@ describe('startMiniGame', () => {
 
     tap(layout.startButton)
     const firstEngine = startEngine.mock.instances[0] as BubbleStarEngine
-    raw.onDeviceMotionChange.mock.calls[0][0]({ gamma: -6 * Math.PI / 180 })
+    raw.onAccelerometerChange.mock.calls[0][0]({
+      x: Math.sin(13 * Math.PI / 180),
+      y: Math.cos(13 * Math.PI / 180),
+      z: 0,
+    })
     expect(setGravityTilt).toHaveBeenNthCalledWith(1, -15 * Math.PI / 180, 123)
     expect(setGravityTilt.mock.contexts[0]).toBe(firstEngine)
+    now = 1_123
+    raw.onAccelerometerChange.mock.calls[0][0]({ x: 0, y: 1, z: 0 })
+    expect(setGravityTilt).toHaveBeenNthCalledWith(2, 0, 1_123)
+    expect(setGravityTilt.mock.contexts[1]).toBe(firstEngine)
 
     ;(firstEngine as unknown as { events: BubbleStarEngineEvents }).events.onGameOver()
     tap(layout.restartButton)
     const secondEngine = startEngine.mock.instances[1] as BubbleStarEngine
     now = 456
-    raw.onDeviceMotionChange.mock.calls.at(-1)![0]({ gamma: 6 * Math.PI / 180 })
-    expect(setGravityTilt).toHaveBeenNthCalledWith(2, 15 * Math.PI / 180, 456)
-    expect(setGravityTilt.mock.contexts[1]).toBe(secondEngine)
+    raw.onAccelerometerChange.mock.calls.at(-1)![0]({
+      x: -Math.sin(13 * Math.PI / 180),
+      y: Math.cos(13 * Math.PI / 180),
+      z: 0,
+    })
+    expect(setGravityTilt).toHaveBeenNthCalledWith(3, 15 * Math.PI / 180, 456)
+    expect(setGravityTilt.mock.contexts[2]).toBe(secondEngine)
 
     resetGravityTilt.mockClear()
     raw.onHide.mock.calls[0][0]()
