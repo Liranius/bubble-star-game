@@ -26,6 +26,9 @@ const matter = vi.hoisted(() => {
   return {
     state,
     api: {
+      Body: {
+        applyForce: vi.fn(),
+      },
       Bodies: {
         circle: vi.fn((x: number, y: number) => makeBody(x, y)),
         rectangle: vi.fn((x: number, y: number, _width: number, _height: number, options?: { isStatic?: boolean }) => (
