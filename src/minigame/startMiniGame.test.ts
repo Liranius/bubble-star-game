@@ -185,7 +185,7 @@ describe('startMiniGame', () => {
       y: Math.cos(13 * Math.PI / 180),
       z: 0,
     })
-    expect(setGravityTilt).toHaveBeenNthCalledWith(1, -15 * Math.PI / 180, 123)
+    expect(setGravityTilt).toHaveBeenNthCalledWith(1, 15 * Math.PI / 180, 123)
     expect(setGravityTilt.mock.contexts[0]).toBe(firstEngine)
     now = 1_123
     raw.onAccelerometerChange.mock.calls[0][0]({ x: 0, y: 1, z: 0 })
@@ -201,7 +201,7 @@ describe('startMiniGame', () => {
       y: Math.cos(13 * Math.PI / 180),
       z: 0,
     })
-    expect(setGravityTilt).toHaveBeenNthCalledWith(3, 15 * Math.PI / 180, 456)
+    expect(setGravityTilt).toHaveBeenNthCalledWith(3, -15 * Math.PI / 180, 456)
     expect(setGravityTilt.mock.contexts[2]).toBe(secondEngine)
 
     resetGravityTilt.mockClear()
