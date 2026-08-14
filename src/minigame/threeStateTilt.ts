@@ -1,5 +1,5 @@
-export const MINIGAME_TILT_ENTRY_RADIANS = 5 * Math.PI / 180
-export const MINIGAME_TILT_EXIT_RADIANS = 3 * Math.PI / 180
+export const MINIGAME_TILT_ENTRY_RADIANS = 12 * Math.PI / 180
+export const MINIGAME_TILT_EXIT_RADIANS = 8 * Math.PI / 180
 export const MINIGAME_TILT_TARGET_RADIANS = 15 * Math.PI / 180
 export const GRAVITY_FILTER_TIME_CONSTANT_MS = 120
 
@@ -34,8 +34,8 @@ export class ThreeStateTiltMapper {
     if (angleRadians <= -MINIGAME_TILT_ENTRY_RADIANS) next = 'left'
     else if (angleRadians >= MINIGAME_TILT_ENTRY_RADIANS) next = 'right'
     else if (
-      angleRadians > -MINIGAME_TILT_EXIT_RADIANS
-      && angleRadians < MINIGAME_TILT_EXIT_RADIANS
+      angleRadians >= -MINIGAME_TILT_EXIT_RADIANS
+      && angleRadians <= MINIGAME_TILT_EXIT_RADIANS
     ) next = 'upright'
     const changed = next !== this.state
     this.state = next

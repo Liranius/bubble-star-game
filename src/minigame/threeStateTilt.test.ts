@@ -8,10 +8,10 @@ const radians = (degrees: number) => degrees * Math.PI / 180
 
 describe('ThreeStateTiltMapper', () => {
   it.each([
-    [-5, 'left', -15, true],
-    [-4.999, 'upright', 0, false],
-    [4.999, 'upright', 0, false],
-    [5, 'right', 15, true],
+    [-12, 'left', -15, true],
+    [-11.999, 'upright', 0, false],
+    [11.999, 'upright', 0, false],
+    [12, 'right', 15, true],
   ] as const)('maps %s° to %s at a fixed %s° target', (input, state, target, changed) => {
     const mapper = new ThreeStateTiltMapper()
     expect(mapper.pushAngle(radians(input))).toEqual({
@@ -21,32 +21,20 @@ describe('ThreeStateTiltMapper', () => {
     })
   })
 
-  it.each([
-    [-4.99999999999, 'upright'],
-    [4.99999999999, 'upright'],
-  ] as const)('does not enter a side just inside the exact threshold at %s°', (input, state) => {
+  it('returns to upright at inclusive ±8° and holds between 8° and 12°', () => {
     const mapper = new ThreeStateTiltMapper()
-    expect(mapper.pushAngle(radians(input))).toEqual({
-      angle: 0,
-      state,
-      changed: false,
-    })
-  })
-
-  it('holds a side through the dead band and exits only strictly inside ±3°', () => {
-    const mapper = new ThreeStateTiltMapper()
-    expect(mapper.pushAngle(radians(-6)).state).toBe('left')
-    expect(mapper.pushAngle(radians(-3))).toMatchObject({ state: 'left', changed: false })
-    expect(mapper.pushAngle(radians(0))).toMatchObject({ state: 'upright', changed: true })
-    expect(mapper.pushAngle(radians(6))).toMatchObject({ state: 'right', changed: true })
-    expect(mapper.pushAngle(radians(3))).toMatchObject({ state: 'right', changed: false })
-    expect(mapper.pushAngle(radians(2.999))).toMatchObject({ state: 'upright', changed: true })
+    expect(mapper.pushAngle(radians(-13)).state).toBe('left')
+    expect(mapper.pushAngle(radians(-8.001))).toMatchObject({ state: 'left', changed: false })
+    expect(mapper.pushAngle(radians(-8))).toMatchObject({ state: 'upright', changed: true })
+    expect(mapper.pushAngle(radians(13))).toMatchObject({ state: 'right', changed: true })
+    expect(mapper.pushAngle(radians(8.001))).toMatchObject({ state: 'right', changed: false })
+    expect(mapper.pushAngle(radians(8))).toMatchObject({ state: 'upright', changed: true })
   })
 
   it('switches directly to the opposite side and ignores invalid angles', () => {
     const mapper = new ThreeStateTiltMapper()
-    expect(mapper.pushAngle(radians(-6)).angle).toBe(-radians(15))
-    expect(mapper.pushAngle(radians(6))).toEqual({
+    expect(mapper.pushAngle(radians(-13)).angle).toBe(-radians(15))
+    expect(mapper.pushAngle(radians(13))).toEqual({
       angle: radians(15),
       state: 'right',
       changed: true,
