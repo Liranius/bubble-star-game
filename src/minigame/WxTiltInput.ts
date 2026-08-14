@@ -44,18 +44,18 @@ export class WxTiltInput {
     this.resetState()
 
     try {
-      const listener = (sample: { gamma?: number | null }): void => {
-        this.handleDeviceMotion(sample, generation)
+      const listener = (sample: { x: number; y: number; z: number }): void => {
+        this.handleAcceleration(sample, generation)
       }
-      this.deviceMotionListener = listener
-      this.deviceMotionListening = true
-      this.wxApi.onDeviceMotionChange(listener)
-      this.wxApi.startDeviceMotionListening({
+      this.accelerationListener = listener
+      this.accelerometerListening = true
+      this.wxApi.onAccelerometerChange(listener)
+      this.wxApi.startAccelerometer({
         interval: 'game',
         fail: () => this.startFallback(generation),
       })
     } catch {
-      this.stopDeviceMotion()
+      this.stopAccelerometer()
       this.startFallback(generation)
     }
   }
@@ -110,16 +110,16 @@ export class WxTiltInput {
     ) return
 
     this.fallbackStarted = true
-    this.stopDeviceMotion()
+    this.stopAccelerometer()
 
     try {
-      const listener = (sample: { x: number; y: number; z: number }): void => {
-        this.handleAcceleration(sample, generation)
+      const listener = (sample: { gamma?: number | null }): void => {
+        this.handleDeviceMotion(sample, generation)
       }
-      this.accelerationListener = listener
-      this.accelerometerListening = true
-      this.wxApi.onAccelerometerChange(listener)
-      this.wxApi.startAccelerometer({
+      this.deviceMotionListener = listener
+      this.deviceMotionListening = true
+      this.wxApi.onDeviceMotionChange(listener)
+      this.wxApi.startDeviceMotionListening({
         interval: 'game',
         fail: () => this.failSession(generation),
       })
