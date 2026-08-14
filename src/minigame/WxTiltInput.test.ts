@@ -33,11 +33,11 @@ describe('WxTiltInput', () => {
 
     input.setEnabled(true)
     const sample = raw.onAccelerometerChange.mock.calls[0][0]
-    sample({ x: -Math.sin(radians(13)), y: Math.cos(radians(13)), z: 0 })
+    sample({ x: -Math.sin(radians(13)), y: -Math.cos(radians(13)), z: 0 })
     now = 1_100
-    sample({ x: 0, y: 1, z: 0 })
+    sample({ x: 0, y: -1, z: 0 })
     now = 2_100
-    sample({ x: 0, y: 1, z: 0 })
+    sample({ x: 0, y: -1, z: 0 })
 
     expect(onTilt.mock.calls).toEqual([
       [-radians(15), 100],
@@ -57,11 +57,29 @@ describe('WxTiltInput', () => {
     input.setEnabled(true)
     raw.onAccelerometerChange.mock.calls[0][0]({
       x: Math.sin(radians(13)),
-      y: Math.cos(radians(13)),
+      y: -Math.cos(radians(13)),
       z: 0,
     })
 
     expect(onTilt.mock.calls).toEqual([[radians(15), 100]])
+  })
+
+  it('uses raw negative y as the upright reference on a real device', () => {
+    const { raw, wxApi } = createWxMock()
+    let now = 100
+    const onTilt = vi.fn()
+    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => now)
+
+    input.setEnabled(true)
+    const sample = raw.onAccelerometerChange.mock.calls[0][0]
+    sample({ x: Math.sin(radians(13)), y: -Math.cos(radians(13)), z: 0 })
+    now = 1_100
+    sample({ x: 0, y: -1, z: 0 })
+
+    expect(onTilt.mock.calls).toEqual([
+      [radians(15), 100],
+      [0, 1_100],
+    ])
   })
 
   it('holds a single primary static side sample beyond two seconds', () => {
@@ -72,7 +90,7 @@ describe('WxTiltInput', () => {
     input.setEnabled(true)
     raw.onAccelerometerChange.mock.calls[0][0]({
       x: -Math.sin(radians(13)),
-      y: Math.cos(radians(13)),
+      y: -Math.cos(radians(13)),
       z: 0,
     })
     vi.advanceTimersByTime(2_100)
@@ -297,7 +315,7 @@ describe('WxTiltInput', () => {
     staleFailure()
     currentSample({
       x: -Math.sin(radians(13)),
-      y: Math.cos(radians(13)),
+      y: -Math.cos(radians(13)),
       z: 0,
     })
 
@@ -322,14 +340,14 @@ describe('WxTiltInput', () => {
 
     staleSample({
       x: -Math.sin(radians(13)),
-      y: Math.cos(radians(13)),
+      y: -Math.cos(radians(13)),
       z: 0,
     })
     expect(onTilt).not.toHaveBeenCalled()
     now = 200
     currentSample({
       x: -Math.sin(radians(13)),
-      y: Math.cos(radians(13)),
+      y: -Math.cos(radians(13)),
       z: 0,
     })
 
@@ -355,7 +373,7 @@ describe('WxTiltInput', () => {
     staleFailure()
     currentSample({
       x: Math.sin(radians(13)),
-      y: Math.cos(radians(13)),
+      y: -Math.cos(radians(13)),
       z: 0,
     })
 
