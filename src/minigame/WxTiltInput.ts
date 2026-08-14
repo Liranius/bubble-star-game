@@ -90,10 +90,11 @@ export class WxTiltInput {
     const at = this.now()
     const angle = this.gravityFilter.push({
       x: sample.x,
-      y: sample.y,
+      y: -sample.y,
       z: sample.z,
     }, at)
-    if (angle !== null) this.emitAngle(angle, at)
+    if (angle === null) return
+    this.emitAngle(angle, at)
   }
 
   private emitAngle(angle: number, at: number): void {
