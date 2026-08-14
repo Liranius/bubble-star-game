@@ -79,6 +79,36 @@ const tiltedCentroidDisplacement = (angle: number) => {
 }
 
 describe('BubbleStarEngine sleeping with real Matter bodies', () => {
+  it('keeps a dropped star vertical until first contact, then lets tilt move it', () => {
+    const bubbleEngine = new BubbleStarEngine({
+      onScore: () => undefined,
+      onNextStar: () => undefined,
+      onGameOver: () => undefined,
+      onSound: () => undefined,
+    })
+    bubbleEngine.start(0)
+    expect(bubbleEngine.setGravityTilt(TILT_RADIANS, 0)).toBe(true)
+    bubbleEngine.step(1_000)
+    expect(bubbleEngine.dropAt(210, 1_000)).toBe(true)
+
+    const matterEngine = (bubbleEngine as unknown as { engine: Matter.Engine }).engine
+    const star = Composite.allBodies(matterEngine.world).find(body => (
+      (body.plugin as { game?: { kind?: string } }).game?.kind === 'star'
+    ))
+    expect(star).toBeDefined()
+
+    for (let frame = 1; frame <= 30; frame += 1) {
+      bubbleEngine.step(1_000 + frame * PHYSICS_STEP_MS)
+    }
+    expect(star!.position.x).toBeCloseTo(210, 6)
+
+    for (let frame = 31; frame <= 150; frame += 1) {
+      bubbleEngine.step(1_000 + frame * PHYSICS_STEP_MS)
+    }
+    expect(star!.position.x).toBeGreaterThan(215)
+    bubbleEngine.destroy()
+  })
+
   it('wakes a sleeping star only when the accepted tilt state changes', () => {
     const bubbleEngine = new BubbleStarEngine({
       onScore: () => undefined,

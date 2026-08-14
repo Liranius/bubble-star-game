@@ -29,7 +29,7 @@ import {
 } from './tiltGravity'
 import { getWaitingStarY } from './waitingStarLayout'
 
-const { Bodies, Composite, Engine, Events, Sleeping, World } = Matter
+const { Bodies, Body, Composite, Engine, Events, Sleeping, World } = Matter
 
 export const BUBBLE_STAR_DESIGN_WIDTH = 420
 export const BUBBLE_STAR_DESIGN_HEIGHT = 640
@@ -126,6 +126,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
   private readonly particles: EffectParticle[] = []
   private readonly rings: EffectRing[] = []
   private readonly comboFeedback: ComboFeedback[] = []
+  private readonly verticallyFallingStars = new Set<Matter.Body>()
   private readonly tiltGravity = new TiltGravityController()
   private gravityTiltState: GravityTiltState = 0
   private lastGravityTiltAt: number | null = null
@@ -209,6 +210,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
         this.physicsAccumulatorMs >= PHYSICS_STEP_MS
         && substeps < MAX_PHYSICS_SUBSTEPS
       ) {
+        this.compensateFallingStars()
         Engine.update(engine, PHYSICS_STEP_MS)
         this.physicsAccumulatorMs -= PHYSICS_STEP_MS
         substeps += 1
@@ -241,6 +243,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
       now,
     )
     if (!dropped) return false
+    this.verticallyFallingStars.add(dropped)
 
     this.events.onSound({ kind: 'drop' })
     this.lastDropAt = now
@@ -371,6 +374,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     this.particles.length = 0
     this.rings.length = 0
     this.comboFeedback.length = 0
+    this.verticallyFallingStars.clear()
     this.resetCombo()
     this.generationState = { ...INITIAL_GENERATION_STATE }
   }
@@ -483,6 +487,8 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     this.collisionLedger.beginBatch()
 
     for (const pair of event.pairs) {
+      this.verticallyFallingStars.delete(pair.bodyA)
+      this.verticallyFallingStars.delete(pair.bodyB)
       const a = starData(pair.bodyA)
       const b = starData(pair.bodyB)
       if (!a || !b || a.consumed || b.consumed) continue
@@ -542,6 +548,22 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     if (!this.engine) return
     this.engine.gravity.x = vector.x
     this.engine.gravity.y = vector.y
+  }
+
+  private compensateFallingStars(): void {
+    const engine = this.engine
+    if (!engine || this.verticallyFallingStars.size === 0) return
+    const gravityScale = engine.gravity.scale ?? 0.001
+    const forceXPerMass = -engine.gravity.x * gravityScale
+    const forceYPerMass = (BASE_GRAVITY - engine.gravity.y) * gravityScale
+    if (forceXPerMass === 0 && forceYPerMass === 0) return
+
+    for (const body of this.verticallyFallingStars) {
+      Body.applyForce(body, body.position, {
+        x: body.mass * forceXPerMass,
+        y: body.mass * forceYPerMass,
+      })
+    }
   }
 
   private pruneEffects(now: number): void {
