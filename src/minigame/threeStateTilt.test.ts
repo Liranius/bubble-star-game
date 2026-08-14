@@ -72,6 +72,14 @@ describe('GravityAngleFilter', () => {
     expect(filter.push(gravity(6), 20)).toBeCloseTo(radians(6), 10)
   })
 
+  it('returns upright and forgets prior tilt when gravity is perpendicular to the screen', () => {
+    const filter = new GravityAngleFilter()
+    filter.push(gravity(20), 0)
+
+    expect(filter.push({ x: 0.002, y: -0.003, z: 1 }, 120)).toBe(0)
+    expect(filter.push(gravity(-6), 240)).toBeCloseTo(radians(-6), 10)
+  })
+
   it('reinitializes from a valid sample after timestamp regression or reset', () => {
     const filter = new GravityAngleFilter()
     filter.push(gravity(6), 100)

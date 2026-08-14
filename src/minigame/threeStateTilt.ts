@@ -4,6 +4,7 @@ export const MINIGAME_TILT_TARGET_RADIANS = 15 * Math.PI / 180
 export const GRAVITY_FILTER_TIME_CONSTANT_MS = 120
 
 const MIN_VECTOR_LENGTH = 1e-6
+const MIN_SCREEN_PLANE_GRAVITY_RATIO = 0.05
 
 export type MiniGameTiltState = 'left' | 'upright' | 'right'
 
@@ -65,8 +66,11 @@ export class GravityAngleFilter {
     const x = Number(sample.x)
     const y = Number(sample.y)
     const z = Number(sample.z)
-    if (Math.hypot(x, y, z) < MIN_VECTOR_LENGTH || Math.hypot(x, y) < MIN_VECTOR_LENGTH) {
-      return null
+    const vectorLength = Math.hypot(x, y, z)
+    if (vectorLength < MIN_VECTOR_LENGTH) return null
+    if (Math.hypot(x, y) / vectorLength < MIN_SCREEN_PLANE_GRAVITY_RATIO) {
+      this.reset()
+      return 0
     }
     if (this.lastAt === null || at < this.lastAt) {
       this.x = x

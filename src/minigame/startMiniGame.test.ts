@@ -182,13 +182,13 @@ describe('startMiniGame', () => {
     const firstEngine = startEngine.mock.instances[0] as BubbleStarEngine
     raw.onAccelerometerChange.mock.calls[0][0]({
       x: Math.sin(13 * Math.PI / 180),
-      y: Math.cos(13 * Math.PI / 180),
+      y: -Math.cos(13 * Math.PI / 180),
       z: 0,
     })
     expect(setGravityTilt).toHaveBeenNthCalledWith(1, 15 * Math.PI / 180, 123)
     expect(setGravityTilt.mock.contexts[0]).toBe(firstEngine)
     now = 1_123
-    raw.onAccelerometerChange.mock.calls[0][0]({ x: 0, y: 1, z: 0 })
+    raw.onAccelerometerChange.mock.calls[0][0]({ x: 0, y: -1, z: 0 })
     expect(setGravityTilt).toHaveBeenNthCalledWith(2, 0, 1_123)
     expect(setGravityTilt.mock.contexts[1]).toBe(firstEngine)
 
@@ -198,7 +198,7 @@ describe('startMiniGame', () => {
     now = 456
     raw.onAccelerometerChange.mock.calls.at(-1)![0]({
       x: -Math.sin(13 * Math.PI / 180),
-      y: Math.cos(13 * Math.PI / 180),
+      y: -Math.cos(13 * Math.PI / 180),
       z: 0,
     })
     expect(setGravityTilt).toHaveBeenNthCalledWith(3, -15 * Math.PI / 180, 456)
