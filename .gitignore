@@ -1,7 +1,30 @@
-.worktrees/
-.superpowers/
+# Dependencies and build output
 node_modules/
+.pnpm-store/
 dist/
+coverage/
+.turbo/
 .artifacts/
+apps/web/public/ocr/
+
+# Local configuration and secrets
+*.key
+.env
+.env.*
+!.env.example
+.deploy.local.ps1
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local visual brainstorming sessions
 *.local
-/.idea/
+.superpowers/
+.worktrees/
+
+# Test artifacts
+playwright-report/
+test-results/
