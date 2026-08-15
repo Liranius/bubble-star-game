@@ -427,6 +427,7 @@ describe('BubbleStarEngine', () => {
       x: 200,
       y: 220,
       angle: 0,
+      sleeping: false,
       star: { color: 'sky', tier: 3 },
       scaleStartedAt: 20_000,
     })
@@ -471,6 +472,50 @@ describe('BubbleStarEngine', () => {
     const mismatchB = starBody(104, 220, { color: 'sky', tier: 2 })
     collide(engine, mismatchA, mismatchB, 1_100)
     expect(events.onScore).toHaveBeenCalledOnce()
+    engine.destroy()
+  })
+
+  it('wakes each remaining star once after a collision batch with multiple clears', () => {
+    const { engine, matterEngine } = startEngine()
+    const firstA = starBody(101, 150, { color: 'coral', tier: 3 })
+    const firstB = starBody(102, 190, { color: 'coral', tier: 3 })
+    const secondA = starBody(103, 230, { color: 'gold', tier: 3 })
+    const secondB = starBody(104, 270, { color: 'gold', tier: 3 })
+    const survivor = starBody(105, 210, { color: 'sky', tier: 1 }, { y: 180 })
+    survivor.isSleeping = true
+    matterEngine.world.bodies.push(firstA, firstB, secondA, secondB, survivor)
+    engine.step(1_000)
+    matter.api.Sleeping.set.mockClear()
+
+    matter.state.collisionHandler?.({
+      pairs: [
+        { bodyA: firstA, bodyB: firstB },
+        { bodyA: secondA, bodyB: secondB },
+      ],
+    })
+
+    expect(matter.api.Sleeping.set.mock.calls.filter(
+      ([body, sleeping]) => body === survivor && sleeping === false,
+    )).toHaveLength(1)
+    engine.destroy()
+  })
+
+  it('does not wake sleeping stars after a collision batch without a merge or clear', () => {
+    const { engine, matterEngine } = startEngine()
+    const mismatchA = starBody(101, 180, { color: 'mint', tier: 2 })
+    const mismatchB = starBody(102, 220, { color: 'sky', tier: 2 })
+    const survivor = starBody(103, 210, { color: 'coral', tier: 1 }, { y: 180 })
+    survivor.isSleeping = true
+    matterEngine.world.bodies.push(mismatchA, mismatchB, survivor)
+    engine.step(1_000)
+    matter.api.Sleeping.set.mockClear()
+
+    matter.state.collisionHandler?.({
+      pairs: [{ bodyA: mismatchA, bodyB: mismatchB }],
+    })
+
+    expect(survivor.isSleeping).toBe(true)
+    expect(matter.api.Sleeping.set).not.toHaveBeenCalledWith(survivor, false)
     engine.destroy()
   })
 

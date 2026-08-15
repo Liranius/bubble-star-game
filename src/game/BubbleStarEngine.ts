@@ -44,6 +44,8 @@ const PHYSICS_STEP_MS = 1000 / 60
 const MAX_PHYSICS_SUBSTEPS = 2
 const MAX_ACCUMULATED_PHYSICS_MS = PHYSICS_STEP_MS * MAX_PHYSICS_SUBSTEPS
 const POSITION_ITERATIONS = 8
+const CONTACT_FRICTION = 0.24
+const CONTACT_STATIC_FRICTION = 0.2
 
 type GravityTiltState = -1 | 0 | 1
 
@@ -72,6 +74,7 @@ export interface RenderStar {
   y: number
   angle: number
   star: StarKind
+  sleeping?: boolean
   scaleStartedAt?: number
 }
 
@@ -164,29 +167,46 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     this.lastFrameAt = this.currentNow
     this.physicsAccumulatorMs = 0
 
-    World.add(engine.world, [
+    const boundaries = [
       Bodies.rectangle(
         BUBBLE_STAR_DESIGN_WIDTH / 2,
         BUBBLE_STAR_DESIGN_HEIGHT + WALL_THICKNESS / 2,
         BUBBLE_STAR_DESIGN_WIDTH,
         WALL_THICKNESS,
-        { isStatic: true },
+        {
+          isStatic: true,
+          friction: CONTACT_FRICTION,
+          frictionStatic: CONTACT_STATIC_FRICTION,
+        },
       ),
       Bodies.rectangle(
         -WALL_THICKNESS / 2,
         BUBBLE_STAR_DESIGN_HEIGHT / 2,
         WALL_THICKNESS,
         BUBBLE_STAR_DESIGN_HEIGHT * 2,
-        { isStatic: true },
+        {
+          isStatic: true,
+          friction: CONTACT_FRICTION,
+          frictionStatic: CONTACT_STATIC_FRICTION,
+        },
       ),
       Bodies.rectangle(
         BUBBLE_STAR_DESIGN_WIDTH + WALL_THICKNESS / 2,
         BUBBLE_STAR_DESIGN_HEIGHT / 2,
         WALL_THICKNESS,
         BUBBLE_STAR_DESIGN_HEIGHT * 2,
-        { isStatic: true },
+        {
+          isStatic: true,
+          friction: CONTACT_FRICTION,
+          frictionStatic: CONTACT_STATIC_FRICTION,
+        },
       ),
-    ])
+    ]
+    for (const boundary of boundaries) {
+      boundary.friction = CONTACT_FRICTION
+      boundary.frictionStatic = CONTACT_STATIC_FRICTION
+    }
+    World.add(engine.world, boundaries)
 
     Events.on(engine, 'collisionStart', this.handleCollisions)
     this.events.onNextStar(copyStar(this.nextStar), 'initial')
@@ -329,6 +349,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
             y: body.position.y,
             angle: body.angle,
             star: copyStar(data.star),
+            sleeping: body.isSleeping,
           }
           if (data.scaleStartedAt !== undefined) {
             star.scaleStartedAt = data.scaleStartedAt
@@ -429,7 +450,8 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
 
     const body = Bodies.circle(x, y, getStarTier(star.tier).radius, {
       density: 0.0016,
-      friction: 0.24,
+      friction: CONTACT_FRICTION,
+      frictionStatic: CONTACT_STATIC_FRICTION,
       frictionAir: 0.008,
       restitution: 0.12,
     })
@@ -485,6 +507,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     if (!engine || this.destroyed || this.gameOver || this.paused) return
     const now = this.currentNow
     this.collisionLedger.beginBatch()
+    let boardChanged = false
 
     for (const pair of event.pairs) {
       this.verticallyFallingStars.delete(pair.bodyA)
@@ -504,6 +527,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
       const contactX = (pair.bodyA.position.x + pair.bodyB.position.x) / 2
       const contactY = (pair.bodyA.position.y + pair.bodyB.position.y) / 2
       World.remove(engine.world, [pair.bodyA, pair.bodyB])
+      boardChanged = true
       const combo = scoreCombo(result.score, this.nextComboCount(now))
       this.events.onScore(combo.total)
 
@@ -529,6 +553,8 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
       ))
       this.events.onSound({ kind: 'combo', count: combo.count })
     }
+
+    if (boardChanged) this.wakeActiveStars()
   }
 
   private addCollisionEffect(
