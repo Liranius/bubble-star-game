@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Canvas2D } from '../game/canvas2d'
 import { STAR_COLORS, STAR_TIERS } from '../game/starConfig'
+import { drawBubbleStarBoard } from '../game/BubbleStarBoardRenderer'
+import type { BubbleStarSnapshot } from '../game/BubbleStarEngine'
 import { CachedBubbleStarPainter } from './CachedBubbleStarPainter'
 
 const createRecordingContext = (): Canvas2D => ({
@@ -52,26 +54,74 @@ const createCanvasHarness = () => {
 }
 
 describe('CachedBubbleStarPainter', () => {
-  it('warms 5×3 glow and shell entries once and draws no main-context radial gradients', () => {
+  it('reuses one sleeping-star layer while drawing active stars every frame', () => {
+    const atlas = createCanvasHarness()
+    const sleepingLayer = createCanvasHarness()
+    const main = createCanvasHarness()
+    const painter = new CachedBubbleStarPainter(atlas.canvas, 2, sleepingLayer.canvas)
+    const state: BubbleStarSnapshot = {
+      now: 1_000,
+      currentStar: { color: 'coral', tier: 1 },
+      nextStar: { color: 'gold', tier: 1 },
+      previewX: 210,
+      waitingStarY: 70,
+      stars: [
+        { id: 1, x: 80, y: 500, angle: 0, star: { color: 'coral', tier: 1 }, sleeping: true },
+        { id: 2, x: 140, y: 500, angle: 0, star: { color: 'mint', tier: 2 }, sleeping: true },
+        { id: 3, x: 200, y: 300, angle: 0.2, star: { color: 'sky', tier: 1 }, sleeping: false },
+      ],
+      particles: [],
+      rings: [],
+      comboFeedback: [],
+      hasDanger: false,
+      gameOver: false,
+    }
+
+    drawBubbleStarBoard(main.context, state, painter)
+
+    expect(sleepingLayer.canvas).toMatchObject({ width: 840, height: 1_280 })
+    expect(sleepingLayer.context.drawImage).toHaveBeenCalledTimes(2)
+    expect(main.context.drawImage).toHaveBeenCalledTimes(3)
+
+    vi.mocked(sleepingLayer.context.drawImage!).mockClear()
+    vi.mocked(main.context.drawImage!).mockClear()
+    drawBubbleStarBoard(main.context, {
+      ...state,
+      stars: state.stars.map(star => star.id === 3 ? { ...star, x: 220 } : star),
+    }, painter)
+
+    expect(sleepingLayer.context.drawImage).not.toHaveBeenCalled()
+    expect(main.context.drawImage).toHaveBeenCalledTimes(3)
+
+    drawBubbleStarBoard(main.context, {
+      ...state,
+      stars: state.stars.map(star => star.id === 1 ? { ...star, x: 81 } : star),
+    }, painter)
+    expect(sleepingLayer.context.drawImage).toHaveBeenCalledTimes(2)
+  })
+
+  it('warms complete bubbles once and draws each with one main-context image', () => {
     const atlas = createCanvasHarness()
     const main = createCanvasHarness()
     const painter = new CachedBubbleStarPainter(atlas.canvas, 3)
-    expect(atlas.context.createRadialGradient).toHaveBeenCalledTimes(30)
-    expect(atlas.context.rotate).not.toHaveBeenCalled()
+    expect(atlas.context.createRadialGradient).toHaveBeenCalledTimes(45)
+    expect(atlas.context.rotate).toHaveBeenCalledTimes(15)
+    expect(painter.drawsCompleteStarsInOnePass).toBe(true)
 
     for (let index = 0; index < 60; index += 1) {
       const star = {
         color: STAR_COLORS[index % STAR_COLORS.length].id,
         tier: STAR_TIERS[index % STAR_TIERS.length].tier,
       }
-      painter.drawGlow(main.context, 100, 100, star)
-      painter.drawEntity(main.context, 100, 100, star, index / 10)
+      painter.drawComplete(main.context, 100, 100, star, index / 10)
     }
 
     expect(main.context.createRadialGradient).not.toHaveBeenCalled()
-    expect(main.context.drawImage).toHaveBeenCalledTimes(120)
-    expect(main.context.rotate).toHaveBeenCalledTimes(60)
-    expect(atlas.context.createRadialGradient).toHaveBeenCalledTimes(30)
+    expect(main.context.drawImage).toHaveBeenCalledTimes(60)
+    expect(main.context.rotate).toHaveBeenCalledTimes(59)
+    expect(main.context.fill).not.toHaveBeenCalled()
+    expect(main.context.stroke).not.toHaveBeenCalled()
+    expect(atlas.context.createRadialGradient).toHaveBeenCalledTimes(45)
   })
 
   it('uses the fixed logical atlas layout and backing-pixel source rectangles', () => {
@@ -83,23 +133,31 @@ describe('CachedBubbleStarPainter', () => {
     expect(atlas.context.setTransform).toHaveBeenCalledWith(2, 0, 0, 2, 0, 0)
     expect(atlas.context.clearRect).toHaveBeenCalledTimes(30)
 
-    painter.drawGlow(main.context, 40, 50, { color: 'coral', tier: 1 })
-    painter.drawEntity(main.context, 60, 70, { color: 'coral', tier: 1 }, 0.25)
+    painter.drawComplete(main.context, 60, 70, { color: 'coral', tier: 1 }, 0.25)
 
-    expect(main.context.drawImage).toHaveBeenNthCalledWith(
-      1,
+    expect(main.context.drawImage).toHaveBeenCalledWith(
       atlas.canvas,
       0,
-      0,
+      620,
       140,
       140,
-      5,
-      15,
+      -35,
+      -35,
       70,
       70,
     )
-    expect(main.context.drawImage).toHaveBeenNthCalledWith(
-      2,
+    expect(main.context.translate).toHaveBeenCalledWith(60, 70)
+    expect(main.context.rotate).toHaveBeenCalledWith(0.25)
+  })
+
+  it('draws a zero-angle complete bubble without changing main canvas state', () => {
+    const atlas = createCanvasHarness()
+    const main = createCanvasHarness()
+    const painter = new CachedBubbleStarPainter(atlas.canvas, 2)
+
+    painter.drawComplete(main.context, 60, 70, { color: 'coral', tier: 1 }, 0)
+
+    expect(main.context.drawImage).toHaveBeenCalledWith(
       atlas.canvas,
       0,
       620,
@@ -110,6 +168,10 @@ describe('CachedBubbleStarPainter', () => {
       70,
       70,
     )
+    expect(main.context.save).not.toHaveBeenCalled()
+    expect(main.context.rotate).not.toHaveBeenCalled()
+    expect(main.context.fill).not.toHaveBeenCalled()
+    expect(main.context.stroke).not.toHaveBeenCalled()
   })
 
   it('draws neutral cached layers directly without changing main canvas state', () => {
@@ -165,7 +227,7 @@ describe('CachedBubbleStarPainter', () => {
     expect(atlas.context.setTransform).not.toHaveBeenCalled()
 
     expect(painter.rebuild(2)).toBe(true)
-    expect(atlas.context.createRadialGradient).toHaveBeenCalledTimes(30)
+    expect(atlas.context.createRadialGradient).toHaveBeenCalledTimes(45)
     expect(atlas.canvas).toMatchObject({ width: 1_380, height: 1_240 })
   })
 
@@ -245,7 +307,7 @@ describe('CachedBubbleStarPainter', () => {
       )).not.toThrow()
 
       expect(main.context.createRadialGradient).toHaveBeenCalledTimes(2)
-      expect(main.context.rotate).toHaveBeenCalledOnce()
+      expect(main.context.rotate).toHaveBeenCalledWith(0.4)
       expect(painter.isUsable()).toBe(false)
     },
   )

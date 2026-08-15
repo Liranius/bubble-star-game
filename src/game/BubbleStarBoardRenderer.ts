@@ -133,19 +133,35 @@ export const drawBubbleStarBoard = (
       : getSuccessorScale(star.scaleStartedAt, snapshot.now),
   }))
 
-  for (const star of renderStars) {
-    painter.drawGlow(context, star.x, star.y, star.star, 1, star.renderScale)
-  }
-  for (const star of renderStars) {
-    painter.drawEntity(
-      context,
-      star.x,
-      star.y,
-      star.star,
-      star.angle,
-      1,
-      star.renderScale,
-    )
+  if (painter.drawBoardStars) {
+    painter.drawBoardStars(context, renderStars)
+  } else if (painter.drawsCompleteStarsInOnePass === true) {
+    for (const star of renderStars) {
+      painter.drawComplete(
+        context,
+        star.x,
+        star.y,
+        star.star,
+        star.angle,
+        1,
+        star.renderScale,
+      )
+    }
+  } else {
+    for (const star of renderStars) {
+      painter.drawGlow(context, star.x, star.y, star.star, 1, star.renderScale)
+    }
+    for (const star of renderStars) {
+      painter.drawEntity(
+        context,
+        star.x,
+        star.y,
+        star.star,
+        star.angle,
+        1,
+        star.renderScale,
+      )
+    }
   }
 
   if (!snapshot.gameOver) {

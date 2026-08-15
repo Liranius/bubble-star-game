@@ -152,6 +152,70 @@ describe('drawBubbleStarBoard', () => {
     expect(calls).toEqual(['glow', 'glow', 'entity', 'entity', 'complete'])
   })
 
+  it('uses one complete draw per board star when the painter supports a combined pass', () => {
+    const context = createRecordingContext()
+    const painter = {
+      drawsCompleteStarsInOnePass: true as const,
+      drawGlow: vi.fn(),
+      drawEntity: vi.fn(),
+      drawComplete: vi.fn(),
+    }
+
+    drawBubbleStarBoard(context, {
+      ...snapshot(),
+      stars: [
+        { id: 1, x: 100, y: 200, angle: 0.1, star: { color: 'coral', tier: 1 } },
+        { id: 2, x: 160, y: 200, angle: 0.2, star: { color: 'mint', tier: 2 } },
+      ],
+    }, painter)
+
+    expect(painter.drawGlow).not.toHaveBeenCalled()
+    expect(painter.drawEntity).not.toHaveBeenCalled()
+    expect(painter.drawComplete).toHaveBeenNthCalledWith(
+      1, context, 100, 200, { color: 'coral', tier: 1 }, 0.1, 1, 1,
+    )
+    expect(painter.drawComplete).toHaveBeenNthCalledWith(
+      2, context, 160, 200, { color: 'mint', tier: 2 }, 0.2, 1, 1,
+    )
+    expect(painter.drawComplete).toHaveBeenCalledTimes(3)
+  })
+
+  it('delegates board stars as one batch when the painter supports static layers', () => {
+    const context = createRecordingContext()
+    const painter = {
+      drawsCompleteStarsInOnePass: true as const,
+      drawBoardStars: vi.fn(),
+      drawGlow: vi.fn(),
+      drawEntity: vi.fn(),
+      drawComplete: vi.fn(),
+    }
+
+    drawBubbleStarBoard(context, {
+      ...snapshot(),
+      stars: [{
+        id: 1,
+        x: 100,
+        y: 200,
+        angle: 0.1,
+        star: { color: 'coral', tier: 1 },
+        sleeping: true,
+      }],
+    }, painter)
+
+    expect(painter.drawBoardStars).toHaveBeenCalledWith(context, [{
+      id: 1,
+      x: 100,
+      y: 200,
+      angle: 0.1,
+      star: { color: 'coral', tier: 1 },
+      sleeping: true,
+      renderScale: 1,
+    }])
+    expect(painter.drawGlow).not.toHaveBeenCalled()
+    expect(painter.drawEntity).not.toHaveBeenCalled()
+    expect(painter.drawComplete).toHaveBeenCalledOnce()
+  })
+
   it('draws the board entirely in design coordinates', () => {
     const context = createRecordingContext()
 

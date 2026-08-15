@@ -31,8 +31,21 @@ interface RendererPort {
 
 const STARTUP_MESSAGE = '当前微信环境无法创建游戏画布。'
 
-const clampPixelRatio = (value: number): number =>
-  Number.isFinite(value) ? Math.min(3, Math.max(1, value)) : 1
+const DEFAULT_PIXEL_RATIO_LIMIT = 3
+const IOS_PIXEL_RATIO_LIMIT = 2
+
+const pixelRatioLimitFor = (wxApi: WxApi): number => {
+  try {
+    return String(wxApi.getDeviceInfo().platform).toLowerCase() === 'ios'
+      ? IOS_PIXEL_RATIO_LIMIT
+      : DEFAULT_PIXEL_RATIO_LIMIT
+  } catch {
+    return DEFAULT_PIXEL_RATIO_LIMIT
+  }
+}
+
+const clampPixelRatio = (value: number, limit: number): number =>
+  Number.isFinite(value) ? Math.min(limit, Math.max(1, value)) : 1
 
 const toTouch = (touch: TouchPoint): MiniGameTouch => ({
   identifier: touch.identifier,
@@ -46,6 +59,7 @@ export class WxGameSurface {
   layout: MiniGameLayout
 
   private readonly renderer: RendererPort
+  private readonly pixelRatioLimit: number
   private cachedPainter: CachedBubbleStarPainter | null = null
   private pixelRatio = 1
   private logicalWidth = 0
@@ -80,6 +94,7 @@ export class WxGameSurface {
     if (!context) this.failStartup()
     this.canvas = canvas
     this.context = context
+    this.pixelRatioLimit = pixelRatioLimitFor(wxApi)
     this.layout = calculateMiniGameLayout({
       width: 0,
       height: 0,
@@ -97,7 +112,17 @@ export class WxGameSurface {
     try {
       const atlasCanvas = wxApi.createCanvas()
       if (!atlasCanvas) throw new Error('Atlas canvas unavailable')
-      const cachedPainter = new CachedBubbleStarPainter(atlasCanvas, this.pixelRatio)
+      let sleepingLayerCanvas: MiniGameCanvas | null = null
+      try {
+        sleepingLayerCanvas = wxApi.createCanvas() ?? null
+      } catch {
+        // The star atlas remains useful even when a third cache canvas is unavailable.
+      }
+      const cachedPainter = new CachedBubbleStarPainter(
+        atlasCanvas,
+        this.pixelRatio,
+        sleepingLayerCanvas,
+      )
       if (!cachedPainter.isUsable()) throw new Error('Bubble atlas unavailable')
       this.cachedPainter = cachedPainter
       this.renderer = new MiniGameRenderer(cachedPainter)
@@ -123,7 +148,7 @@ export class WxGameSurface {
     } catch {
       // Older environments can omit menu-button geometry.
     }
-    this.pixelRatio = clampPixelRatio(info.pixelRatio)
+    this.pixelRatio = clampPixelRatio(info.pixelRatio, this.pixelRatioLimit)
     this.logicalWidth = width
     this.logicalHeight = height
     this.canvas.width = Math.round(width * this.pixelRatio)
