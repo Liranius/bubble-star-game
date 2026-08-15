@@ -3,6 +3,11 @@ import type { StarKind } from './starConfig'
 import { drawBubbleStar, drawBubbleStarEntity, drawBubbleStarGlow } from './starDrawing'
 
 export interface BubbleStarPainter {
+  readonly drawsCompleteStarsInOnePass?: boolean
+  drawBoardStars?(
+    context: Canvas2D,
+    stars: readonly BubbleStarRenderItem[],
+  ): void
   drawGlow(
     context: Canvas2D,
     x: number,
@@ -29,6 +34,16 @@ export interface BubbleStarPainter {
     alpha?: number,
     scale?: number,
   ): void
+}
+
+export interface BubbleStarRenderItem {
+  id: number
+  x: number
+  y: number
+  angle: number
+  star: StarKind
+  sleeping?: boolean
+  renderScale: number
 }
 
 export const directBubbleStarPainter: BubbleStarPainter = {

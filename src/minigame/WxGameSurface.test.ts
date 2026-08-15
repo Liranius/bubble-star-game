@@ -44,9 +44,10 @@ const createContext = (): Canvas2D => ({
   shadowOffsetY: 0,
 })
 
-const createWxMock = (pixelRatio = 3) => {
+const createWxMock = (pixelRatio = 3, platform = 'android') => {
   const screenContext = createContext()
   const atlasContext = createContext()
+  const sleepingLayerContext = createContext()
   const screenCanvas = {
     width: 0,
     height: 0,
@@ -57,16 +58,23 @@ const createWxMock = (pixelRatio = 3) => {
     height: 0,
     getContext: vi.fn(() => atlasContext),
   }
+  const sleepingLayerCanvas = {
+    width: 0,
+    height: 0,
+    getContext: vi.fn(() => sleepingLayerContext),
+  }
   const wxApi = {
     createCanvas: vi.fn()
       .mockReturnValueOnce(screenCanvas)
-      .mockReturnValueOnce(atlasCanvas),
+      .mockReturnValueOnce(atlasCanvas)
+      .mockReturnValueOnce(sleepingLayerCanvas),
     getWindowInfo: vi.fn(() => ({
       windowWidth: 390,
       windowHeight: 844,
       pixelRatio,
       safeArea: { left: 0, top: 47, right: 390, bottom: 810 },
     })),
+    getDeviceInfo: vi.fn(() => ({ platform })),
     getMenuButtonBoundingClientRect: vi.fn(() => ({
       left: 296,
       top: 52,
@@ -90,6 +98,8 @@ const createWxMock = (pixelRatio = 3) => {
     context: screenContext,
     screenCanvas,
     screenContext,
+    sleepingLayerCanvas,
+    sleepingLayerContext,
     wxApi: wxApi as unknown as WxApi,
     raw: wxApi,
   }
@@ -145,13 +155,24 @@ describe('WxGameSurface', () => {
     surface.destroy()
   })
 
+  it('caps the iOS backing canvas and bubble atlas at DPR 2', () => {
+    const { atlasCanvas, canvas, sleepingLayerCanvas, wxApi } = createWxMock(3, 'ios')
+    const surface = new WxGameSurface(wxApi)
+
+    expect(canvas).toMatchObject({ width: 780, height: 1688 })
+    expect(atlasCanvas).toMatchObject({ width: 1380, height: 1240 })
+    expect(sleepingLayerCanvas).toMatchObject({ width: 840, height: 1280 })
+    surface.destroy()
+  })
+
   it('creates the atlas after the screen canvas and rebuilds it when DPR changes', () => {
-    const { raw, screenCanvas, atlasCanvas, wxApi } = createWxMock(3)
+    const { raw, screenCanvas, atlasCanvas, sleepingLayerCanvas, wxApi } = createWxMock(3)
     const surface = new WxGameSurface(wxApi)
 
     expect(raw.createCanvas.mock.results.map(result => result.value)).toEqual([
       screenCanvas,
       atlasCanvas,
+      sleepingLayerCanvas,
     ])
     expect(atlasCanvas.width).toBe(690 * 3)
     expect(atlasCanvas.height).toBe(620 * 3)
@@ -166,6 +187,8 @@ describe('WxGameSurface', () => {
 
     expect(atlasCanvas.width).toBe(690 * 2)
     expect(atlasCanvas.height).toBe(620 * 2)
+    expect(sleepingLayerCanvas.width).toBe(420 * 2)
+    expect(sleepingLayerCanvas.height).toBe(640 * 2)
   })
 
   it('renders in logical pixels after applying the clamped pixel ratio', () => {
@@ -217,16 +240,16 @@ describe('WxGameSurface', () => {
       })
       raw.createCanvas.mockReturnValueOnce(atlasCanvas)
     }
-    const drawGlow = vi.spyOn(directBubbleStarPainter, 'drawGlow')
+    const drawComplete = vi.spyOn(directBubbleStarPainter, 'drawComplete')
 
     try {
       const surface = new WxGameSurface(wxApi)
       expect(() => surface.render(playingView(surface))).not.toThrow()
 
-      expect(drawGlow).toHaveBeenCalled()
+      expect(drawComplete).toHaveBeenCalled()
       expect(raw.showModal).not.toHaveBeenCalled()
     } finally {
-      drawGlow.mockRestore()
+      drawComplete.mockRestore()
     }
   })
 

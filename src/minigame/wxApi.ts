@@ -3,6 +3,7 @@
 type WxApiMethod =
   | 'createCanvas'
   | 'getWindowInfo'
+  | 'getDeviceInfo'
   | 'getMenuButtonBoundingClientRect'
   | 'getStorageSync'
   | 'setStorageSync'
