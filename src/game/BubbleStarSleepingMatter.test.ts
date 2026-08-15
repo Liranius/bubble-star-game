@@ -157,6 +157,10 @@ describe('BubbleStarEngine sleeping with real Matter bodies', () => {
       bubbleEngine.step(frame * PHYSICS_STEP_MS)
     }
     expect(upper.position.y).toBeGreaterThan(beforeY)
+    for (let frame = 31; frame <= HOST_FRAMES_TO_SETTLE; frame += 1) {
+      bubbleEngine.step(frame * PHYSICS_STEP_MS)
+    }
+    expect(upper.isSleeping).toBe(true)
     bubbleEngine.destroy()
   })
 
