@@ -1,21 +1,8 @@
 import {
   GravityAngleFilter,
   ThreeStateTiltMapper,
-  type MiniGameTiltState,
 } from './threeStateTilt'
 import type { WxApi } from './wxApi'
-
-export interface WxTiltDebugReport {
-  source: 'accelerometer' | 'device-motion'
-  x: number | null
-  y: number | null
-  z: number | null
-  angleRadians: number | null
-  state: MiniGameTiltState | null
-  sampleCount: number
-  emissionCount: number
-  engineAccepted: boolean | null
-}
 
 export class WxTiltInput {
   private enabled = false
@@ -26,13 +13,11 @@ export class WxTiltInput {
   private deviceMotionListening = false
   private accelerometerListening = false
   private fallbackStarted = false
-  private sampleCount = 0
-  private emissionCount = 0
-  private engineAccepted: boolean | null = null
   private deviceMotionListener: ((sample: { gamma?: number | null }) => void) | null = null
   private accelerationListener: ((sample: { x: number; y: number; z: number }) => void) | null = null
   private readonly mapper = new ThreeStateTiltMapper()
   private readonly gravityFilter = new GravityAngleFilter()
+  private readonly deviceMotionAngleScale: number
 
   constructor(
     private readonly wxApi: Pick<
@@ -41,6 +26,7 @@ export class WxTiltInput {
       | 'stopDeviceMotionListening'
       | 'onDeviceMotionChange'
       | 'offDeviceMotionChange'
+      | 'getDeviceInfo'
       | 'startAccelerometer'
       | 'stopAccelerometer'
       | 'onAccelerometerChange'
@@ -49,8 +35,15 @@ export class WxTiltInput {
     private readonly onTilt: (tiltRadians: number, at: number) => boolean | void,
     private readonly onReset: () => void,
     private readonly now: () => number = Date.now,
-    private readonly onDebugSample?: (report: WxTiltDebugReport) => void,
-  ) {}
+  ) {
+    let platform = ''
+    try {
+      platform = String(wxApi.getDeviceInfo().platform ?? '').trim().toLowerCase()
+    } catch {
+      // Unknown hosts retain the unit documented by the WeChat API.
+    }
+    this.deviceMotionAngleScale = platform === 'android' ? -Math.PI / 180 : 1
+  }
 
   setEnabled(enabled: boolean): void {
     if (this.destroyed) return
@@ -117,13 +110,9 @@ export class WxTiltInput {
       || this.destroyed
       || !this.deviceMotionListening
     ) return
-    this.sampleCount += 1
-    if (typeof sample.gamma !== 'number' || !Number.isFinite(sample.gamma)) {
-      this.publishDebug('device-motion', null, null, null, null, null)
-      return
-    }
-    const state = this.emitAngle(sample.gamma, this.now())
-    this.publishDebug('device-motion', null, null, null, sample.gamma, state)
+    if (typeof sample.gamma !== 'number' || !Number.isFinite(sample.gamma)) return
+    const angle = sample.gamma * this.deviceMotionAngleScale
+    this.emitAngle(angle, this.now())
   }
 
   private handleAcceleration(
@@ -136,53 +125,18 @@ export class WxTiltInput {
       || this.destroyed
       || !this.accelerometerListening
     ) return
-    this.sampleCount += 1
     const at = this.now()
     const angle = this.gravityFilter.push({
       x: sample.x,
       y: -sample.y,
       z: sample.z,
     }, at)
-    if (angle === null) {
-      this.publishDebug('accelerometer', sample.x, sample.y, sample.z, null, null)
-      return
-    }
-    const state = this.emitAngle(angle, at)
-    this.publishDebug('accelerometer', sample.x, sample.y, sample.z, angle, state)
+    if (angle !== null) this.emitAngle(angle, at)
   }
 
-  private emitAngle(angle: number, at: number): MiniGameTiltState {
+  private emitAngle(angle: number, at: number): void {
     const result = this.mapper.pushAngle(angle)
-    if (result.changed) {
-      this.emissionCount += 1
-      this.engineAccepted = this.onTilt(result.angle, at) === true
-    }
-    return result.state
-  }
-
-  private publishDebug(
-    source: WxTiltDebugReport['source'],
-    x: number | null,
-    y: number | null,
-    z: number | null,
-    angleRadians: number | null,
-    state: MiniGameTiltState | null,
-  ): void {
-    try {
-      this.onDebugSample?.({
-        source,
-        x,
-        y,
-        z,
-        angleRadians,
-        state,
-        sampleCount: this.sampleCount,
-        emissionCount: this.emissionCount,
-        engineAccepted: this.engineAccepted,
-      })
-    } catch {
-      // Temporary diagnostics must never interfere with sensor input.
-    }
+    if (result.changed) this.onTilt(result.angle, at)
   }
 
   private startFallback(generation: number): void {
@@ -309,8 +263,5 @@ export class WxTiltInput {
   private resetState(): void {
     this.mapper.reset()
     this.gravityFilter.reset()
-    this.sampleCount = 0
-    this.emissionCount = 0
-    this.engineAccepted = null
   }
 }
