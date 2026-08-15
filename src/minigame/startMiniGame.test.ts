@@ -61,6 +61,7 @@ const createWxHarness = () => {
       pixelRatio: 3,
       safeArea: { left: 0, top: 47, right: 390, bottom: 810 },
     })),
+    getDeviceInfo: vi.fn(() => ({ platform: 'android' })),
     getMenuButtonBoundingClientRect: vi.fn(() => ({
       left: 296,
       top: 52,

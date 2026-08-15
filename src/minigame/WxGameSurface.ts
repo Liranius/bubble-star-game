@@ -36,11 +36,13 @@ const IOS_PIXEL_RATIO_LIMIT = 2
 
 const pixelRatioLimitFor = (wxApi: WxApi): number => {
   try {
-    return String(wxApi.getDeviceInfo().platform).toLowerCase() === 'ios'
+    const platform = String(wxApi.getDeviceInfo().platform ?? '').trim().toLowerCase()
+    if (!platform) return IOS_PIXEL_RATIO_LIMIT
+    return platform === 'ios'
       ? IOS_PIXEL_RATIO_LIMIT
       : DEFAULT_PIXEL_RATIO_LIMIT
   } catch {
-    return DEFAULT_PIXEL_RATIO_LIMIT
+    return IOS_PIXEL_RATIO_LIMIT
   }
 }
 
