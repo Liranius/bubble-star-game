@@ -165,6 +165,20 @@ describe('WxGameSurface', () => {
     surface.destroy()
   })
 
+  it('uses the conservative DPR 2 limit when platform detection is unavailable', () => {
+    const { atlasCanvas, canvas, raw, sleepingLayerCanvas, wxApi } = createWxMock(3)
+    raw.getDeviceInfo.mockImplementation(() => {
+      throw new Error('platform unavailable')
+    })
+
+    const surface = new WxGameSurface(wxApi)
+
+    expect(canvas).toMatchObject({ width: 780, height: 1688 })
+    expect(atlasCanvas).toMatchObject({ width: 1380, height: 1240 })
+    expect(sleepingLayerCanvas).toMatchObject({ width: 840, height: 1280 })
+    surface.destroy()
+  })
+
   it('creates the atlas after the screen canvas and rebuilds it when DPR changes', () => {
     const { raw, screenCanvas, atlasCanvas, sleepingLayerCanvas, wxApi } = createWxMock(3)
     const surface = new WxGameSurface(wxApi)
