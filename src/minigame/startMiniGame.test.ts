@@ -179,6 +179,8 @@ describe('startMiniGame', () => {
     }
 
     tap(layout.startButton)
+    expect(raw.startAccelerometer).toHaveBeenCalledOnce()
+    expect(raw.onAccelerometerChange).toHaveBeenCalledOnce()
     const firstEngine = startEngine.mock.instances[0] as BubbleStarEngine
     raw.onAccelerometerChange.mock.calls[0][0]({
       x: Math.sin(13 * Math.PI / 180),
@@ -195,8 +197,10 @@ describe('startMiniGame', () => {
     ;(firstEngine as unknown as { events: BubbleStarEngineEvents }).events.onGameOver()
     tap(layout.restartButton)
     const secondEngine = startEngine.mock.instances[1] as BubbleStarEngine
+    expect(raw.onAccelerometerChange).toHaveBeenCalledOnce()
+    expect(raw.startAccelerometer).toHaveBeenCalledOnce()
     now = 456
-    raw.onAccelerometerChange.mock.calls.at(-1)![0]({
+    raw.onAccelerometerChange.mock.calls[0][0]({
       x: -Math.sin(13 * Math.PI / 180),
       y: -Math.cos(13 * Math.PI / 180),
       z: 0,
@@ -208,6 +212,18 @@ describe('startMiniGame', () => {
     raw.onHide.mock.calls[0][0]()
     expect(resetGravityTilt).toHaveBeenCalledTimes(2)
     expect(resetGravityTilt.mock.contexts).toEqual([secondEngine, secondEngine])
+
+    raw.onShow.mock.calls[0][0]()
+    expect(raw.onAccelerometerChange).toHaveBeenCalledOnce()
+    expect(raw.startAccelerometer).toHaveBeenCalledOnce()
+    now = 789
+    raw.onAccelerometerChange.mock.calls[0][0]({
+      x: Math.sin(13 * Math.PI / 180),
+      y: -Math.cos(13 * Math.PI / 180),
+      z: 0,
+    })
+    expect(setGravityTilt).toHaveBeenNthCalledWith(4, 15 * Math.PI / 180, 789)
+    expect(setGravityTilt.mock.contexts[3]).toBe(secondEngine)
     handle.destroy()
   })
 
