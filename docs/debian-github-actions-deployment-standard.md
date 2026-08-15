@@ -111,10 +111,25 @@ sudo chmod 0600 /home/<DEPLOY_USER>/.ssh/authorized_keys
 
 ### 4.3 生成并独立核验 known_hosts
 
-在可信本地电脑生成候选记录：
+通过云服务商控制台等可信带外渠道进入服务器，读取 ED25519 主机公钥及其指纹：
+
+```bash
+sudo awk '{print $1 " " $2}' /etc/ssh/ssh_host_ed25519_key.pub
+sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+第一条命令输出类似：
+
+```text
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA...
+```
+
+把这两个字段复制到可信本地电脑，在 Windows PowerShell 中生成 known_hosts：
 
 ```powershell
-ssh-keyscan -t ed25519 <DEPLOY_HOST> |
+$ServerHostKey = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA...'
+
+"<DEPLOY_HOST> $ServerHostKey" |
   Out-File `
     -Encoding ascii `
     "$HOME\.ssh\<APP_NAME>-known_hosts"
@@ -122,13 +137,9 @@ ssh-keyscan -t ed25519 <DEPLOY_HOST> |
 ssh-keygen -lf "$HOME\.ssh\<APP_NAME>-known_hosts"
 ```
 
-`ssh-keyscan` 只获取公钥，不证明公钥属于目标服务器。必须通过服务器控制台或已经可信的管理员连接读取服务器实际指纹：
+本地输出的 SHA256 指纹必须与服务器控制台中的指纹完全一致，之后才能使用该 known_hosts 文件。`<DEPLOY_HOST>` 必须与 GitHub Secret `DEPLOY_HOST` 完全相同。
 
-```bash
-sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
-```
-
-两个 SHA256 指纹完全一致后，才能使用该 known_hosts 文件。
+本标准不使用 `ssh-keyscan` 建立首次信任：它无法证明取得的主机公钥确实属于目标服务器，而且不同平台的 OpenSSH 构建可能存在算法兼容差异。
 
 ### 4.4 正式测试部署身份
 
@@ -782,7 +793,7 @@ curl -fsS http://127.0.0.1:<API_PORT><HEALTH_PATH>
 
 ### 18.2 服务器 host key 变化
 
-只有在确认服务器重装或管理员主动轮换后才能更新。先从服务器控制台读取新指纹，再生成新的 known_hosts 并更新 `DEPLOY_KNOWN_HOSTS`。未经核验的 host key 变化应视为安全事件。
+只有在确认服务器重装或管理员主动轮换后才能更新。先从服务器控制台读取新的 ED25519 主机公钥和指纹，按 4.3 节重新生成 known_hosts，核验一致后再更新 `DEPLOY_KNOWN_HOSTS`。未经核验的 host key 变化应视为安全事件。
 
 ## 19. 每个项目的完成清单
 
