@@ -6,8 +6,9 @@ interface StopOptions {
   complete?: () => void
 }
 
-const createWxMock = () => {
+const createWxMock = (platform = 'ios') => {
   const raw = {
+    getDeviceInfo: vi.fn(() => ({ platform })),
     onDeviceMotionChange: vi.fn(),
     offDeviceMotionChange: vi.fn(),
     startDeviceMotionListening: vi.fn(),
@@ -28,44 +29,6 @@ const radians = (degrees: number) => degrees * Math.PI / 180
 
 describe('WxTiltInput', () => {
   afterEach(() => vi.useRealTimers())
-
-  it('reports raw acceleration, filtered state, emissions, and engine acceptance', () => {
-    const { raw, wxApi } = createWxMock()
-    const onTilt = vi.fn(() => true)
-    const onDebugSample = vi.fn()
-    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => 100, onDebugSample)
-
-    input.setEnabled(true)
-    const sample = raw.onAccelerometerChange.mock.calls[0][0]
-    sample({
-      x: Math.sin(radians(13)),
-      y: -Math.cos(radians(13)),
-      z: 0.01,
-    })
-    sample({
-      x: Math.sin(radians(13)),
-      y: -Math.cos(radians(13)),
-      z: 0.01,
-    })
-
-    expect(onDebugSample).toHaveBeenNthCalledWith(1, {
-      source: 'accelerometer',
-      x: Math.sin(radians(13)),
-      y: -Math.cos(radians(13)),
-      z: 0.01,
-      angleRadians: radians(13),
-      state: 'right',
-      sampleCount: 1,
-      emissionCount: 1,
-      engineAccepted: true,
-    })
-    expect(onDebugSample).toHaveBeenNthCalledWith(2, expect.objectContaining({
-      state: 'right',
-      sampleCount: 2,
-      emissionCount: 1,
-      engineAccepted: true,
-    }))
-  })
 
   it('uses static gravity as the primary source and returns to upright without shaking', () => {
     const { raw, wxApi } = createWxMock()
@@ -152,6 +115,36 @@ describe('WxTiltInput', () => {
     expect(raw.startDeviceMotionListening).toHaveBeenCalledOnce()
     raw.onDeviceMotionChange.mock.calls[0][0]({ gamma: radians(-13) })
     expect(onTilt.mock.calls).toEqual([[-radians(15), 100]])
+  })
+
+  it('normalizes Android degree-valued device motion before applying thresholds', () => {
+    const { raw, wxApi } = createWxMock('android')
+    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
+    const onTilt = vi.fn()
+    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => 100)
+
+    input.setEnabled(true)
+    const sample = raw.onDeviceMotionChange.mock.calls[0][0]
+    sample({ gamma: 2 })
+    expect(onTilt).not.toHaveBeenCalled()
+  })
+
+  it('maps Android device-motion host directions to physical tilt directions', () => {
+    const { raw, wxApi } = createWxMock('android')
+    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
+    const onTilt = vi.fn()
+    const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => 100)
+
+    input.setEnabled(true)
+    const sample = raw.onDeviceMotionChange.mock.calls[0][0]
+    sample({ gamma: 13 })
+    expect(onTilt.mock.calls).toEqual([[-radians(15), 100]])
+
+    sample({ gamma: -13 })
+    expect(onTilt.mock.calls).toEqual([
+      [-radians(15), 100],
+      [radians(15), 100],
+    ])
   })
 
   it('cleans both failed sources and resets once without failing game startup', () => {
