@@ -149,22 +149,38 @@ describe('starDrawing', () => {
     expect(fullCircles[1]).toMatchObject({ radius: 24 })
   })
 
-  it('adds tier-specific highlight, glow, and sparkle drawing calls', () => {
-    const { context: tierOne } = createContext()
-    const { context: tierTwo } = createContext()
-    const { context: tierThree } = createContext()
+  it('makes the bubble film progressively more transparent at larger tiers', () => {
+    const edgeAlpha = (tier: 1 | 2 | 3): number => {
+      const { context, radialGradients } = createContext()
+      drawBubbleStarShell(context, 0, 0, { color: 'sky', tier })
+      const edge = radialGradients[0].stops.find(stop => stop.offset === 0.86)
+      const match = edge?.color.match(/,\s*([\d.]+)\)$/)
+      return Number(match?.[1])
+    }
 
-    drawBubbleStar(tierOne, 0, 0, { color: 'sky', tier: 1 }, 0)
-    drawBubbleStar(tierTwo, 0, 0, { color: 'sky', tier: 2 }, 0)
-    drawBubbleStar(tierThree, 0, 0, { color: 'sky', tier: 3 }, 0)
+    expect([edgeAlpha(1), edgeAlpha(2), edgeAlpha(3)])
+      .toEqual([0.2295, 0.1998, 0.1593])
+  })
 
-    expect(tierTwo.stroke).toHaveBeenCalledTimes(4)
-    expect(tierOne.stroke).toHaveBeenCalledTimes(3)
-    expect(vi.mocked(tierThree.arc).mock.calls.length)
-      .toBeGreaterThan(vi.mocked(tierOne.arc).mock.calls.length)
-    expect(vi.mocked(tierThree.lineTo).mock.calls.length)
-      .toBeGreaterThan(vi.mocked(tierOne.lineTo).mock.calls.length)
-    expect(tierThree.save).toHaveBeenCalledTimes(vi.mocked(tierThree.restore).mock.calls.length)
+  it('keeps the tier-three shell free of isolated outer sparkles', () => {
+    const { context, log } = createContext()
+
+    drawBubbleStarShell(context, 0, 0, { color: 'sky', tier: 3 })
+
+    expect(log.filter(
+      entry => entry.kind === 'arc' && entry.start === 0 && entry.end === Math.PI * 2,
+    )).toHaveLength(1)
+  })
+
+  it('draws the tier-three glyph without colored shadow bleed', () => {
+    const { context } = createContext()
+    const fillShadowBlurs: number[] = []
+    context.shadowBlur = 0
+    context.fill = vi.fn(() => fillShadowBlurs.push(context.shadowBlur))
+
+    drawBubbleStarGlyph(context, 0, 0, { color: 'sky', tier: 3 }, 0)
+
+    expect(fillShadowBlurs).toEqual([0])
   })
 
   it('scales a merged successor inside balanced canvas state', () => {

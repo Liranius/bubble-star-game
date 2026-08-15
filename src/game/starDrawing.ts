@@ -14,6 +14,7 @@ export const buildStarPoints = (outerRadius: number): readonly Point[] =>
   })
 
 const STAR_RADIUS_RATIOS = [0, 0.55, 0.63, 0.70] as const
+const BUBBLE_FILM_OPACITY_SCALES = [0, 0.85, 0.74, 0.59] as const
 
 const withAlpha = (hex: string, alpha: number): string => {
   const value = Number.parseInt(hex.slice(1), 16)
@@ -47,9 +48,10 @@ const fillBubbleFilm = (
   radius: number,
   alpha: number,
   color: ReturnType<typeof getStarColor>,
+  opacityScale: number,
 ): void => {
   if (!context.createRadialGradient) {
-    context.globalAlpha = alpha * 0.24
+    context.globalAlpha = alpha * 0.24 * opacityScale
     context.fillStyle = color.fill
     context.beginPath()
     context.arc(0, 0, radius, 0, Math.PI * 2)
@@ -65,11 +67,11 @@ const fillBubbleFilm = (
     0,
     radius,
   )
-  gradient.addColorStop(0, 'rgba(255, 255, 255, 0.12)')
-  gradient.addColorStop(0.28, 'rgba(255, 255, 255, 0.06)')
-  gradient.addColorStop(0.58, withAlpha(color.fill, 0.16))
-  gradient.addColorStop(0.86, withAlpha(color.fill, 0.27))
-  gradient.addColorStop(1, withAlpha(color.accent, 0.22))
+  gradient.addColorStop(0, withAlpha('#ffffff', 0.12 * opacityScale))
+  gradient.addColorStop(0.28, withAlpha('#ffffff', 0.06 * opacityScale))
+  gradient.addColorStop(0.58, withAlpha(color.fill, 0.16 * opacityScale))
+  gradient.addColorStop(0.86, withAlpha(color.fill, 0.27 * opacityScale))
+  gradient.addColorStop(1, withAlpha(color.accent, 0.22 * opacityScale))
 
   context.globalAlpha = alpha
   context.fillStyle = gradient
@@ -84,35 +86,6 @@ const traceStar = (context: Canvas2D, outerRadius: number): void => {
   context.moveTo(first.x, first.y)
   rest.forEach(point => context.lineTo(point.x, point.y))
   context.closePath()
-}
-
-const drawSparkles = (
-  context: Canvas2D,
-  radius: number,
-  alpha: number,
-): void => {
-  const sparkles = [
-    { x: -radius * 0.72, y: -radius * 0.58, size: radius * 0.09 },
-    { x: radius * 0.68, y: -radius * 0.52, size: radius * 0.07 },
-    { x: radius * 0.74, y: radius * 0.42, size: radius * 0.08 },
-    { x: -radius * 0.65, y: radius * 0.52, size: radius * 0.065 },
-  ]
-
-  for (const sparkle of sparkles) {
-    context.globalAlpha = alpha * 0.28
-    context.beginPath()
-    context.arc(sparkle.x, sparkle.y, sparkle.size * 1.8, 0, Math.PI * 2)
-    context.fill()
-
-    context.globalAlpha = alpha
-    context.beginPath()
-    context.moveTo(sparkle.x, sparkle.y - sparkle.size)
-    context.lineTo(sparkle.x + sparkle.size * 0.42, sparkle.y)
-    context.lineTo(sparkle.x, sparkle.y + sparkle.size)
-    context.lineTo(sparkle.x - sparkle.size * 0.42, sparkle.y)
-    context.closePath()
-    context.fill()
-  }
 }
 
 export const drawBubbleStarGlow = (
@@ -146,7 +119,7 @@ export const drawBubbleStarShell = (
   context.save()
   context.translate(x, y)
   context.scale(scale, scale)
-  fillBubbleFilm(context, radius, alpha, color)
+  fillBubbleFilm(context, radius, alpha, color, BUBBLE_FILM_OPACITY_SCALES[star.tier])
 
   context.globalAlpha = alpha
   context.fillStyle = 'rgba(255, 255, 255, 0.30)'
@@ -180,10 +153,6 @@ export const drawBubbleStarShell = (
   context.stroke()
   context.restore()
 
-  if (star.tier === 3) {
-    context.fillStyle = color.highlight
-    drawSparkles(context, radius, alpha)
-  }
   context.restore()
 }
 
@@ -205,10 +174,6 @@ export const drawBubbleStarGlyph = (
   context.scale(scale, scale)
   context.rotate(angle)
   context.globalAlpha = alpha
-  if (star.tier === 3) {
-    context.shadowColor = color.fill
-    context.shadowBlur = radius * 0.28
-  }
 
   context.fillStyle = color.fill
   context.strokeStyle = color.accent
