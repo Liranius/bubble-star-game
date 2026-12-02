@@ -5,6 +5,12 @@ Install with `npm ci`. Run `npm run check:static` for quick feedback and
 `npm run check:ci` for changes affecting the game, build or toolchain.
 Browser setup and formatting scope are in the README under Engineering checks.
 
+Record deferred fixes near their source with a `TODO:` explaining the impact
+and the condition for removing it. For a tooling exception, update
+[Engineering governance](docs/engineering-governance.md) with its scope,
+reason and review trigger. At handoff, check the final diff for new or
+resolved exceptions and report the commands, results and pending validation.
+
 `src/game` contains shared rules and physics. Web UI lives in `src/components`,
 the WeChat runtime in `src/minigame`, and shared presentation in `src/ui`.
 Validate both targets when changing shared code. Package the Web release
