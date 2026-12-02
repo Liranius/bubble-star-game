@@ -3,6 +3,10 @@ name: Upload WeChat Mini Game
 on:
   workflow_dispatch:
     inputs:
+      version:
+        description: Optional X.Y.Z version (blank increments the last successful patch)
+        required: false
+        type: string
       description:
         description: Optional release note appended to the CI attribution (up to 77 characters)
         required: false
@@ -46,6 +50,7 @@ on:
 
 permissions:
   contents: read
+  deployments: read
 
 concurrency:
   group: wechat-minigame-upload
@@ -73,10 +78,10 @@ jobs:
 
       - name: Set development version
         id: release
-        shell: bash
-        run: |
-          series=$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')")
-          printf 'version=%s.%s\n' "$series" "$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: node scripts/wechat-release-version.mjs
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -106,7 +111,9 @@ jobs:
     needs: build
     name: Upload ${{ needs.build.outputs.version }} (CI robot ${{ inputs.robot }})
     if: github.ref == 'refs/heads/main'
-    environment: wechat-upload
+    environment:
+      name: wechat-upload
+      url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}?wechat_version=${{ needs.build.outputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -120,6 +127,13 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+
+      - name: Recheck selected development version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+          EXPECTED_VERSION: ${{ needs.build.outputs.version }}
+        run: node scripts/wechat-release-version.mjs
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
