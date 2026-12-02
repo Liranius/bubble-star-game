@@ -81,6 +81,7 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
       'Set up Node.js',
       'Set up pnpm',
       'Install dependencies',
+      'Audit runtime dependencies',
       'Check format, lint and types',
       'Test source and release tooling',
       'Build and verify web output',
@@ -91,6 +92,10 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
       'Verify deployment infrastructure',
       'Upload verified release',
     ],
+  )
+  assert.equal(
+    stepByName.get('Audit runtime dependencies').run,
+    'pnpm audit --prod --audit-level=high',
   )
   assert.deepEqual(shellCommands(stepByName.get('Test source and release tooling')?.run), [
     'pnpm test',
