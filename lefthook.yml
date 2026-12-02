@@ -1,10 +1,30 @@
+glob_matcher: doublestar
+
 pre-commit:
+  piped: true
   jobs:
+    - name: lint tooling
+      glob: 'scripts/**/*.{js,mjs,cjs,ts}'
+      run: pnpm exec oxlint --fix --deny-warnings {staged_files}
+      stage_fixed: true
+    - name: lint source and tests
+      glob: ['{src,tests,e2e}/**/*.{js,jsx,ts,tsx}', '*.config.ts']
+      run: pnpm exec oxlint --fix --type-aware --deny-warnings {staged_files}
+      stage_fixed: true
     - name: format
-      glob: ['*.{js,mjs,cjs,jsx,ts,tsx,css,json}', 'lefthook.yml', 'pnpm-workspace.yaml']
-      exclude: 'pnpm-lock.yaml'
+      glob:
+        - '{src,tests,e2e}/**/*.{ts,tsx,js,jsx,css}'
+        - 'scripts/**/*.{js,mjs,cjs,ts}'
+        - '*.config.ts'
+        - 'tsconfig*.json'
+        - 'minigame/**/*.json'
+        - '{package.json,.oxfmtrc.json,.oxlintrc.json,lefthook.yml,pnpm-workspace.yaml}'
+        - '**/*.md'
+        - '.github/workflows/*.{yml,yaml}'
       run: pnpm exec oxfmt --write {staged_files}
       stage_fixed: true
-    - name: lint
-      glob: '*.{js,mjs,ts,tsx,json}'
-      run: pnpm run lint
+    - name: check project configuration
+      glob:
+        - '{.oxfmtrc.json,.oxlintrc.json,.node-version,.gitignore,lefthook.yml}'
+        - '{package.json,pnpm-workspace.yaml,pnpm-lock.yaml,tsconfig*.json,*.config.ts}'
+      run: pnpm run check:static
