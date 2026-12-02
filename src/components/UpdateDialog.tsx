@@ -6,19 +6,14 @@ export interface UpdateDialogProps {
   onDismiss: () => void
 }
 
-export function UpdateDialog({
-  focusEnabled,
-  onUpdate,
-  onDismiss,
-}: UpdateDialogProps) {
+export function UpdateDialog({ focusEnabled, onUpdate, onDismiss }: UpdateDialogProps) {
   const dialogRef = useRef<HTMLElement>(null)
   const updateButtonRef = useRef<HTMLButtonElement>(null)
   const laterButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    const previousFocus = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
     return () => previousFocus?.focus()
   }, [])
 

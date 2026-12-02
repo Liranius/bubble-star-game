@@ -63,12 +63,7 @@ export interface Canvas2D {
   stroke(): void
   setLineDash(segments: number[]): void
   fillText(text: string, x: number, y: number, maxWidth?: number): void
-  createLinearGradient?(
-    x0: number,
-    y0: number,
-    x1: number,
-    y1: number,
-  ): CanvasGradient2D
+  createLinearGradient?(x0: number, y0: number, x1: number, y1: number): CanvasGradient2D
   createRadialGradient?(
     x0: number,
     y0: number,

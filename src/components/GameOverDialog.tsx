@@ -7,18 +7,12 @@ export interface GameOverDialogProps {
   onRestart: () => void
 }
 
-export function GameOverDialog({
-  score,
-  highScore,
-  focusEnabled,
-  onRestart,
-}: GameOverDialogProps) {
+export function GameOverDialog({ score, highScore, focusEnabled, onRestart }: GameOverDialogProps) {
   const restartButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    const previousFocus = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
 
     return () => previousFocus?.focus()
   }, [])

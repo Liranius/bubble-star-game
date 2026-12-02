@@ -27,7 +27,7 @@ async function withTempDirectory(callback) {
 }
 
 test('writes the source game config and touristappid by default', async () => {
-  await withTempDirectory(async root => {
+  await withTempDirectory(async (root) => {
     const output = join(root, 'output')
     await writeMiniGameConfig(output, {})
 
@@ -44,7 +44,7 @@ test('writes the source game config and touristappid by default', async () => {
 })
 
 test('injects a strictly formatted real AppID', async () => {
-  await withTempDirectory(async root => {
+  await withTempDirectory(async (root) => {
     const output = join(root, 'output')
     await writeMiniGameConfig(output, {})
     await writeMiniGameConfig(output, { appid: 'wx0123456789abcDEF' })
@@ -66,7 +66,7 @@ test('injects a strictly formatted real AppID', async () => {
 })
 
 test('CLI reports a configured AppID without echoing its value', async () => {
-  await withTempDirectory(async root => {
+  await withTempDirectory(async (root) => {
     const appid = 'wx0123456789abcDEF'
     const script = fileURLToPath(new URL('./write-minigame-config.mjs', import.meta.url))
     const result = spawnSync(process.execPath, [script, join(root, 'output')], {
@@ -85,7 +85,7 @@ test('CLI reports a configured AppID without echoing its value', async () => {
 })
 
 test('treats an absent or empty AppID as touristappid', async () => {
-  await withTempDirectory(async root => {
+  await withTempDirectory(async (root) => {
     for (const [index, appid] of [undefined, ''].entries()) {
       const output = join(root, String(index))
       await writeMiniGameConfig(output, { appid })
@@ -97,7 +97,7 @@ test('treats an absent or empty AppID as touristappid', async () => {
   })
 })
 
-test('rejects malformed non-empty AppIDs without creating partial output', async t => {
+test('rejects malformed non-empty AppIDs without creating partial output', async (t) => {
   for (const appid of [
     'touristappid',
     'wx0123456789abcde',
@@ -109,7 +109,7 @@ test('rejects malformed non-empty AppIDs without creating partial output', async
     null,
   ]) {
     await t.test(JSON.stringify(appid), async () => {
-      await withTempDirectory(async root => {
+      await withTempDirectory(async (root) => {
         const output = join(root, 'output')
         await assert.rejects(
           writeMiniGameConfig(output, { appid }),
@@ -122,7 +122,7 @@ test('rejects malformed non-empty AppIDs without creating partial output', async
 })
 
 test('does not replace existing config files after AppID validation fails', async () => {
-  await withTempDirectory(async root => {
+  await withTempDirectory(async (root) => {
     const gamePath = join(root, 'game.json')
     const projectPath = join(root, 'project.config.json')
     await writeFile(gamePath, 'existing-game')
@@ -137,10 +137,10 @@ test('does not replace existing config files after AppID validation fails', asyn
   })
 })
 
-test('rolls back both config files when the second publication rename fails', async t => {
+test('rolls back both config files when the second publication rename fails', async (t) => {
   for (const existingTargets of [true, false]) {
     await t.test(existingTargets ? 'existing targets' : 'no targets', async () => {
-      await withTempDirectory(async root => {
+      await withTempDirectory(async (root) => {
         const gamePath = join(root, 'game.json')
         const projectPath = join(root, 'project.config.json')
         if (existingTargets) {
@@ -154,11 +154,7 @@ test('rolls back both config files when the second publication rename fails', as
           mkdir,
           readFile,
           rename: async (source, destination) => {
-            if (
-              !injected
-              && source.endsWith('.tmp')
-              && destination === projectPath
-            ) {
+            if (!injected && source.endsWith('.tmp') && destination === projectPath) {
               injected = true
               throw new Error('injected second publication failure')
             }
@@ -194,7 +190,7 @@ test('rolls back both config files when the second publication rename fails', as
 })
 
 test('restores the first old config when staging the second backup fails', async () => {
-  await withTempDirectory(async root => {
+  await withTempDirectory(async (root) => {
     const gamePath = join(root, 'game.json')
     const projectPath = join(root, 'project.config.json')
     await writeFile(gamePath, 'existing-game')
@@ -222,17 +218,14 @@ test('restores the first old config when staging the second backup fails', async
       /injected second backup failure/,
     )
 
-    assert.deepEqual(
-      (await readdir(root)).sort(),
-      ['game.json', 'project.config.json'],
-    )
+    assert.deepEqual((await readdir(root)).sort(), ['game.json', 'project.config.json'])
     assert.equal(await readFile(gamePath, 'utf8'), 'existing-game')
     assert.equal(await readFile(projectPath, 'utf8'), 'existing-project')
   })
 })
 
 test('preserves the publication error and recoverable backup when rollback fails', async () => {
-  await withTempDirectory(async root => {
+  await withTempDirectory(async (root) => {
     const gamePath = join(root, 'game.json')
     const projectPath = join(root, 'project.config.json')
     await writeFile(gamePath, 'existing-game')
@@ -261,7 +254,7 @@ test('preserves the publication error and recoverable backup when rollback fails
         appid: 'wx0123456789abcdef',
         fileSystem,
       }),
-      error => {
+      (error) => {
         publicationError = error
         return true
       },
@@ -273,8 +266,11 @@ test('preserves the publication error and recoverable backup when rollback fails
     assert.match(publicationError.errors[1].message, /injected rollback failure/)
 
     const entries = (await readdir(root)).sort()
-    assert.equal(entries.some(entry => entry.endsWith('.tmp')), false)
-    const backups = entries.filter(entry => entry.endsWith('.backup'))
+    assert.equal(
+      entries.some((entry) => entry.endsWith('.tmp')),
+      false,
+    )
+    const backups = entries.filter((entry) => entry.endsWith('.backup'))
     assert.equal(backups.length, 1)
     assert.match(backups[0], /^\.game\.json\..+\.backup$/)
     assert.equal(await readFile(join(root, backups[0]), 'utf8'), 'existing-game')

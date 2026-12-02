@@ -14,12 +14,7 @@ function DialogHost() {
         打开结束弹窗
       </button>
       {open && (
-        <GameOverDialog
-          score={11}
-          highScore={20}
-          focusEnabled
-          onRestart={() => setOpen(false)}
-        />
+        <GameOverDialog score={11} highScore={20} focusEnabled onRestart={() => setOpen(false)} />
       )}
     </>
   )

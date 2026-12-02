@@ -4,20 +4,9 @@ export interface SoundIconProps {
 
 export function SoundIcon({ muted }: SoundIconProps) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      width="20"
-      height="20"
-      aria-hidden="true"
-      focusable="false"
-    >
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
       <rect width="24" height="24" rx="6" fill={muted ? '#a779e9' : '#7dd3fc'} />
-      <path
-        d="M5 10v4h3l4 3V7l-4 3H5Z"
-        fill="#fbfcff"
-        stroke="#28335f"
-        strokeLinejoin="round"
-      />
+      <path d="M5 10v4h3l4 3V7l-4 3H5Z" fill="#fbfcff" stroke="#28335f" strokeLinejoin="round" />
       {muted ? (
         <path
           d="m16 9 5 6m0-6-5 6"

@@ -9,21 +9,29 @@ describe('usePhoneLandscape', () => {
     let matches = false
     const listeners = new Set<(event: MediaQueryListEvent) => void>()
     const media = {
-      get matches() { return matches },
+      get matches() {
+        return matches
+      },
       media: PHONE_LANDSCAPE_QUERY,
-      addEventListener: vi.fn((_name: string, listener: (event: MediaQueryListEvent) => void) => listeners.add(listener)),
-      removeEventListener: vi.fn((_name: string, listener: (event: MediaQueryListEvent) => void) => listeners.delete(listener)),
+      addEventListener: vi.fn((_name: string, listener: (event: MediaQueryListEvent) => void) =>
+        listeners.add(listener),
+      ),
+      removeEventListener: vi.fn((_name: string, listener: (event: MediaQueryListEvent) => void) =>
+        listeners.delete(listener),
+      ),
     } as unknown as MediaQueryList
     const matchMedia = vi.fn(() => media)
     vi.stubGlobal('matchMedia', matchMedia)
 
     const view = renderHook(() => usePhoneLandscape())
-    expect(matchMedia).toHaveBeenCalledWith('(orientation: landscape) and (pointer: coarse) and (max-height: 500px)')
+    expect(matchMedia).toHaveBeenCalledWith(
+      '(orientation: landscape) and (pointer: coarse) and (max-height: 500px)',
+    )
     expect(view.result.current).toBe(false)
 
     act(() => {
       matches = true
-      listeners.forEach(listener => listener({ matches: true } as MediaQueryListEvent))
+      listeners.forEach((listener) => listener({ matches: true } as MediaQueryListEvent))
     })
     expect(view.result.current).toBe(true)
 
@@ -35,12 +43,21 @@ describe('usePhoneLandscape', () => {
     let matches = false
     const listeners = new Set<(event: MediaQueryListEvent) => void>()
     const media = {
-      get matches() { return matches },
+      get matches() {
+        return matches
+      },
       media: PHONE_LANDSCAPE_QUERY,
-      addListener: vi.fn((listener: (event: MediaQueryListEvent) => void) => listeners.add(listener)),
-      removeListener: vi.fn((listener: (event: MediaQueryListEvent) => void) => listeners.delete(listener)),
+      addListener: vi.fn((listener: (event: MediaQueryListEvent) => void) =>
+        listeners.add(listener),
+      ),
+      removeListener: vi.fn((listener: (event: MediaQueryListEvent) => void) =>
+        listeners.delete(listener),
+      ),
     } as unknown as MediaQueryList
-    vi.stubGlobal('matchMedia', vi.fn(() => media))
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => media),
+    )
 
     const view = renderHook(() => usePhoneLandscape())
     expect(view.result.current).toBe(false)
@@ -48,7 +65,7 @@ describe('usePhoneLandscape', () => {
 
     act(() => {
       matches = true
-      listeners.forEach(listener => listener({ matches: true } as MediaQueryListEvent))
+      listeners.forEach((listener) => listener({ matches: true } as MediaQueryListEvent))
     })
     expect(view.result.current).toBe(true)
 
@@ -62,7 +79,10 @@ describe('usePhoneLandscape', () => {
       matches: true,
       media: PHONE_LANDSCAPE_QUERY,
     } as MediaQueryList
-    vi.stubGlobal('matchMedia', vi.fn(() => media))
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => media),
+    )
 
     let view: ReturnType<typeof renderHook<boolean, unknown>> | undefined
     expect(() => {

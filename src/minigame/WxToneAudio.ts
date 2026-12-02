@@ -60,7 +60,11 @@ export class WxToneAudio implements MiniGameAudioPort {
     } catch {
       if (active) {
         if (started) {
-          try { active.source.stop() } catch { /* teardown is best effort */ }
+          try {
+            active.source.stop()
+          } catch {
+            /* teardown is best effort */
+          }
         }
         this.release(active)
       }
@@ -150,7 +154,11 @@ export class WxToneAudio implements MiniGameAudioPort {
     } catch {
       if (active) {
         if (startAttempted) {
-          try { active.source.stop() } catch { /* teardown is best effort */ }
+          try {
+            active.source.stop()
+          } catch {
+            /* teardown is best effort */
+          }
         }
         this.release(active)
       }
@@ -159,14 +167,26 @@ export class WxToneAudio implements MiniGameAudioPort {
 
   private stopActiveSources(): void {
     for (const active of [...this.activeSources]) {
-      try { active.source.stop() } catch { /* it may already have stopped */ }
+      try {
+        active.source.stop()
+      } catch {
+        /* it may already have stopped */
+      }
       this.release(active)
     }
   }
 
   private release(active: ActiveSource): void {
     this.activeSources.delete(active)
-    try { active.source.disconnect() } catch { /* teardown is best effort */ }
-    try { active.gain?.disconnect() } catch { /* teardown is best effort */ }
+    try {
+      active.source.disconnect()
+    } catch {
+      /* teardown is best effort */
+    }
+    try {
+      active.gain?.disconnect()
+    } catch {
+      /* teardown is best effort */
+    }
   }
 }

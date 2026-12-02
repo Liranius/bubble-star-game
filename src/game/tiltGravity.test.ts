@@ -6,7 +6,7 @@ import {
   TiltGravityController,
 } from './tiltGravity'
 
-const radians = (degrees: number) => degrees * Math.PI / 180
+const radians = (degrees: number) => (degrees * Math.PI) / 180
 
 const expectMagnitude = (vector: { x: number; y: number }) => {
   expect(Math.hypot(vector.x, vector.y)).toBeCloseTo(BASE_GRAVITY, 8)

@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import {
-  INITIAL_GENERATION_STATE,
-  generateNextStar,
-} from './starGeneration'
+import { INITIAL_GENERATION_STATE, generateNextStar } from './starGeneration'
 
 const randoms = (pity: number, color: number, tier: number) => ({
   pityRandom: vi.fn(() => pity),
@@ -14,11 +11,7 @@ describe('generateNextStar', () => {
   it('uses protection only after four ordinary misses', () => {
     let state = INITIAL_GENERATION_STATE
     for (let index = 0; index < 4; index += 1) {
-      const result = generateNextStar(
-        [{ color: 'coral', tier: 1 }],
-        state,
-        randoms(0, 0.3, 0.95),
-      )
+      const result = generateNextStar([{ color: 'coral', tier: 1 }], state, randoms(0, 0.3, 0.95))
       expect(result.protectedGeneration).toBe(false)
       state = result.state
     }

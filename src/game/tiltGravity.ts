@@ -1,5 +1,5 @@
 export const BASE_GRAVITY = 1.05
-export const TILT_MAX_RADIANS = 20 * Math.PI / 180
+export const TILT_MAX_RADIANS = (20 * Math.PI) / 180
 export const TILT_SMOOTHING_MS = 80
 
 export interface GravityVector {
@@ -21,9 +21,10 @@ export class TiltGravityController {
   setTarget(tiltRadians: number, now: number): boolean {
     if (!Number.isFinite(tiltRadians) || !Number.isFinite(now)) return false
     if (
-      (this.lastAdvancedAt !== null && now < this.lastAdvancedAt)
-      || (this.lastSampleAt !== null && now < this.lastSampleAt)
-    ) this.reset()
+      (this.lastAdvancedAt !== null && now < this.lastAdvancedAt) ||
+      (this.lastSampleAt !== null && now < this.lastSampleAt)
+    )
+      this.reset()
     this.targetAngle = Math.min(TILT_MAX_RADIANS, Math.max(-TILT_MAX_RADIANS, tiltRadians))
     this.lastSampleAt = now
     return true

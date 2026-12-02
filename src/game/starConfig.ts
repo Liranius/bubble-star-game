@@ -35,17 +35,14 @@ export const STAR_TIERS: readonly StarTierConfig[] = [
   { tier: 3, radius: 54, weight: 0.1, score: 80 },
 ]
 
-export const getStarColor = (color: StarColor) => STAR_COLORS.find(item => item.id === color)!
+export const getStarColor = (color: StarColor) => STAR_COLORS.find((item) => item.id === color)!
 
 export const getStarTier = (tier: StarTier) => STAR_TIERS[tier - 1]
 
 export const getStarName = (star: StarKind) =>
   `${getStarColor(star.color).name} · ${['', '一阶', '二阶', '三阶'][star.tier]}`
 
-export const randomStarKind = (
-  colorRandom = Math.random,
-  tierRandom = Math.random,
-): StarKind => {
+export const randomStarKind = (colorRandom = Math.random, tierRandom = Math.random): StarKind => {
   const colorIndex = Math.min(4, Math.floor(colorRandom() * 5))
   const value = tierRandom()
   return { color: STAR_COLORS[colorIndex].id, tier: value < 0.6 ? 1 : value < 0.9 ? 2 : 3 }

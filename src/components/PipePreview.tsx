@@ -37,12 +37,7 @@ export interface PipePreviewProps {
   onSwap: () => void
 }
 
-export function PipePreview({
-  nextStar,
-  showNext,
-  revealId,
-  onSwap,
-}: PipePreviewProps) {
+export function PipePreview({ nextStar, showNext, revealId, onSwap }: PipePreviewProps) {
   const [settledRevealId, setSettledRevealId] = useState(revealId)
   const [reducedMotion, setReducedMotion] = useState(initiallyPrefersReducedMotion)
 
@@ -76,9 +71,7 @@ export function PipePreview({
     }
   }, [reducedMotion, revealId, showNext])
 
-  const revealing = showNext
-    && !reducedMotion
-    && settledRevealId !== revealId
+  const revealing = showNext && !reducedMotion && settledRevealId !== revealId
   const color = getStarColor(nextStar.color)
   const style = {
     '--preview-ball-size': `${PIPE_PREVIEW_DIAMETERS[nextStar.tier]}px`,

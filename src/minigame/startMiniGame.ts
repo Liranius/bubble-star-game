@@ -39,24 +39,24 @@ export const startMiniGame = (wxApi: WxApi): MiniGameRuntimeHandle => {
     )
     app = new MiniGameApp(surface.layout, {
       storage: createWxStorage(wxApi),
-      engineFactory: events => {
+      engineFactory: (events) => {
         const engine = new BubbleStarEngine(events)
         currentEngine = engine
         return engine
       },
       now: Date.now,
-      requestFrame: callback => wxApi.requestAnimationFrame(callback),
-      cancelFrame: id => wxApi.cancelAnimationFrame(id),
+      requestFrame: (callback) => wxApi.requestAnimationFrame(callback),
+      cancelFrame: (id) => wxApi.cancelAnimationFrame(id),
       audio,
-      render: view => surface?.render(view),
-      setTiltEnabled: enabled => tilt?.setEnabled(enabled),
+      render: (view) => surface?.render(view),
+      setTiltEnabled: (enabled) => tilt?.setEnabled(enabled),
     })
     lifecycle = new WxLifecycle(wxApi, app, surface)
     surface.subscribeTouches({
-      touchStart: touch => app?.touchStart(touch),
-      touchMove: touch => app?.touchMove(touch),
-      touchEnd: touch => app?.touchEnd(touch),
-      touchCancel: identifier => app?.touchCancel(identifier),
+      touchStart: (touch) => app?.touchStart(touch),
+      touchMove: (touch) => app?.touchMove(touch),
+      touchEnd: (touch) => app?.touchEnd(touch),
+      touchCancel: (identifier) => app?.touchCancel(identifier),
     })
     app.start()
     lifecycle.start()

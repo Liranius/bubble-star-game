@@ -1,18 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
-import {
-  HIGH_SCORE_KEY,
-  readHighScore,
-  recordHighScore,
-  writeHighScore,
-} from './scoreStorage'
+import { HIGH_SCORE_KEY, readHighScore, recordHighScore, writeHighScore } from './scoreStorage'
 
 type TestStorage = Pick<Storage, 'getItem' | 'setItem'>
 
 const memoryStorage = (seed: Record<string, string> = {}): TestStorage => {
   const values = new Map(Object.entries(seed))
   return {
-    getItem: key => values.get(key) ?? null,
-    setItem: (key, value) => { values.set(key, value) },
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => {
+      values.set(key, value)
+    },
   }
 }
 
@@ -45,8 +42,12 @@ describe('scoreStorage', () => {
 
   it('survives unavailable storage', () => {
     const storage = {
-      getItem: vi.fn(() => { throw new Error('blocked') }),
-      setItem: vi.fn(() => { throw new Error('blocked') }),
+      getItem: vi.fn(() => {
+        throw new Error('blocked')
+      }),
+      setItem: vi.fn(() => {
+        throw new Error('blocked')
+      }),
     }
     expect(readHighScore(storage)).toBe(0)
     expect(writeHighScore(1, storage)).toBe(false)

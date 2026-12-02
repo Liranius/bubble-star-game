@@ -20,37 +20,37 @@ interface RecordedGradient {
 const createContext = () => {
   const log: PaintLogEntry[] = []
   const radialGradients: RecordedGradient[] = []
-  const context = ({
-  arc: vi.fn((x, y, radius, start, end) => {
-    log.push({ kind: 'arc', x, y, radius, start, end })
-  }),
-  beginPath: vi.fn(),
-  clip: vi.fn(),
-  closePath: vi.fn(),
-  ellipse: vi.fn(),
-  fill: vi.fn(() => log.push({ kind: 'fill' })),
-  lineTo: vi.fn(),
-  moveTo: vi.fn(),
-  quadraticCurveTo: vi.fn(),
-  restore: vi.fn(),
-  rotate: vi.fn(() => log.push({ kind: 'rotate' })),
-  save: vi.fn(),
-  scale: vi.fn(),
-  stroke: vi.fn(() => log.push({ kind: 'stroke' })),
-  translate: vi.fn(),
-  createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
-  createRadialGradient: vi.fn(() => {
-    const gradient: RecordedGradient = { stops: [] }
-    radialGradients.push(gradient)
-    return {
-      addColorStop: vi.fn((offset: number, color: string) => {
-        gradient.stops.push({ offset, color })
-      }),
-    }
-  }),
-  shadowOffsetX: 0,
-  shadowOffsetY: 0,
-  }) as unknown as Canvas2D
+  const context = {
+    arc: vi.fn((x, y, radius, start, end) => {
+      log.push({ kind: 'arc', x, y, radius, start, end })
+    }),
+    beginPath: vi.fn(),
+    clip: vi.fn(),
+    closePath: vi.fn(),
+    ellipse: vi.fn(),
+    fill: vi.fn(() => log.push({ kind: 'fill' })),
+    lineTo: vi.fn(),
+    moveTo: vi.fn(),
+    quadraticCurveTo: vi.fn(),
+    restore: vi.fn(),
+    rotate: vi.fn(() => log.push({ kind: 'rotate' })),
+    save: vi.fn(),
+    scale: vi.fn(),
+    stroke: vi.fn(() => log.push({ kind: 'stroke' })),
+    translate: vi.fn(),
+    createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+    createRadialGradient: vi.fn(() => {
+      const gradient: RecordedGradient = { stops: [] }
+      radialGradients.push(gradient)
+      return {
+        addColorStop: vi.fn((offset: number, color: string) => {
+          gradient.stops.push({ offset, color })
+        }),
+      }
+    }),
+    shadowOffsetX: 0,
+    shadowOffsetY: 0,
+  } as unknown as Canvas2D
 
   return { context, log, radialGradients }
 }
@@ -73,8 +73,8 @@ describe('starDrawing', () => {
   it('composes direct entity as shell followed by rotating glyph', () => {
     const { context, log } = createContext()
     drawBubbleStarEntity(context, 0, 0, { color: 'coral', tier: 1 }, 0.5)
-    const rotateIndex = log.findIndex(entry => entry.kind === 'rotate')
-    const firstFillIndex = log.findIndex(entry => entry.kind === 'fill')
+    const rotateIndex = log.findIndex((entry) => entry.kind === 'rotate')
+    const firstFillIndex = log.findIndex((entry) => entry.kind === 'fill')
     expect(firstFillIndex).toBeGreaterThanOrEqual(0)
     expect(rotateIndex).toBeGreaterThan(firstFillIndex)
   })
@@ -111,10 +111,12 @@ describe('starDrawing', () => {
     expect(context.arc).toHaveBeenCalled()
     expect(context.ellipse).toHaveBeenCalled()
     expect(context.rotate).toHaveBeenCalledWith(0.75)
-    expect(vi.mocked(context.arc).mock.invocationCallOrder[0])
-      .toBeLessThan(vi.mocked(context.rotate).mock.invocationCallOrder[0])
-    expect(vi.mocked(context.ellipse).mock.invocationCallOrder[0])
-      .toBeLessThan(vi.mocked(context.rotate).mock.invocationCallOrder[0])
+    expect(vi.mocked(context.arc).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(context.rotate).mock.invocationCallOrder[0],
+    )
+    expect(vi.mocked(context.ellipse).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(context.rotate).mock.invocationCallOrder[0],
+    )
     expect(context.moveTo).toHaveBeenCalledTimes(1)
     expect(context.lineTo).toHaveBeenCalledTimes(9)
     expect(context.closePath).toHaveBeenCalledTimes(1)
@@ -143,7 +145,7 @@ describe('starDrawing', () => {
     drawBubbleStar(context, 0, 0, { color: 'mint', tier: 1 }, 0)
 
     const fullCircles = log.filter(
-      entry => entry.kind === 'arc' && entry.start === 0 && entry.end === Math.PI * 2,
+      (entry) => entry.kind === 'arc' && entry.start === 0 && entry.end === Math.PI * 2,
     )
     expect(fullCircles[0]).toMatchObject({ radius: 24 * 1.12 })
     expect(fullCircles[1]).toMatchObject({ radius: 24 })
@@ -153,13 +155,12 @@ describe('starDrawing', () => {
     const edgeAlpha = (tier: 1 | 2 | 3): number => {
       const { context, radialGradients } = createContext()
       drawBubbleStarShell(context, 0, 0, { color: 'sky', tier })
-      const edge = radialGradients[0].stops.find(stop => stop.offset === 0.86)
+      const edge = radialGradients[0].stops.find((stop) => stop.offset === 0.86)
       const match = edge?.color.match(/,\s*([\d.]+)\)$/)
       return Number(match?.[1])
     }
 
-    expect([edgeAlpha(1), edgeAlpha(2), edgeAlpha(3)])
-      .toEqual([0.2295, 0.1998, 0.1593])
+    expect([edgeAlpha(1), edgeAlpha(2), edgeAlpha(3)]).toEqual([0.2295, 0.1998, 0.1593])
   })
 
   it('keeps the tier-three shell free of isolated outer sparkles', () => {
@@ -167,9 +168,9 @@ describe('starDrawing', () => {
 
     drawBubbleStarShell(context, 0, 0, { color: 'sky', tier: 3 })
 
-    expect(log.filter(
-      entry => entry.kind === 'arc' && entry.start === 0 && entry.end === Math.PI * 2,
-    )).toHaveLength(1)
+    expect(
+      log.filter((entry) => entry.kind === 'arc' && entry.start === 0 && entry.end === Math.PI * 2),
+    ).toHaveLength(1)
   })
 
   it('draws the tier-three glyph without colored shadow bleed', () => {
@@ -198,15 +199,22 @@ describe('starDrawing', () => {
     drawBubbleStar(context, 0, 0, { color: 'coral', tier: 1 }, 0)
 
     expect(context.createRadialGradient).toHaveBeenCalledTimes(2)
-    expect(radialGradients[0].stops).toEqual(expect.arrayContaining([
-      expect.objectContaining({ offset: 0, color: expect.stringContaining('0)') }),
-      expect.objectContaining({ offset: expect.closeTo(0.88), color: expect.stringContaining('rgba') }),
-      expect.objectContaining({ offset: 1, color: expect.stringContaining('0)') }),
-    ]))
+    expect(radialGradients[0].stops).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ offset: 0, color: expect.stringContaining('0)') }),
+        expect.objectContaining({
+          offset: expect.closeTo(0.88),
+          color: expect.stringContaining('rgba'),
+        }),
+        expect.objectContaining({ offset: 1, color: expect.stringContaining('0)') }),
+      ]),
+    )
 
     for (const [index, entry] of log.entries()) {
       if (entry.kind !== 'arc' || entry.start !== 0 || entry.end !== Math.PI * 2) continue
-      const nextPaint = log.slice(index + 1).find(item => item.kind === 'fill' || item.kind === 'stroke')
+      const nextPaint = log
+        .slice(index + 1)
+        .find((item) => item.kind === 'fill' || item.kind === 'stroke')
       expect(nextPaint?.kind).toBe('fill')
     }
   })
@@ -216,15 +224,19 @@ describe('starDrawing', () => {
 
     drawBubbleStar(context, 0, 0, { color: 'coral', tier: 1 }, 0.4)
 
-    const beforeRotate = log.slice(0, log.findIndex(entry => entry.kind === 'rotate'))
+    const beforeRotate = log.slice(
+      0,
+      log.findIndex((entry) => entry.kind === 'rotate'),
+    )
     const partialArcs = beforeRotate
       .map((entry, index) => ({ entry, index }))
       .filter(({ entry }) => entry.kind === 'arc' && entry.end - entry.start < Math.PI)
 
     expect(partialArcs).toHaveLength(2)
     for (const { index } of partialArcs) {
-      const nextPaint = beforeRotate.slice(index + 1)
-        .find(item => item.kind === 'fill' || item.kind === 'stroke')
+      const nextPaint = beforeRotate
+        .slice(index + 1)
+        .find((item) => item.kind === 'fill' || item.kind === 'stroke')
       expect(nextPaint?.kind).toBe('stroke')
     }
   })
@@ -237,7 +249,9 @@ describe('starDrawing', () => {
     expect(context.fill).toHaveBeenCalled()
     for (const [index, entry] of log.entries()) {
       if (entry.kind !== 'arc' || entry.start !== 0 || entry.end !== Math.PI * 2) continue
-      const nextPaint = log.slice(index + 1).find(item => item.kind === 'fill' || item.kind === 'stroke')
+      const nextPaint = log
+        .slice(index + 1)
+        .find((item) => item.kind === 'fill' || item.kind === 'stroke')
       expect(nextPaint?.kind).toBe('fill')
     }
   })

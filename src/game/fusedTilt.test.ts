@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import {
-  FUSED_TILT_STALE_MS,
-  GYROSCOPE_STALE_MS,
-  FusedTiltController,
-} from './fusedTilt'
+import { FUSED_TILT_STALE_MS, GYROSCOPE_STALE_MS, FusedTiltController } from './fusedTilt'
 
-const radians = (degrees: number) => degrees * Math.PI / 180
+const radians = (degrees: number) => (degrees * Math.PI) / 180
 
 const gravityAt = (degrees: number) => ({
   x: Math.sin(radians(degrees)) * 9.80665,
