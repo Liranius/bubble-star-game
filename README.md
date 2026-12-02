@@ -4,6 +4,14 @@ Bubble Star Game is a browser-based physics puzzle. Drop colorful bubble
 stars, combine matching colors and tiers, build combos, and keep the stack
 below the danger line. The game runs entirely in the browser.
 
+本局每累计 500 分获得一个「远距合并」道具，重新开始时清空。道具位于
+屏幕底部左侧，与设置按钮相对；角标始终显示剩余数量。库存为 0 时磁铁图标变淡。
+获得道具时，图标会从本次合并或消除的得分位置沿抛物线飞入左下角道具栏。
+点击道具后，依次选择两颗已落地、颜色和级别相同的气泡，无视距离合并。
+一阶、二阶配对会将先选中的气泡升阶，并移除后选中的气泡；三阶配对会
+消除两颗。成功配对才扣除一个道具，得分和连击沿用普通合并规则。
+再次点击已选气泡可撤销选择，再次点击道具可取消使用。
+
 The first-visit marker, settings, and high score are stored in browser
 `localStorage`. They persist across refreshes for the same browser profile and
 origin, but they are not synced to an account or shared between development
@@ -14,9 +22,13 @@ The planned, fixed production URL (after the first successful deployment) is:
 
 ## Local development
 
-Node.js `24.17.0` is the CI version. Install exactly the locked dependencies:
+CI reads Node.js from `.node-version` and npm from `packageManager` in
+`package.json`. With fnm installed, run from the repository root:
 
 ```powershell
+fnm install
+fnm use
+npm install --global npm@11.19.0
 npm ci
 ```
 
@@ -49,6 +61,40 @@ references as CI does:
 ```powershell
 npm run verify:web-build
 ```
+
+## Engineering checks
+
+The project adopts the React + Vite single-package guidance from
+`ai-workflow-research` (v1.14). The Web/PWA and WeChat targets share one
+npm lockfile. Run the following commands from the repository root.
+
+| Command | Scope |
+| --- | --- |
+| `npm run check:static` | Oxfmt, Oxlint, and strict TypeScript project checks. Includes the app, both Vite configs, mini-game runtime, unit tests, and Playwright. |
+| `npm run check` | Static checks, Vitest, every `scripts/*.test.mjs` suite, both production builds, output verification, and deployment configuration checks. |
+| `npm run check:ci` | Runs `check` and exercises the built Web game in Chromium. GitHub Actions also runs the Bash deployment lifecycle suite on Linux. |
+| `npm run test:e2e` | Builds the Web game and runs the browser smoke test alone. |
+| `npm run hooks:install` | Installs Lefthook in the current Git checkout. |
+
+Install the Playwright browser once with `npm exec -- playwright install --only-shell chromium`.
+The test starts its own preview at `http://127.0.0.1:4174/bubble-star-game/`
+and requires port 4174 to be free. It starts a game, opens settings and
+checks that a refresh returns to the board. A failed CI smoke test saves
+the HTML report, trace and screenshot for seven days.
+
+Oxfmt follows the existing two-space, single-quote, semicolon-free style.
+`npm run format:check` checks the root build/tool configs and browser tests
+and `npm run format` rewrites that same scope. Existing game and tooling
+sources adopt formatting as they are staged. The pre-commit hook formats and
+re-stages affected JS/TS files before running project-wide lint. Review the
+staged diff after automatic fixes. Oxlint checks all app and test sources,
+enforces React Hooks and handled promises in TypeScript, and checks Node
+scripts with its JavaScript rules. The scoped exceptions in `.oxlintrc.json`
+cover test spies, effect-driven preview/media changes and WeChat audio typings.
+
+When upgrading tooling, update the lockfile with the pinned npm and run
+`npm ci` and `npm run check:ci` from a clean checkout. The existing GitHub
+`CI / verify` job is the status check to select in branch protection.
 
 ## WeChat Mini Game quick start
 
@@ -126,9 +172,9 @@ strict SSH host verification.
 
 ## CI and deployment flow
 
-Pull requests and `main` pushes run the source tests, release tests, production
-build, web-output checks, deployment checks, and remote lifecycle/security
-tests in `.github/workflows/ci.yml`.
+Pull requests and `main` pushes run static checks, source and tooling tests,
+both production builds, a Chromium smoke test, output and deployment checks,
+and the remote lifecycle tests in `.github/workflows/ci.yml`.
 
 For a same-repository push to `main`, CI then:
 
@@ -185,11 +231,8 @@ set is:
 
 ```powershell
 npm ci
-npm test
-npm run test:release
-npm run build
-npm run verify:web-build
-npm run verify:deploy
+npm exec -- playwright install --only-shell chromium
+npm run check:ci
 ```
 
 A failed CI run does not produce a trusted deployment. Fix the source problem

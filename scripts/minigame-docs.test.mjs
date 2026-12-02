@@ -1,14 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import {
-  access,
-  copyFile,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  writeFile,
-} from 'node:fs/promises'
+import { access, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -34,13 +26,13 @@ function shellCommands(run) {
   assert.equal(typeof run, 'string')
   return run
     .split(/\r?\n/)
-    .map(line => line.trim())
+    .map((line) => line.trim())
     .filter(Boolean)
 }
 
 function collectStrings(value, strings = []) {
   if (typeof value === 'string') strings.push(value)
-  else if (Array.isArray(value)) value.forEach(item => collectStrings(item, strings))
+  else if (Array.isArray(value)) value.forEach((item) => collectStrings(item, strings))
   else if (value && typeof value === 'object') {
     Object.entries(value).forEach(([key, item]) => {
       strings.push(key)
@@ -59,42 +51,44 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
   assert.deepEqual(workflow.permissions, { contents: 'read' })
 
   const steps = workflow.jobs.verify.steps
-  const stepByName = new Map(steps.map(step => [step.name, step]))
-  assert.deepEqual(steps.map(step => step.name), [
-    'Check out repository',
-    'Set up Node.js',
-    'Install dependencies',
-    'Test source and release tooling',
-    'Build and verify web output',
-    'Build verified release',
-    'Build and verify mini game output',
-    'Verify deployment infrastructure',
-    'Upload verified release',
-  ])
+  const stepByName = new Map(steps.map((step) => [step.name, step]))
   assert.deepEqual(
-    shellCommands(stepByName.get('Test source and release tooling')?.run),
-    ['npm test', 'npm run test:release', 'npm run test:minigame'],
-  )
-  assert.deepEqual(
-    shellCommands(stepByName.get('Build and verify web output')?.run),
-    ['npm run build', 'npm run verify:web-build'],
-  )
-  assert.deepEqual(
-    shellCommands(stepByName.get('Build and verify mini game output')?.run),
-    ['npm run build:minigame', 'npm run verify:minigame-build'],
-  )
-  assert.equal(stepByName.get('Build and verify mini game output')?.env, undefined)
-  assert.deepEqual(
-    stepByName.get('Build verified release')?.env,
-    { RELEASE_SHA: '${{ github.sha }}' },
-  )
-  assert.deepEqual(
-    shellCommands(stepByName.get('Build verified release')?.run),
+    steps.map((step) => step.name),
     [
-      'npm run build:release',
-      'node scripts/verify-release.mjs .artifacts/release "$RELEASE_SHA"',
+      'Check out repository',
+      'Set up Node.js',
+      'Install dependencies',
+      'Check format, lint and types',
+      'Test source and release tooling',
+      'Build and verify web output',
+      'Smoke test the production game',
+      'Save browser failure report',
+      'Build verified release',
+      'Build and verify mini game output',
+      'Verify deployment infrastructure',
+      'Upload verified release',
     ],
   )
+  assert.deepEqual(shellCommands(stepByName.get('Test source and release tooling')?.run), [
+    'npm test',
+    'npm run test:tools',
+  ])
+  assert.deepEqual(shellCommands(stepByName.get('Build and verify web output')?.run), [
+    'npm run bundle:web',
+    'npm run verify:web-build',
+  ])
+  assert.deepEqual(shellCommands(stepByName.get('Build and verify mini game output')?.run), [
+    'npm run build:minigame',
+    'npm run verify:minigame-build',
+  ])
+  assert.equal(stepByName.get('Build and verify mini game output')?.env, undefined)
+  assert.deepEqual(stepByName.get('Build verified release')?.env, {
+    RELEASE_SHA: '${{ github.sha }}',
+  })
+  assert.deepEqual(shellCommands(stepByName.get('Build verified release')?.run), [
+    'npm run build:release',
+    'node scripts/verify-release.mjs .artifacts/release "$RELEASE_SHA"',
+  ])
 
   const orderedGates = [
     ['Build and verify web output', 'npm run verify:web-build'],
@@ -106,7 +100,7 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
   let previousStepIndex = -1
   let previousCommandIndex = -1
   for (const [stepName, command] of orderedGates) {
-    const stepIndex = steps.findIndex(step => step.name === stepName)
+    const stepIndex = steps.findIndex((step) => step.name === stepName)
     const commandIndex = shellCommands(steps[stepIndex]?.run).indexOf(command)
     assert.ok(stepIndex >= previousStepIndex, `${command} is in the wrong CI step order`)
     if (stepIndex === previousStepIndex) {
@@ -116,8 +110,8 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
     previousCommandIndex = commandIndex
   }
   assert.ok(
-    steps.findIndex(step => step.name === 'Verify deployment infrastructure')
-      < steps.findIndex(step => step.name === 'Upload verified release'),
+    steps.findIndex((step) => step.name === 'Verify deployment infrastructure') <
+      steps.findIndex((step) => step.name === 'Upload verified release'),
     'verified release upload must remain after deployment verification',
   )
 
@@ -166,14 +160,13 @@ test('CI-equivalent release-before-mini order keeps mini-game output out of Web 
 
     await assert.rejects(
       access(join(root, '.artifacts', 'release', 'web', 'minigame')),
-      error => error?.code === 'ENOENT',
+      (error) => error?.code === 'ENOENT',
     )
-    const manifest = JSON.parse(await readFile(
-      join(root, '.artifacts', 'release', 'release-manifest.json'),
-      'utf8',
-    ))
+    const manifest = JSON.parse(
+      await readFile(join(root, '.artifacts', 'release', 'release-manifest.json'), 'utf8'),
+    )
     assert.equal(
-      manifest.files.some(file => file.path.startsWith('web/minigame/')),
+      manifest.files.some((file) => file.path.startsWith('web/minigame/')),
       false,
     )
   } finally {
@@ -242,7 +235,18 @@ test('Chinese runbook covers the complete credential-safe operator path in order
   assert.match(importSection, /游戏项目/)
 
   const acceptanceSection = markdownSection(guide, headings[4])
-  for (const item of ['模拟器', 'iOS', 'Android', '触摸', '音效', '摇晃', '安全区', '隐藏', '恢复', '持久化']) {
+  for (const item of [
+    '模拟器',
+    'iOS',
+    'Android',
+    '触摸',
+    '音效',
+    '摇晃',
+    '安全区',
+    '隐藏',
+    '恢复',
+    '持久化',
+  ]) {
     assert.match(acceptanceSection, new RegExp(item))
   }
 

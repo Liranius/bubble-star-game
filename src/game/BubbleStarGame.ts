@@ -1,3 +1,4 @@
+import { drawItemRewardFlights } from '../ui/itemRewardFlight'
 import { GameAudio } from './audio'
 import { drawBubbleStarBoard } from './BubbleStarBoardRenderer'
 import {
@@ -9,6 +10,7 @@ import {
   type NextStarUpdateReason,
 } from './BubbleStarEngine'
 import type { StarKind } from './starConfig'
+import type { GameItemsState } from './gameItems'
 
 export type { NextStarUpdateReason } from './BubbleStarEngine'
 
@@ -18,7 +20,11 @@ export interface BubbleStarGameOptions {
   onGameOver: () => void
   muted: boolean
   previewEnabled: boolean
+  getRewardOverlay?: () =>
+    | { canvas: HTMLCanvasElement | null; target: HTMLElement | null }
+    | undefined
   beforeFirstDrop?: () => Promise<void>
+  onItemsChange?: (items: GameItemsState) => void
 }
 
 export class BubbleStarGame {
@@ -34,6 +40,8 @@ export class BubbleStarGame {
   private activeTouchPointerId: number | null = null
   private firstDropGateConsumed = false
   private firstDropPending = false
+  private mergeActive = false
+  private activeRewardCanvas: HTMLCanvasElement | null = null
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -42,13 +50,17 @@ export class BubbleStarGame {
     this.previewEnabled = options.previewEnabled
     this.audio = new GameAudio(options.muted)
     this.engine = new BubbleStarEngine({
-      onScore: delta => this.options.onScore(delta),
+      onScore: (delta) => this.options.onScore(delta),
       onNextStar: (star, reason) => this.options.onNextStar(star, reason),
       onGameOver: () => {
         this.gameOver = true
         this.options.onGameOver()
       },
       onSound: this.handleSound,
+      onItemsChange: (items) => {
+        this.mergeActive = items.mergeActive
+        this.options.onItemsChange?.(items)
+      },
     })
     this.engine.setPreviewEnabled(this.previewEnabled)
   }
@@ -100,6 +112,7 @@ export class BubbleStarGame {
     const engine = this.engine
     this.engine = null
     engine?.destroy()
+    this.clearRewardOverlay()
     this.audio.destroy()
   }
 
@@ -114,6 +127,11 @@ export class BubbleStarGame {
 
   swapCurrentAndNext(): boolean {
     return this.engine?.swapCurrentAndNext() ?? false
+  }
+
+  toggleMergeItem(): boolean {
+    this.cancelActiveTouch()
+    return this.engine?.toggleMergeItem() ?? false
   }
 
   setGravityTilt(tiltRadians: number, realNow = performance.now()): boolean {
@@ -132,6 +150,7 @@ export class BubbleStarGame {
   }
 
   dropAt(clientX: number): void {
+    if (this.mergeActive) return
     if (!this.options.beforeFirstDrop || this.firstDropGateConsumed) {
       this.commitDrop(clientX)
       return
@@ -146,12 +165,14 @@ export class BubbleStarGame {
       gate = Promise.resolve()
     }
 
-    void gate.catch(() => undefined).then(() => {
-      if (this.destroyed) return
-      this.firstDropGateConsumed = true
-      this.firstDropPending = false
-      this.commitDrop(clientX)
-    })
+    void gate
+      .catch(() => undefined)
+      .then(() => {
+        if (this.destroyed) return
+        this.firstDropGateConsumed = true
+        this.firstDropPending = false
+        this.commitDrop(clientX)
+      })
   }
 
   private commitDrop(clientX: number): void {
@@ -199,7 +220,7 @@ export class BubbleStarGame {
     if (event.pointerType === 'touch') {
       this.activeTouchPointerId = event.pointerId
     } else {
-      this.dropAt(event.clientX)
+      this.activateBoardPoint(event.clientX, event.clientY)
     }
   }
 
@@ -213,11 +234,11 @@ export class BubbleStarGame {
   }
 
   private readonly handlePointerUp = (event: PointerEvent): void => {
-    const activeTouch = event.pointerType === 'touch'
-      && this.activeTouchPointerId === event.pointerId
+    const activeTouch =
+      event.pointerType === 'touch' && this.activeTouchPointerId === event.pointerId
     if (!this.destroyed && !this.gameOver && !this.paused && activeTouch) {
       event.preventDefault()
-      this.dropAt(event.clientX)
+      this.activateBoardPoint(event.clientX, event.clientY)
     }
     if (activeTouch) this.activeTouchPointerId = null
     this.releasePointer(event.pointerId)
@@ -251,8 +272,23 @@ export class BubbleStarGame {
   }
 
   private updatePreview(clientX: number): void {
+    if (this.mergeActive) return
     const designX = this.clientToDesignX(clientX)
     if (designX !== null) this.engine?.movePreview(designX)
+  }
+
+  private activateBoardPoint(clientX: number, clientY: number): void {
+    if (!this.mergeActive) {
+      this.dropAt(clientX)
+      return
+    }
+    const rect = this.canvas.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return
+    const { scale, offsetX, offsetY } = this.getRenderTransform(rect.width, rect.height)
+    const x = (clientX - rect.left - offsetX) / scale
+    const y = (clientY - rect.top - offsetY) / scale
+    if (x < 0 || x > BUBBLE_STAR_DESIGN_WIDTH || y < 0 || y > BUBBLE_STAR_DESIGN_HEIGHT) return
+    this.engine?.selectMergeStarAt(x, y, performance.now())
   }
 
   private clientToDesignX(clientX: number): number | null {
@@ -292,18 +328,56 @@ export class BubbleStarGame {
     context.translate(offsetX, offsetY)
     context.scale(scale, scale)
     drawBubbleStarBoard(context, snapshot)
+
+    if (!snapshot.rewardFlights?.length) {
+      this.clearRewardOverlay()
+      return
+    }
+    const overlay = this.options.getRewardOverlay?.()
+    if (!overlay?.canvas || !overlay.target) return
+    const layer = overlay.canvas
+    const bounds = layer.getBoundingClientRect()
+    if (bounds.width <= 0 || bounds.height <= 0) return
+    const ctx = layer.getContext('2d')
+    if (!ctx) return
+    this.activeRewardCanvas = layer
+    const width = Math.round(bounds.width * pixelRatio)
+    const height = Math.round(bounds.height * pixelRatio)
+    if (layer.width !== width) layer.width = width
+    if (layer.height !== height) layer.height = height
+    ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
+    ctx.clearRect(0, 0, bounds.width, bounds.height)
+    const slot = overlay.target.getBoundingClientRect()
+    drawItemRewardFlights(
+      ctx,
+      snapshot.rewardFlights,
+      snapshot.now,
+      {
+        x: rect.left - bounds.left + offsetX,
+        y: rect.top - bounds.top + offsetY,
+        width: BUBBLE_STAR_DESIGN_WIDTH * scale,
+        height: BUBBLE_STAR_DESIGN_HEIGHT * scale,
+      },
+      {
+        x: slot.left - bounds.left + slot.width / 2,
+        y: slot.top - bounds.top + slot.height / 2,
+      },
+    )
+  }
+
+  private clearRewardOverlay(): void {
+    if (!this.activeRewardCanvas) return
+    this.activeRewardCanvas.width = 0
+    this.activeRewardCanvas.height = 0
+    this.activeRewardCanvas = null
   }
 
   private getRenderTransform(width: number, height: number) {
-    const scale = Math.min(
-      width / BUBBLE_STAR_DESIGN_WIDTH,
-      height / BUBBLE_STAR_DESIGN_HEIGHT,
-    )
+    const scale = Math.min(width / BUBBLE_STAR_DESIGN_WIDTH, height / BUBBLE_STAR_DESIGN_HEIGHT)
     return {
       scale,
       offsetX: (width - BUBBLE_STAR_DESIGN_WIDTH * scale) / 2,
       offsetY: (height - BUBBLE_STAR_DESIGN_HEIGHT * scale) / 2,
     }
   }
-
 }

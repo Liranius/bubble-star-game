@@ -3,10 +3,7 @@ import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import test from 'node:test'
-import {
-  uploadMiniGame,
-  validateUploadOptions,
-} from './upload-minigame.mjs'
+import { uploadMiniGame, validateUploadOptions } from './upload-minigame.mjs'
 
 const APP_ID = 'wx0123456789abcdef'
 const PRIVATE_KEY_CONTENT = 'PRIVATE-KEY-CONTENT-MUST-NOT-LEAK'
@@ -26,23 +23,29 @@ async function writeValidProject(projectPath, appid = APP_ID) {
   await mkdir(projectPath, { recursive: true })
   await Promise.all([
     writeFile(join(projectPath, 'game.js'), '(() => {})()\n'),
-    writeFile(join(projectPath, 'game.json'), `${JSON.stringify({
-      deviceOrientation: 'portrait',
-      showStatusBar: false,
-      networkTimeout: { request: 10_000 },
-    })}\n`),
-    writeFile(join(projectPath, 'project.config.json'), `${JSON.stringify({
-      appid,
-      compileType: 'game',
-      projectname: 'bubble-star-game',
-      miniprogramRoot: './',
-      libVersion: 'latest',
-      setting: {
-        es6: true,
-        minified: true,
-        uploadWithSourceMap: false,
-      },
-    })}\n`),
+    writeFile(
+      join(projectPath, 'game.json'),
+      `${JSON.stringify({
+        deviceOrientation: 'portrait',
+        showStatusBar: false,
+        networkTimeout: { request: 10_000 },
+      })}\n`,
+    ),
+    writeFile(
+      join(projectPath, 'project.config.json'),
+      `${JSON.stringify({
+        appid,
+        compileType: 'game',
+        projectname: 'bubble-star-game',
+        miniprogramRoot: './',
+        libVersion: 'latest',
+        setting: {
+          es6: true,
+          minified: true,
+          uploadWithSourceMap: false,
+        },
+      })}\n`,
+    ),
   ])
 }
 
@@ -71,7 +74,7 @@ function recordingCi() {
     calls,
     ci: {
       Project,
-      upload: async options => {
+      upload: async (options) => {
         calls.push(['upload', options])
         return { strUint64Version: 'uploaded-version-id' }
       },
@@ -81,7 +84,7 @@ function recordingCi() {
 
 async function withCapturedConsole(callback) {
   const methods = ['log', 'info', 'debug', 'warn', 'error']
-  const originals = Object.fromEntries(methods.map(method => [method, console[method]]))
+  const originals = Object.fromEntries(methods.map((method) => [method, console[method]]))
   const captured = []
   const replacements = {}
   for (const method of methods) {
@@ -98,9 +101,11 @@ async function withCapturedConsole(callback) {
 }
 
 test('normalizes strict upload inputs and defaults the robot to one', () => {
-  const options = validateUploadOptions(validEnvironment('/tmp/key', {
-    WECHAT_MINIGAME_ROBOT: undefined,
-  }))
+  const options = validateUploadOptions(
+    validEnvironment('/tmp/key', {
+      WECHAT_MINIGAME_ROBOT: undefined,
+    }),
+  )
   assert.deepEqual(options, {
     appid: APP_ID,
     privateKeyPath: '/tmp/key',
@@ -113,12 +118,12 @@ test('normalizes strict upload inputs and defaults the robot to one', () => {
 test('reports every missing variable by name without reporting a value', () => {
   assert.throws(
     () => validateUploadOptions({}),
-    error => {
+    (error) => {
       assert.equal(
         error.message,
-        'invalid upload variables: WECHAT_MINIGAME_APP_ID, '
-          + 'WECHAT_MINIGAME_PRIVATE_KEY_PATH, WECHAT_MINIGAME_VERSION, '
-          + 'WECHAT_MINIGAME_DESCRIPTION',
+        'invalid upload variables: WECHAT_MINIGAME_APP_ID, ' +
+          'WECHAT_MINIGAME_PRIVATE_KEY_PATH, WECHAT_MINIGAME_VERSION, ' +
+          'WECHAT_MINIGAME_DESCRIPTION',
       )
       assert.doesNotMatch(error.message, /undefined|null/)
       return true
@@ -137,7 +142,7 @@ test('rejects malformed values with variable names only', () => {
   for (const [name, invalidValue] of cases) {
     assert.throws(
       () => validateUploadOptions(validEnvironment('/tmp/key', { [name]: invalidValue })),
-      error => {
+      (error) => {
         assert.equal(error.message, `invalid upload variables: ${name}`)
         assert.equal(error.message.includes(invalidValue), false)
         return true
@@ -195,12 +200,7 @@ test('verifies the artifact before constructing and forwarding an exact miniGame
 
 test('redacts a synchronous Project construction failure from the exported function', async () => {
   await withUploadFixture(async ({ projectPath, privateKeyPath }) => {
-    const constructorError = [
-      APP_ID,
-      privateKeyPath,
-      projectPath,
-      PRIVATE_KEY_CONTENT,
-    ].join(' | ')
+    const constructorError = [APP_ID, privateKeyPath, projectPath, PRIVATE_KEY_CONTENT].join(' | ')
     const ci = {
       Project: class Project {
         constructor() {
@@ -212,7 +212,7 @@ test('redacts a synchronous Project construction failure from the exported funct
 
     await assert.rejects(
       uploadMiniGame({ ci, projectPath, env: validEnvironment(privateKeyPath) }),
-      error => {
+      (error) => {
         assert.equal(error.message, 'WeChat Mini Game project initialization failed')
         for (const value of [APP_ID, privateKeyPath, projectPath, PRIVATE_KEY_CONTENT]) {
           assert.equal(error.message.includes(value), false)
@@ -238,7 +238,7 @@ test('suppresses official upload logs, emits only whitelisted progress, and rest
       class Project {}
       const ci = {
         Project,
-        upload: options => {
+        upload: (options) => {
           for (const method of ['log', 'info', 'debug', 'warn', 'error']) {
             console[method](`official ${method}: ${secretLog}`)
           }
@@ -252,9 +252,9 @@ test('suppresses official upload logs, emits only whitelisted progress, and rest
           ci,
           projectPath,
           env: validEnvironment(privateKeyPath),
-          logger: { log: message => safeProgress.push(message) },
+          logger: { log: (message) => safeProgress.push(message) },
         }),
-        error => {
+        (error) => {
           assert.equal(error.message, 'WeChat Mini Game upload failed')
           assert.equal(error.message.includes(secretLog), false)
           return true
@@ -276,7 +276,7 @@ test('restores logging after a synchronous upload throw and ignores safe logger 
       const safeMessages = []
       const ci = {
         Project: class Project {},
-        upload: options => {
+        upload: (options) => {
           console.error(`must not escape ${PRIVATE_KEY_CONTENT}`)
           options.onProgressUpdate({
             status: 'doing',
@@ -314,10 +314,9 @@ test('keeps assignment replacements outside the upload context while suppressing
       const methods = ['log', 'info', 'debug', 'warn', 'error']
       const captured = []
       const replacements = {}
-      const initialDescriptors = Object.fromEntries(methods.map(method => [
-        method,
-        Object.getOwnPropertyDescriptor(console, method),
-      ]))
+      const initialDescriptors = Object.fromEntries(
+        methods.map((method) => [method, Object.getOwnPropertyDescriptor(console, method)]),
+      )
       const secretLog = [
         APP_ID,
         privateKeyPath,
@@ -328,10 +327,10 @@ test('keeps assignment replacements outside the upload context while suppressing
       ].join(' | ')
       let uploadStartedResolve
       let releaseUploadResolve
-      const uploadStarted = new Promise(resolveStarted => {
+      const uploadStarted = new Promise((resolveStarted) => {
         uploadStartedResolve = resolveStarted
       })
-      const releaseUpload = new Promise(resolveUpload => {
+      const releaseUpload = new Promise((resolveUpload) => {
         releaseUploadResolve = resolveUpload
       })
       const ci = {
@@ -385,7 +384,10 @@ test('keeps assignment replacements outside the upload context while suppressing
         console[method] = nextReplacement
         assert.equal(console[method], nextReplacement)
       }
-      const rendered = captured.flatMap(entry => entry.args).map(String).join(' ')
+      const rendered = captured
+        .flatMap((entry) => entry.args)
+        .map(String)
+        .join(' ')
       for (const value of [
         APP_ID,
         privateKeyPath,
@@ -405,10 +407,10 @@ test('preserves a non-function assignment without throwing outside the upload co
     await withCapturedConsole(async () => {
       let uploadStartedResolve
       let releaseUploadResolve
-      const uploadStarted = new Promise(resolveStarted => {
+      const uploadStarted = new Promise((resolveStarted) => {
         uploadStartedResolve = resolveStarted
       })
-      const releaseUpload = new Promise(resolveUpload => {
+      const releaseUpload = new Promise((resolveUpload) => {
         releaseUploadResolve = resolveUpload
       })
       const ci = {
@@ -451,18 +453,18 @@ test('keeps concurrent assignment gates until the final upload restores the late
       let allStartedResolve
       let logged = 0
       let allLoggedResolve
-      const allStarted = new Promise(resolveStarted => {
+      const allStarted = new Promise((resolveStarted) => {
         allStartedResolve = resolveStarted
       })
-      const allLogged = new Promise(resolveLogged => {
+      const allLogged = new Promise((resolveLogged) => {
         allLoggedResolve = resolveLogged
       })
-      const ciFor = index => ({
+      const ciFor = (index) => ({
         Project: class Project {},
         upload: async () => {
           started += 1
           if (started === 2) allStartedResolve()
-          await new Promise(resolveUpload => releases[index] = resolveUpload)
+          await new Promise((resolveUpload) => (releases[index] = resolveUpload))
           console.log(`concurrent upload ${index} ${PRIVATE_KEY_CONTENT}`)
           logged += 1
           if (logged === 2) allLoggedResolve()
@@ -490,10 +492,12 @@ test('keeps concurrent assignment gates until the final upload restores the late
       const receiver = { marker: 'outside-receiver' }
       const outsideArgument = { marker: 'outside-argument' }
       console.log.call(receiver, 'safe', outsideArgument)
-      assert.deepEqual(replacementCalls, [{
-        receiver,
-        args: ['safe', outsideArgument],
-      }])
+      assert.deepEqual(replacementCalls, [
+        {
+          receiver,
+          args: ['safe', outsideArgument],
+        },
+      ])
 
       releases[0]()
       await first
@@ -507,7 +511,7 @@ test('keeps concurrent assignment gates until the final upload restores the late
       assert.equal(console.log, replacement)
 
       const rendered = [...captured, ...replacementCalls]
-        .flatMap(entry => entry.args)
+        .flatMap((entry) => entry.args)
         .map(String)
         .join(' ')
       assert.equal(rendered.includes(PRIVATE_KEY_CONTENT), false)
@@ -521,7 +525,7 @@ test('rejects an AppID-mismatched artifact before Project or upload', async () =
     const { calls, ci } = recordingCi()
     await assert.rejects(
       uploadMiniGame({ ci, projectPath, env: validEnvironment(privateKeyPath) }),
-      error => {
+      (error) => {
         assert.equal(error.message, 'projectPath failed mini-game verification')
         assert.equal(error.message.includes(APP_ID), false)
         assert.equal(error.message.includes('wxabcdef0123456789'), false)
@@ -542,7 +546,7 @@ test('requires the project and private key paths to have regular non-symlink rol
 
     await assert.rejects(
       uploadMiniGame({ ci, projectPath: projectFile, env: validEnvironment(privateKeyPath) }),
-      error => {
+      (error) => {
         assert.equal(error.message, 'projectPath must be a regular non-symbolic-link directory')
         assert.equal(error.message.includes(projectFile), false)
         return true
@@ -550,7 +554,7 @@ test('requires the project and private key paths to have regular non-symlink rol
     )
     await assert.rejects(
       uploadMiniGame({ ci, projectPath, env: validEnvironment(keyDirectory) }),
-      error => {
+      (error) => {
         assert.equal(
           error.message,
           'WECHAT_MINIGAME_PRIVATE_KEY_PATH must be a regular non-symbolic-link file',
@@ -563,7 +567,7 @@ test('requires the project and private key paths to have regular non-symlink rol
   })
 })
 
-test('rejects a symbolic-link project root before Project or upload', async t => {
+test('rejects a symbolic-link project root before Project or upload', async (t) => {
   await withUploadFixture(async ({ root, projectPath, privateKeyPath }) => {
     const linkedProject = join(root, 'linked-artifact')
     try {
@@ -586,7 +590,10 @@ test('rejects a symbolic-link project root before Project or upload', async t =>
 })
 
 test('manual workflow locks credential handling and execution order', async () => {
-  const workflow = await readFile(new URL('../.github/workflows/upload-minigame.yml', import.meta.url), 'utf8')
+  const workflow = await readFile(
+    new URL('../.github/workflows/upload-minigame.yml', import.meta.url),
+    'utf8',
+  )
 
   assert.match(workflow, /^name: Upload WeChat Mini Game$/m)
   assert.match(workflow, /^on:\r?\n  workflow_dispatch:\r?\n/m)
@@ -594,7 +601,7 @@ test('manual workflow locks credential handling and execution order', async () =
   assert.match(workflow, /^permissions:\r?\n  contents: read$/m)
   assert.match(workflow, /^  group: wechat-minigame-upload$/m)
   assert.match(workflow, /^  cancel-in-progress: false$/m)
-  assert.match(workflow, /node-version: 24\.17\.0/)
+  assert.match(workflow, /node-version-file: \.node-version/)
 
   for (const input of ['version', 'description']) {
     assert.match(workflow, new RegExp(`^      ${input}:\\r?$`, 'm'))
@@ -625,7 +632,10 @@ test('manual workflow locks credential handling and execution order', async () =
 
   assert.match(workflow, /secrets\.WECHAT_MINIGAME_APP_ID/)
   assert.match(workflow, /secrets\.WECHAT_MINIGAME_PRIVATE_KEY/)
-  assert.match(workflow, /for variable in \\\r?\n            WECHAT_MINIGAME_APP_ID WECHAT_MINIGAME_PRIVATE_KEY/)
+  assert.match(
+    workflow,
+    /for variable in \\\r?\n            WECHAT_MINIGAME_APP_ID WECHAT_MINIGAME_PRIVATE_KEY/,
+  )
   assert.match(workflow, /\$RUNNER_TEMP\/wechat-minigame-upload\.key/)
   assert.match(workflow, /install -m 600 \/dev\/null "\$key_file"/)
   assert.match(workflow, /chmod 600 "\$key_file"/)

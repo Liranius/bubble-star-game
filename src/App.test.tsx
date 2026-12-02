@@ -10,6 +10,7 @@ const canvasProps = vi.hoisted(() => [] as GameCanvasProps[])
 const gameMounts = vi.hoisted(() => ({ value: 0 }))
 const phoneLandscape = vi.hoisted(() => ({ value: false }))
 const swapCurrentAndNext = vi.hoisted(() => vi.fn(() => true))
+const toggleMergeItem = vi.hoisted(() => vi.fn(() => true))
 const setGravityTilt = vi.hoisted(() => vi.fn(() => true))
 const resetGravityTilt = vi.hoisted(() => vi.fn())
 const motionPermission = vi.hoisted(() => vi.fn())
@@ -19,12 +20,15 @@ const pwaUpdate = vi.hoisted(() => ({
   applyUpdate: vi.fn<() => Promise<void>>(),
   dismissUpdate: vi.fn(),
 }))
-const tiltOptions = vi.hoisted(() => [] as Array<{
-  enabled: boolean
-  onTilt: (tiltRadians: number, at: number) => void
-  onReset: () => void
-  onUnavailable?: () => void
-}>)
+const tiltOptions = vi.hoisted(
+  () =>
+    [] as Array<{
+      enabled: boolean
+      onTilt: (tiltRadians: number, at: number) => void
+      onReset: () => void
+      onUnavailable?: () => void
+    }>,
+)
 
 vi.mock('./hooks/usePhoneLandscape', () => ({
   usePhoneLandscape: () => phoneLandscape.value,
@@ -35,7 +39,7 @@ vi.mock('./hooks/usePwaUpdate', () => ({
 }))
 
 vi.mock('./hooks/useDeviceTilt', async (importOriginal) => ({
-  ...await importOriginal<typeof import('./hooks/useDeviceTilt')>(),
+  ...(await importOriginal<typeof import('./hooks/useDeviceTilt')>()),
   requestDeviceMotionPermission: motionPermission,
   useDeviceTilt: (options: (typeof tiltOptions)[number]) => tiltOptions.push(options),
 }))
@@ -53,27 +57,42 @@ vi.mock('./components/GameCanvas', async () => {
         setGravityTilt,
         resetGravityTilt,
         swapCurrentAndNext,
+        toggleMergeItem,
       }))
       return (
         <>
           <canvas aria-label="气泡星星游戏区域" />
           {createPortal(
             <div data-testid="game-test-controls">
-              <button type="button" onClick={() => props.onScore(30)}>test score 30</button>
-              <button type="button" onClick={() => props.onScore(20)}>test score 20</button>
-              <button type="button" onClick={() => props.onScore(10)}>test score 10</button>
-              <button type="button" onClick={() => {
-                props.onScore(30)
-                props.onGameOver()
-              }}>
+              <button type="button" onClick={() => props.onScore(30)}>
+                test score 30
+              </button>
+              <button type="button" onClick={() => props.onScore(20)}>
+                test score 20
+              </button>
+              <button type="button" onClick={() => props.onScore(10)}>
+                test score 10
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  props.onScore(30)
+                  props.onGameOver()
+                }}
+              >
                 test score then game over
               </button>
-              <button type="button" onClick={props.onGameOver}>test game over</button>
-              <button type="button" onClick={() => {
-                void Promise.resolve(props.beforeFirstDrop?.())
-                  .catch(() => undefined)
-                  .then(() => canvasDrop())
-              }}>
+              <button type="button" onClick={props.onGameOver}>
+                test game over
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void Promise.resolve(props.beforeFirstDrop?.())
+                    .catch(() => undefined)
+                    .then(() => canvasDrop())
+                }}
+              >
                 test first drop
               </button>
               <button
@@ -104,6 +123,7 @@ describe('App', () => {
     gameMounts.value = 0
     phoneLandscape.value = false
     swapCurrentAndNext.mockClear()
+    toggleMergeItem.mockClear()
     setGravityTilt.mockClear()
     resetGravityTilt.mockClear()
     canvasDrop.mockClear()
@@ -120,6 +140,29 @@ describe('App', () => {
     cleanup()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
+  })
+
+  it('connects engine inventory to the item control and clears inventory on restart', () => {
+    localStorage.setItem(HAS_STARTED_KEY, '1')
+    render(<App />)
+    expect(screen.getByRole('button', { name: '远距合并，剩余 0 个' })).toBeDisabled()
+    act(() =>
+      canvasProps
+        .at(-1)!
+        .onItemsChange?.({ mergeCount: 1, mergeActive: false, selectedStarId: null }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: '远距合并，剩余 1 个' }))
+    expect(toggleMergeItem).toHaveBeenCalledOnce()
+    act(() =>
+      canvasProps.at(-1)!.onItemsChange?.({ mergeCount: 1, mergeActive: true, selectedStarId: 42 }),
+    )
+    expect(screen.getByRole('button', { name: /远距合并.*点击取消/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'test game over' }))
+    fireEvent.click(screen.getByRole('button', { name: '再玩一次' }))
+    expect(screen.getByRole('button', { name: '远距合并，剩余 0 个' })).toBeDisabled()
   })
 
   it('shows home once for a clean player and persists start', async () => {
@@ -151,8 +194,9 @@ describe('App', () => {
     pwaUpdate.updateAvailable = true
     render(<App />)
     expect(screen.getByRole('dialog', { name: '发现新版本' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '气泡星星', hidden: true }).closest('[inert]'))
-      .not.toBeNull()
+    expect(
+      screen.getByRole('heading', { name: '气泡星星', hidden: true }).closest('[inert]'),
+    ).not.toBeNull()
   })
 
   it('waits until game over before offering an update to a returning player', () => {
@@ -216,7 +260,7 @@ describe('App', () => {
   it('waits for motion permission requested synchronously from a new player start gesture', async () => {
     let resolvePermission!: (status: 'granted') => void
     let startButtonWhenPermissionRequested: { text: string; disabled: boolean } | undefined
-    const permission = new Promise<'granted'>(resolve => {
+    const permission = new Promise<'granted'>((resolve) => {
       resolvePermission = resolve
     })
     motionPermission.mockImplementation(() => {
@@ -245,7 +289,7 @@ describe('App', () => {
 
   it.each(['granted', 'denied', 'unsupported'] as const)(
     'requests on the returning first drop and continues for %s',
-    async status => {
+    async (status) => {
       localStorage.setItem(HAS_STARTED_KEY, '1')
       motionPermission.mockResolvedValue(status)
       render(<App />)
@@ -275,9 +319,11 @@ describe('App', () => {
 
   it('deduplicates an active motion request', async () => {
     let resolvePermission!: (status: 'granted') => void
-    motionPermission.mockReturnValue(new Promise(resolve => {
-      resolvePermission = resolve
-    }))
+    motionPermission.mockReturnValue(
+      new Promise((resolve) => {
+        resolvePermission = resolve
+      }),
+    )
     localStorage.setItem(HAS_STARTED_KEY, '1')
     render(<App />)
 
@@ -290,11 +336,14 @@ describe('App', () => {
   })
 
   it('skips home for a legacy player but resets score to zero', () => {
-    localStorage.setItem('bubble-star:high-scores:v2', JSON.stringify({
-      casual: 900,
-      standard: 800,
-      extreme: 700,
-    }))
+    localStorage.setItem(
+      'bubble-star:high-scores:v2',
+      JSON.stringify({
+        casual: 900,
+        standard: 800,
+        extreme: 700,
+      }),
+    )
     render(<App />)
 
     expect(screen.queryByRole('heading', { name: '气泡星星' })).not.toBeInTheDocument()
@@ -350,14 +399,18 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: '开启音效' }))
     fireEvent.click(screen.getByRole('checkbox', { name: '展示下一个' }))
 
-    expect(localStorage.getItem(GAME_SETTINGS_KEY)).toBe(JSON.stringify({
-      soundEnabled: false,
-      showNext: false,
-    }))
-    expect(canvasProps.at(-1)).toEqual(expect.objectContaining({
-      muted: true,
-      previewEnabled: false,
-    }))
+    expect(localStorage.getItem(GAME_SETTINGS_KEY)).toBe(
+      JSON.stringify({
+        soundEnabled: false,
+        showNext: false,
+      }),
+    )
+    expect(canvasProps.at(-1)).toEqual(
+      expect.objectContaining({
+        muted: true,
+        previewEnabled: false,
+      }),
+    )
     expect(gameMounts.value).toBe(1)
     expect(screen.getByLabelText('下一颗已隐藏')).toBeInTheDocument()
     expect(screen.queryByText('已隐藏')).not.toBeInTheDocument()
@@ -442,9 +495,11 @@ describe('App', () => {
     localStorage.setItem(HAS_STARTED_KEY, '1')
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'test generated next star' }))
-    expect(screen.getByRole('button', {
-      name: '交换当前星星与待命星星：湖蓝 · 二阶',
-    })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: '交换当前星星与待命星星：湖蓝 · 二阶',
+      }),
+    ).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /交换当前星星与待命星星/ }))
     expect(swapCurrentAndNext).toHaveBeenCalledOnce()
@@ -469,9 +524,10 @@ describe('App', () => {
   it('replays for identical generated stars but not after preview re-enables', () => {
     localStorage.setItem(HAS_STARTED_KEY, '1')
     render(<App />)
-    const notifyGenerated = () => act(() => {
-      canvasProps.at(-1)?.onNextStar({ color: 'sky', tier: 2 }, 'generated')
-    })
+    const notifyGenerated = () =>
+      act(() => {
+        canvasProps.at(-1)?.onNextStar({ color: 'sky', tier: 2 }, 'generated')
+      })
 
     notifyGenerated()
     const firstId = document.querySelector('.pipe-preview__ball')?.getAttribute('data-reveal-id')
@@ -482,6 +538,9 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '设置' }))
     fireEvent.click(screen.getByRole('checkbox', { name: '展示下一个' }))
     fireEvent.click(screen.getByRole('checkbox', { name: '展示下一个' }))
-    expect(document.querySelector('.pipe-preview__ball')).toHaveAttribute('data-reveal-id', secondId)
+    expect(document.querySelector('.pipe-preview__ball')).toHaveAttribute(
+      'data-reveal-id',
+      secondId,
+    )
   })
 })

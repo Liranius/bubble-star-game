@@ -227,6 +227,7 @@ button:focus-visible {
   min-height: 0;
   place-items: center;
   container-type: size;
+  margin-bottom: calc(var(--bubble-star-min-hit-size) + 8px);
 }
 
 .hud-score {
@@ -356,7 +357,7 @@ button:focus-visible {
 .hud-settings-button {
   position: absolute;
   z-index: 5;
-  top: calc(var(--pipe-mouth-bottom) - var(--bubble-star-hud-settings-size));
+  top: 0;
   right: 0;
   display: grid;
   width: var(--bubble-star-min-hit-size);
@@ -368,6 +369,87 @@ button:focus-visible {
   border-radius: 0;
   background: transparent;
   box-shadow: none;
+}
+
+.game-utility-bar {
+  position: fixed;
+  z-index: 5;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: max(16px, calc((100% - var(--bubble-star-app-max-width)) / 2));
+  right: max(16px, calc((100% - var(--bubble-star-app-max-width)) / 2));
+  height: var(--bubble-star-min-hit-size);
+}
+
+.hud-merge-button {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: var(--bubble-star-min-hit-size);
+  height: var(--bubble-star-min-hit-size);
+  padding: 0;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.item-reward-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 7;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item-reward-overlay { display: none; }
+}
+
+.hud-merge-button:disabled {
+  cursor: default;
+  transform: none;
+}
+
+.hud-merge-button:disabled .hud-merge-button__face {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.hud-merge-button:disabled .hud-item-count {
+  background: #626b75;
+}
+
+.hud-merge-button__face {
+  display: grid;
+  place-items: center;
+  width: var(--bubble-star-hud-settings-size);
+  height: var(--bubble-star-hud-settings-size);
+  border: var(--bubble-star-pipe-border) solid var(--bubble-star-white-border);
+  border-radius: 50%;
+  background: #def5ee;
+  box-shadow: 0 2px 0 #82b6aa;
+}
+
+.hud-merge-button[aria-pressed="true"] .hud-merge-button__face {
+  background: #65d6a4;
+  outline: 3px solid var(--bubble-star-primary);
+  outline-offset: 2px;
+}
+
+.hud-item-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 10px;
+  color: #fff;
+  background: var(--bubble-star-primary);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
 }
 
 .hud-settings-button__face {
@@ -681,6 +763,12 @@ button:focus-visible {
 
   .page-shell--playing .app-shell {
     width: 100%;
+  }
+
+  .game-utility-bar {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
   }
 
   .settings-button span {

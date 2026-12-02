@@ -6,6 +6,7 @@ import {
 } from './BubbleStarGame'
 import type { BubbleStarSnapshot, GameSoundEvent } from './BubbleStarEngine'
 import type { StarKind } from './starConfig'
+import { ITEM_REWARD_FLIGHT_MS, type GameItemsState } from './gameItems'
 
 const engineMock = vi.hoisted(() => {
   interface EngineEvents {
@@ -13,6 +14,7 @@ const engineMock = vi.hoisted(() => {
     onNextStar(star: StarKind, reason: NextStarUpdateReason): void
     onGameOver(): void
     onSound(event: GameSoundEvent): void
+    onItemsChange?(items: GameItemsState): void
   }
 
   const initialSnapshot = (): BubbleStarSnapshot => ({
@@ -25,6 +27,7 @@ const engineMock = vi.hoisted(() => {
     particles: [],
     rings: [],
     comboFeedback: [],
+    items: { mergeCount: 0, mergeActive: false, selectedStarId: null },
     hasDanger: false,
     gameOver: false,
   })
@@ -40,6 +43,12 @@ const engineMock = vi.hoisted(() => {
     step = vi.fn()
     movePreview = vi.fn()
     dropAt = vi.fn(() => true)
+    toggleMergeItem = vi.fn(() => {
+      this.snapshot.items.mergeActive = !this.snapshot.items.mergeActive
+      this.events.onItemsChange?.({ ...this.snapshot.items })
+      return true
+    })
+    selectMergeStarAt = vi.fn(() => true)
     swapCurrentAndNext = vi.fn(() => {
       ;[this.currentStar, this.nextStar] = [this.nextStar, this.currentStar]
       this.events.onNextStar({ ...this.nextStar }, 'swapped')
@@ -113,36 +122,43 @@ const canvasRect = (width = 420, height = 640, left = 0) => ({
   toJSON: () => ({}),
 })
 
-const drawingContext = () => ({
-  arc: vi.fn(),
-  beginPath: vi.fn(),
-  clearRect: vi.fn(),
-  closePath: vi.fn(),
-  ellipse: vi.fn(),
-  fill: vi.fn(),
-  fillRect: vi.fn(),
-  fillText: vi.fn(),
-  lineTo: vi.fn(),
-  moveTo: vi.fn(),
-  restore: vi.fn(),
-  rotate: vi.fn(),
-  save: vi.fn(),
-  scale: vi.fn(),
-  setLineDash: vi.fn(),
-  setTransform: vi.fn(),
-  stroke: vi.fn(),
-  translate: vi.fn(),
-}) as unknown as CanvasRenderingContext2D
+const drawingContext = () =>
+  ({
+    arc: vi.fn(),
+    beginPath: vi.fn(),
+    clearRect: vi.fn(),
+    closePath: vi.fn(),
+    ellipse: vi.fn(),
+    fill: vi.fn(),
+    fillRect: vi.fn(),
+    fillText: vi.fn(),
+    lineTo: vi.fn(),
+    moveTo: vi.fn(),
+    restore: vi.fn(),
+    rotate: vi.fn(),
+    save: vi.fn(),
+    scale: vi.fn(),
+    setLineDash: vi.fn(),
+    setTransform: vi.fn(),
+    stroke: vi.fn(),
+    translate: vi.fn(),
+  }) as unknown as CanvasRenderingContext2D
 
 const pointerEvent = (
   type: string,
-  { clientX, pointerId, pointerType }: {
+  {
+    clientX,
+    clientY = 0,
+    pointerId,
+    pointerType,
+  }: {
     clientX: number
+    clientY?: number
     pointerId: number
     pointerType: string
   },
 ) => {
-  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX })
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY })
   Object.defineProperties(event, {
     pointerId: { value: pointerId },
     pointerType: { value: pointerType },
@@ -150,9 +166,9 @@ const pointerEvent = (
   return event
 }
 
-const flushPromises = () => new Promise<void>(resolve => queueMicrotask(resolve))
+const flushPromises = () => new Promise<void>((resolve) => queueMicrotask(resolve))
 
-const createDeferred = <T,>() => {
+const createDeferred = <T>() => {
   let resolve!: (value: T | PromiseLike<T>) => void
   let reject!: (reason?: unknown) => void
   const promise = new Promise<T>((nextResolve, nextReject) => {
@@ -167,16 +183,22 @@ describe('BubbleStarGame', () => {
     vi.clearAllMocks()
     engineMock.BubbleStarEngine.instances.length = 0
     resize.callback = null
-    vi.stubGlobal('requestAnimationFrame', vi.fn(() => 41))
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn(() => 41),
+    )
     vi.stubGlobal('cancelAnimationFrame', vi.fn())
-    vi.stubGlobal('ResizeObserver', class {
-      constructor(callback: ResizeObserverCallback) {
-        resize.callback = callback
-      }
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          resize.callback = callback
+        }
 
-      observe = resize.observe
-      disconnect = resize.disconnect
-    })
+        observe = resize.observe
+        disconnect = resize.disconnect
+      },
+    )
   })
 
   afterEach(() => {
@@ -190,6 +212,7 @@ describe('BubbleStarGame', () => {
     onNextStar = vi.fn(),
     onGameOver = vi.fn(),
     beforeFirstDrop,
+    getRewardOverlay,
     draw = false,
     rect = canvasRect(),
   }: {
@@ -198,6 +221,7 @@ describe('BubbleStarGame', () => {
     onNextStar?: (star: StarKind, reason: NextStarUpdateReason) => void
     onGameOver?: BubbleStarGameOptions['onGameOver']
     beforeFirstDrop?: () => Promise<void>
+    getRewardOverlay?: BubbleStarGameOptions['getRewardOverlay']
     draw?: boolean
     rect?: DOMRect
   } = {}) => {
@@ -220,6 +244,7 @@ describe('BubbleStarGame', () => {
       onNextStar,
       onGameOver,
       beforeFirstDrop,
+      getRewardOverlay,
     })
     game.start()
     const engine = engineMock.BubbleStarEngine.instances.at(-1)!
@@ -236,6 +261,55 @@ describe('BubbleStarGame', () => {
       setPointerCapture,
     }
   }
+
+  it('maps reward flights through the letterboxed board to the live HUD button', () => {
+    const layer = document.createElement('canvas')
+    const ctx = drawingContext()
+    vi.spyOn(layer, 'getContext').mockReturnValue(ctx)
+    vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue(canvasRect(390, 844))
+    const target = document.createElement('button')
+    vi.spyOn(target, 'getBoundingClientRect').mockReturnValue({
+      ...canvasRect(44, 44, 8),
+      top: 780,
+    })
+    const { engine, game } = startGame({
+      rect: canvasRect(210, 400, 10),
+      draw: true,
+      getRewardOverlay: () => ({ canvas: layer, target }),
+    })
+    const tick = vi.mocked(requestAnimationFrame).mock.calls[0][0]
+    const reward = { x: 100, y: 500, bornAt: 100 }
+    engine.snapshot = { ...engine.snapshot, now: 100, rewardFlights: [reward] }
+    tick(100)
+    expect(ctx.arc).toHaveBeenCalledWith(60, expect.closeTo(290), 15, 0, Math.PI * 2)
+    engine.snapshot.now += ITEM_REWARD_FLIGHT_MS
+    tick(engine.snapshot.now)
+    expect(ctx.arc).toHaveBeenCalledWith(30, expect.closeTo(802), 15, 0, Math.PI * 2)
+    engine.snapshot.rewardFlights = undefined
+    tick(engine.snapshot.now + 16)
+    expect(layer.width).toBe(0)
+    game.destroy()
+  })
+
+  it.each(['mouse', 'touch'])(
+    'routes %s item input with scaled x/y and never drops a bubble',
+    (pointerType) => {
+      const { engine, game, canvas } = startGame({ rect: canvasRect(210, 400, 10) })
+      game.toggleMergeItem()
+      engine.movePreview.mockClear()
+      const point = { clientX: 60, clientY: 290, pointerId: 1, pointerType }
+      canvas.dispatchEvent(pointerEvent('pointerdown', point))
+      canvas.dispatchEvent(pointerEvent('pointermove', point))
+      canvas.dispatchEvent(pointerEvent('pointerup', point))
+      expect(engine.selectMergeStarAt).toHaveBeenCalledExactlyOnceWith(100, 500, expect.any(Number))
+      expect(engine.dropAt).not.toHaveBeenCalled()
+      expect(engine.movePreview).not.toHaveBeenCalled()
+      canvas.dispatchEvent(pointerEvent('pointerdown', { ...point, clientY: 10 }))
+      canvas.dispatchEvent(pointerEvent('pointerup', { ...point, clientY: 10 }))
+      expect(engine.selectMergeStarAt).toHaveBeenCalledTimes(1)
+      game.destroy()
+    },
+  )
 
   it('starts the engine with the host clock, preview setting, resize, and one frame', () => {
     vi.spyOn(performance, 'now').mockReturnValue(1_234)
@@ -262,19 +336,11 @@ describe('BubbleStarGame', () => {
     })
 
     expect(game.swapCurrentAndNext()).toBe(true)
-    expect(onNextStar).toHaveBeenNthCalledWith(
-      1,
-      { color: 'coral', tier: 1 },
-      'swapped',
-    )
+    expect(onNextStar).toHaveBeenNthCalledWith(1, { color: 'coral', tier: 1 }, 'swapped')
 
     game.start()
 
-    expect(onNextStar).toHaveBeenNthCalledWith(
-      2,
-      { color: 'coral', tier: 1 },
-      'initial',
-    )
+    expect(onNextStar).toHaveBeenNthCalledWith(2, { color: 'coral', tier: 1 }, 'initial')
     game.destroy()
   })
 
@@ -354,10 +420,11 @@ describe('BubbleStarGame', () => {
 
   it.each(['resolve', 'reject'] as const)(
     'continues the first intended drop after the permission gate %s',
-    async outcome => {
-      const gate = outcome === 'resolve'
-        ? vi.fn().mockResolvedValue(undefined)
-        : vi.fn().mockRejectedValue(new Error('permission blocked'))
+    async (outcome) => {
+      const gate =
+        outcome === 'resolve'
+          ? vi.fn().mockResolvedValue(undefined)
+          : vi.fn().mockRejectedValue(new Error('permission blocked'))
       const { engine, game } = startGame({ beforeFirstDrop: gate })
 
       game.dropAt(210)
@@ -413,11 +480,13 @@ describe('BubbleStarGame', () => {
     const gate = vi.fn(() => new Promise<void>(() => undefined))
     const { canvas, game, setPointerCapture } = startGame({ beforeFirstDrop: gate })
 
-    canvas.dispatchEvent(pointerEvent('pointerdown', {
-      clientX: 210,
-      pointerId: 3,
-      pointerType: 'mouse',
-    }))
+    canvas.dispatchEvent(
+      pointerEvent('pointerdown', {
+        clientX: 210,
+        pointerId: 3,
+        pointerType: 'mouse',
+      }),
+    )
 
     expect(gate).toHaveBeenCalledOnce()
     expect(setPointerCapture).toHaveBeenCalledWith(3)
@@ -429,18 +498,22 @@ describe('BubbleStarGame', () => {
     const gate = vi.fn(() => deferred.promise)
     const { canvas, engine, game, releasePointerCapture } = startGame({ beforeFirstDrop: gate })
 
-    canvas.dispatchEvent(pointerEvent('pointerdown', {
-      clientX: 100,
-      pointerId: 7,
-      pointerType: 'touch',
-    }))
+    canvas.dispatchEvent(
+      pointerEvent('pointerdown', {
+        clientX: 100,
+        pointerId: 7,
+        pointerType: 'touch',
+      }),
+    )
     expect(gate).not.toHaveBeenCalled()
 
-    canvas.dispatchEvent(pointerEvent('pointerup', {
-      clientX: 300,
-      pointerId: 7,
-      pointerType: 'touch',
-    }))
+    canvas.dispatchEvent(
+      pointerEvent('pointerup', {
+        clientX: 300,
+        pointerId: 7,
+        pointerType: 'touch',
+      }),
+    )
     expect(gate).toHaveBeenCalledOnce()
     expect(releasePointerCapture).toHaveBeenCalledWith(7)
     deferred.resolve()
@@ -451,17 +524,21 @@ describe('BubbleStarGame', () => {
 
   it('cancels an active touch on pause and ignores its later pointerup', () => {
     const { canvas, engine, game, releasePointerCapture } = startGame()
-    canvas.dispatchEvent(pointerEvent('pointerdown', {
-      clientX: 100,
-      pointerId: 11,
-      pointerType: 'touch',
-    }))
+    canvas.dispatchEvent(
+      pointerEvent('pointerdown', {
+        clientX: 100,
+        pointerId: 11,
+        pointerType: 'touch',
+      }),
+    )
     game.setPaused(true)
-    canvas.dispatchEvent(pointerEvent('pointerup', {
-      clientX: 300,
-      pointerId: 11,
-      pointerType: 'touch',
-    }))
+    canvas.dispatchEvent(
+      pointerEvent('pointerup', {
+        clientX: 300,
+        pointerId: 11,
+        pointerType: 'touch',
+      }),
+    )
 
     expect(releasePointerCapture).toHaveBeenCalledWith(11)
     expect(engine.dropAt).not.toHaveBeenCalled()
@@ -470,11 +547,13 @@ describe('BubbleStarGame', () => {
 
   it('maps pointer coordinates through the centered design transform', () => {
     const { canvas, engine, game } = startGame({ rect: canvasRect(500) })
-    canvas.dispatchEvent(pointerEvent('pointerdown', {
-      clientX: 140,
-      pointerId: 1,
-      pointerType: 'mouse',
-    }))
+    canvas.dispatchEvent(
+      pointerEvent('pointerdown', {
+        clientX: 140,
+        pointerId: 1,
+        pointerType: 'mouse',
+      }),
+    )
 
     expect(engine.movePreview).toHaveBeenCalledWith(100)
     expect(engine.dropAt).toHaveBeenCalledWith(100, expect.any(Number))
@@ -497,10 +576,13 @@ describe('BubbleStarGame', () => {
 
   it('steps, snapshots, draws, and schedules the next animation frame', () => {
     let animationFrame: FrameRequestCallback | undefined
-    vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
-      animationFrame = callback
-      return 41
-    }))
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((callback: FrameRequestCallback) => {
+        animationFrame = callback
+        return 41
+      }),
+    )
     const { canvas, context, engine, game } = startGame({ draw: true })
     engine.snapshot = {
       ...engineMock.initialSnapshot(),
@@ -509,14 +591,16 @@ describe('BubbleStarGame', () => {
       previewX: 180,
       waitingStarY: 56,
       hasDanger: true,
-      stars: [{
-        id: 99,
-        x: 200,
-        y: 220,
-        angle: 0.2,
-        star: { color: 'sky', tier: 2 },
-        scaleStartedAt: 1_000,
-      }],
+      stars: [
+        {
+          id: 99,
+          x: 200,
+          y: 220,
+          angle: 0.2,
+          star: { color: 'sky', tier: 2 },
+          scaleStartedAt: 1_000,
+        },
+      ],
     }
     vi.mocked(requestAnimationFrame).mockClear()
     vi.mocked(canvas.getBoundingClientRect).mockClear()

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import {
   FUSED_TILT_STALE_MS,
   FusedTiltController,
@@ -15,7 +15,8 @@ interface DeviceMotionConstructor {
 
 export async function requestDeviceMotionPermission(): Promise<MotionPermissionStatus> {
   if (typeof DeviceMotionEvent === 'undefined') return 'unsupported'
-  const requestPermission = (DeviceMotionEvent as unknown as DeviceMotionConstructor).requestPermission
+  const requestPermission = (DeviceMotionEvent as unknown as DeviceMotionConstructor)
+    .requestPermission
   if (!requestPermission) return 'granted'
   try {
     return await requestPermission.call(DeviceMotionEvent)
@@ -40,9 +41,11 @@ export function useDeviceTilt({
   const onTiltRef = useRef(onTilt)
   const onResetRef = useRef(onReset)
   const onUnavailableRef = useRef(onUnavailable)
-  onTiltRef.current = onTilt
-  onResetRef.current = onReset
-  onUnavailableRef.current = onUnavailable
+  useLayoutEffect(() => {
+    onTiltRef.current = onTilt
+    onResetRef.current = onReset
+    onUnavailableRef.current = onUnavailable
+  }, [onTilt, onReset, onUnavailable])
 
   useEffect(() => {
     if (!enabled) return

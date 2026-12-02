@@ -3,33 +3,29 @@ import { scoreCombo } from './comboScoring'
 import {
   COMBO_FEEDBACK_LIFETIME_MS,
   EFFECT_LIFETIME_MS,
+  MERGE_ATTRACTION_MS,
   appendEffectParticles,
   createCollisionEffect,
   createComboFeedback,
   type ComboFeedback,
   type EffectParticle,
   type EffectRing,
+  type MergeAttraction,
 } from './effects'
 import { CollisionLedger, DangerTracker, getStarCollisionResult } from './gameRules'
-import {
-  getStarTier,
-  randomStarKind,
-  type StarKind,
-  type StarTier,
-} from './starConfig'
-import {
-  INITIAL_GENERATION_STATE,
-  generateNextStar,
-  type GenerationState,
-} from './starGeneration'
-import {
-  BASE_GRAVITY,
-  TiltGravityController,
-  type GravityVector,
-} from './tiltGravity'
+import { getStarTier, randomStarKind, type StarKind, type StarTier } from './starConfig'
+import { INITIAL_GENERATION_STATE, generateNextStar, type GenerationState } from './starGeneration'
+import { BASE_GRAVITY, TiltGravityController, type GravityVector } from './tiltGravity'
 import { getWaitingStarY } from './waitingStarLayout'
+import {
+  createGameItemsState,
+  MERGE_ITEM_SCORE_INTERVAL,
+  ITEM_REWARD_FLIGHT_MS,
+  type ItemRewardFlight,
+  type GameItemsState,
+} from './gameItems'
 
-const { Bodies, Body, Composite, Engine, Events, Sleeping, World } = Matter
+const { Bodies, Body, Composite, Engine, Events, Pairs, Sleeping, World } = Matter
 
 export const BUBBLE_STAR_DESIGN_WIDTH = 420
 export const BUBBLE_STAR_DESIGN_HEIGHT = 640
@@ -66,6 +62,7 @@ export interface BubbleStarEngineEvents {
   onNextStar(star: StarKind, reason: NextStarUpdateReason): void
   onGameOver(): void
   onSound(event: GameSoundEvent): void
+  onItemsChange?(items: GameItemsState): void
 }
 
 export interface RenderStar {
@@ -75,6 +72,7 @@ export interface RenderStar {
   angle: number
   star: StarKind
   sleeping?: boolean
+  landed?: boolean
   scaleStartedAt?: number
 }
 
@@ -90,6 +88,9 @@ export interface BubbleStarSnapshot {
   comboFeedback: readonly ComboFeedback[]
   hasDanger: boolean
   gameOver: boolean
+  items: GameItemsState
+  rewardFlights?: readonly ItemRewardFlight[]
+  mergeAttractions?: readonly MergeAttraction[]
 }
 
 export interface BubbleStarEnginePort {
@@ -98,6 +99,8 @@ export interface BubbleStarEnginePort {
   movePreview(designX: number): void
   dropAt(designX: number, realNow: number): boolean
   swapCurrentAndNext(): boolean
+  toggleMergeItem(): boolean
+  selectMergeStarAt(designX: number, designY: number, realNow: number): boolean
   setGravityTilt(tiltRadians: number, realNow: number): boolean
   resetGravityTilt(): void
   setPreviewEnabled(enabled: boolean): void
@@ -117,6 +120,17 @@ interface StarBodyData {
 const starData = (body: Matter.Body): StarBodyData | null => {
   const data = (body.plugin as { game?: StarBodyData }).game
   return data?.kind === 'star' ? data : null
+}
+
+const bubblePose = (body: Matter.Body) => ({
+  x: body.position.x,
+  y: body.position.y,
+  angle: body.angle,
+})
+
+// Keep a read-only view of the destination so the visual follows a moving survivor.
+interface ActiveAttraction extends Omit<MergeAttraction, 'to'> {
+  target: Matter.Body
 }
 
 const copyStar = (star: StarKind): StarKind => ({ ...star })
@@ -149,6 +163,10 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
   private paused = false
   private pauseStartedAt: number | null = null
   private totalPausedMs = 0
+  private score = 0
+  private readonly items = createGameItemsState()
+  private readonly rewardFlights: ItemRewardFlight[] = []
+  private readonly mergeAttractions: ActiveAttraction[] = []
 
   constructor(private readonly events: BubbleStarEngineEvents) {}
 
@@ -219,17 +237,12 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     const now = this.gameNow(realNow)
     this.currentNow = now
     if (!this.paused) {
-      const elapsed = this.lastFrameAt === null
-        ? 0
-        : Math.max(0, now - this.lastFrameAt)
+      const elapsed = this.lastFrameAt === null ? 0 : Math.max(0, now - this.lastFrameAt)
       this.lastFrameAt = now
       this.physicsAccumulatorMs += Math.min(elapsed, MAX_ACCUMULATED_PHYSICS_MS)
       this.applyGravity(this.tiltGravity.advance(realNow))
       let substeps = 0
-      while (
-        this.physicsAccumulatorMs >= PHYSICS_STEP_MS
-        && substeps < MAX_PHYSICS_SUBSTEPS
-      ) {
+      while (this.physicsAccumulatorMs >= PHYSICS_STEP_MS && substeps < MAX_PHYSICS_SUBSTEPS) {
         this.compensateFallingStars()
         Engine.update(engine, PHYSICS_STEP_MS)
         this.physicsAccumulatorMs -= PHYSICS_STEP_MS
@@ -241,27 +254,21 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
   }
 
   movePreview(designX: number): void {
-    if (!this.engine || this.destroyed || this.gameOver || this.paused) return
-    this.previewX = this.clampForRadius(
-      designX,
-      getStarTier(this.currentStar.tier).radius,
-    )
+    if (!this.engine || this.destroyed || this.gameOver || this.paused || this.items.mergeActive)
+      return
+    this.previewX = this.clampForRadius(designX, getStarTier(this.currentStar.tier).radius)
   }
 
   dropAt(designX: number, realNow: number): boolean {
-    if (!this.engine || this.destroyed || this.gameOver || this.paused) return false
+    if (!this.engine || this.destroyed || this.gameOver || this.paused || this.items.mergeActive)
+      return false
 
     const now = this.gameNow(realNow)
     this.currentNow = now
     if (now - this.lastDropAt < DROP_COOLDOWN_MS) return false
 
     this.movePreview(designX)
-    const dropped = this.spawnStar(
-      this.currentStar,
-      this.previewX,
-      this.waitingStarY(),
-      now,
-    )
+    const dropped = this.spawnStar(this.currentStar, this.previewX, this.waitingStarY(), now)
     if (!dropped) return false
     this.verticallyFallingStars.add(dropped)
 
@@ -271,23 +278,99 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     const generated = generateNextStar(this.activeBoardStars(), this.generationState)
     this.nextStar = generated.star
     this.generationState = generated.state
-    this.previewX = this.clampForRadius(
-      this.previewX,
-      getStarTier(this.currentStar.tier).radius,
-    )
+    this.previewX = this.clampForRadius(this.previewX, getStarTier(this.currentStar.tier).radius)
     this.events.onNextStar(copyStar(this.nextStar), 'generated')
     return true
   }
 
   swapCurrentAndNext(): boolean {
-    if (!this.previewEnabled || this.destroyed || this.gameOver || this.paused) return false
-    ;[this.currentStar, this.nextStar] = [this.nextStar, this.currentStar]
-    this.previewX = this.clampForRadius(
-      this.previewX,
-      getStarTier(this.currentStar.tier).radius,
+    if (
+      !this.previewEnabled ||
+      this.destroyed ||
+      this.gameOver ||
+      this.paused ||
+      this.items.mergeActive
     )
+      return false
+    ;[this.currentStar, this.nextStar] = [this.nextStar, this.currentStar]
+    this.previewX = this.clampForRadius(this.previewX, getStarTier(this.currentStar.tier).radius)
     this.events.onNextStar(copyStar(this.nextStar), 'swapped')
     return true
+  }
+
+  toggleMergeItem(): boolean {
+    if (
+      !this.engine ||
+      this.destroyed ||
+      this.gameOver ||
+      this.paused ||
+      this.items.mergeCount <= 0
+    )
+      return false
+    this.items.mergeActive = !this.items.mergeActive
+    this.items.selectedStarId = null
+    this.publishItems()
+    return true
+  }
+
+  selectMergeStarAt(designX: number, designY: number, realNow: number): boolean {
+    if (!this.engine || this.destroyed || this.gameOver || this.paused || !this.items.mergeActive)
+      return false
+    const bodies = Composite.allBodies(this.engine.world)
+    // Match the visible topmost bubble, excluding bubbles still making their first fall.
+    const target = bodies
+      .slice()
+      .reverse()
+      .find((body) => {
+        const data = starData(body)
+        return (
+          data &&
+          !data.consumed &&
+          !this.verticallyFallingStars.has(body) &&
+          Math.hypot(body.position.x - designX, body.position.y - designY) <=
+            getStarTier(data.star.tier).radius
+        )
+      })
+    if (!target) return false
+    if (target.id === this.items.selectedStarId) {
+      this.items.selectedStarId = null
+      this.publishItems()
+      return true
+    }
+    const first = bodies.find((body) => body.id === this.items.selectedStarId)
+    if (!first || starData(first)?.consumed) {
+      this.items.selectedStarId = target.id
+      this.publishItems()
+      return true
+    }
+    if (!getStarCollisionResult(starData(first)!.star, starData(target)!.star)) return false
+
+    this.currentNow = this.gameNow(realNow)
+    this.items.mergeCount -= 1
+    this.items.mergeActive = false
+    this.items.selectedStarId = null
+    this.resolvePair(first, target, this.currentNow, true)
+    this.wakeActiveStars()
+    this.publishItems()
+    return true
+  }
+
+  private publishItems(): void {
+    this.events.onItemsChange?.({ ...this.items })
+  }
+
+  private awardScore(delta: number, x: number, y: number, now: number): void {
+    const previousRewards = Math.floor(this.score / MERGE_ITEM_SCORE_INTERVAL)
+    this.score += delta
+    const rewards = Math.floor(this.score / MERGE_ITEM_SCORE_INTERVAL) - previousRewards
+    if (rewards > 0) {
+      this.items.mergeCount += rewards
+      for (let i = 0; i < rewards; i++) {
+        this.rewardFlights.push({ x, y, bornAt: now })
+      }
+      this.publishItems()
+    }
+    this.events.onScore(delta)
   }
 
   setGravityTilt(tiltRadians: number, realNow: number): boolean {
@@ -340,7 +423,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
   getSnapshot(realNow: number): BubbleStarSnapshot {
     const now = this.gameNow(realNow)
     const stars = this.engine
-      ? Composite.allBodies(this.engine.world).flatMap(body => {
+      ? Composite.allBodies(this.engine.world).flatMap((body) => {
           const data = starData(body)
           if (!data || data.consumed) return []
           const star: RenderStar = {
@@ -350,6 +433,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
             angle: body.angle,
             star: copyStar(data.star),
             sleeping: body.isSleeping,
+            landed: !this.verticallyFallingStars.has(body),
           }
           if (data.scaleStartedAt !== undefined) {
             star.scaleStartedAt = data.scaleStartedAt
@@ -365,11 +449,24 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
       previewX: this.previewX,
       waitingStarY: this.waitingStarY(),
       stars,
-      particles: this.particles.map(particle => ({ ...particle })),
-      rings: this.rings.map(ring => ({ ...ring })),
-      comboFeedback: this.comboFeedback.map(feedback => ({ ...feedback })),
+      particles: this.particles.map((particle) => ({ ...particle })),
+      rings: this.rings.map((ring) => ({ ...ring })),
+      comboFeedback: this.comboFeedback.map((feedback) => ({ ...feedback })),
       hasDanger: this.hasDanger,
       gameOver: this.gameOver,
+      items: { ...this.items },
+      mergeAttractions: this.mergeAttractions.length
+        ? this.mergeAttractions.map((flight) => ({
+            from: { ...flight.from },
+            to: bubblePose(flight.target),
+            star: copyStar(flight.star),
+            mode: flight.mode,
+            bornAt: flight.bornAt,
+          }))
+        : undefined,
+      rewardFlights: this.rewardFlights.length
+        ? this.rewardFlights.map((flight) => ({ ...flight }))
+        : undefined,
     }
   }
 
@@ -395,21 +492,22 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     this.particles.length = 0
     this.rings.length = 0
     this.comboFeedback.length = 0
+    this.rewardFlights.length = 0
+    this.mergeAttractions.length = 0
     this.verticallyFallingStars.clear()
     this.resetCombo()
     this.generationState = { ...INITIAL_GENERATION_STATE }
   }
 
   private gameNow(realNow: number): number {
-    const activePause = this.pauseStartedAt === null
-      ? 0
-      : Math.max(0, realNow - this.pauseStartedAt)
+    const activePause =
+      this.pauseStartedAt === null ? 0 : Math.max(0, realNow - this.pauseStartedAt)
     return realNow - this.totalPausedMs - activePause
   }
 
   private activeBoardStars(): StarKind[] {
     if (!this.engine) return []
-    return Composite.allBodies(this.engine.world).flatMap(body => {
+    return Composite.allBodies(this.engine.world).flatMap((body) => {
       const data = starData(body)
       return data && !data.consumed ? [data.star] : []
     })
@@ -428,10 +526,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
   }
 
   private waitingStarY(): number {
-    return getWaitingStarY(
-      getStarTier(this.currentStar.tier).radius,
-      BUBBLE_STAR_DANGER_LINE_Y,
-    )
+    return getWaitingStarY(getStarTier(this.currentStar.tier).radius, BUBBLE_STAR_DANGER_LINE_Y)
   }
 
   private clampForRadius(x: number, radius: number): number {
@@ -485,12 +580,15 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
       const data = starData(body)
       if (!data || data.consumed || now - data.bornAt < DANGER_GRACE_MS) continue
 
-      const overLine = body.position.y - getStarTier(data.star.tier).radius
-        < BUBBLE_STAR_DANGER_LINE_Y
+      const overLine =
+        body.position.y - getStarTier(data.star.tier).radius < BUBBLE_STAR_DANGER_LINE_Y
       if (overLine) this.hasDanger = true
       if (!this.dangerTracker.update(body.id, overLine, now)) continue
 
       this.gameOver = true
+      this.items.mergeActive = false
+      this.items.selectedStarId = null
+      this.publishItems()
       this.physicsAccumulatorMs = 0
       this.resetGravityTilt()
       this.resetCombo()
@@ -500,9 +598,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     }
   }
 
-  private readonly handleCollisions = (
-    event: Matter.IEventCollision<Matter.Engine>,
-  ): void => {
+  private readonly handleCollisions = (event: Matter.IEventCollision<Matter.Engine>): void => {
     const engine = this.engine
     if (!engine || this.destroyed || this.gameOver || this.paused) return
     const now = this.currentNow
@@ -519,42 +615,69 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
       const result = getStarCollisionResult(a.star, b.star)
       if (!result || !this.collisionLedger.tryConsume(pair.bodyA.id, pair.bodyB.id)) continue
 
-      a.consumed = true
-      b.consumed = true
-      this.dangerTracker.update(pair.bodyA.id, false, now)
-      this.dangerTracker.update(pair.bodyB.id, false, now)
-
-      const contactX = (pair.bodyA.position.x + pair.bodyB.position.x) / 2
-      const contactY = (pair.bodyA.position.y + pair.bodyB.position.y) / 2
-      World.remove(engine.world, [pair.bodyA, pair.bodyB])
+      this.resolvePair(pair.bodyA, pair.bodyB, now)
       boardChanged = true
-      const combo = scoreCombo(result.score, this.nextComboCount(now))
-      this.events.onScore(combo.total)
-
-      if (result.action === 'merge') {
-        const radius = getStarTier(result.next.tier).radius
-        const safeX = this.clampForRadius(contactX, radius)
-        this.spawnStar(result.next, safeX, contactY, now, now)
-        this.addCollisionEffect(contactX, contactY, result.next.color, 'merge', now)
-        this.events.onSound({ kind: 'merge', tier: result.next.tier })
-      } else {
-        this.addCollisionEffect(contactX, contactY, a.star.color, 'clear', now)
-        this.events.onSound({ kind: 'clear' })
-      }
-
-      if (combo.bonus <= 0) continue
-      this.comboFeedback.push(createComboFeedback(
-        contactX,
-        contactY,
-        combo.count,
-        combo.bonus,
-        a.star.color,
-        now,
-      ))
-      this.events.onSound({ kind: 'combo', count: combo.count })
     }
 
     if (boardChanged) this.wakeActiveStars()
+  }
+
+  private resolvePair(first: Matter.Body, second: Matter.Body, now: number, remote = false): void {
+    const engine = this.engine!
+    const a = starData(first)!
+    const b = starData(second)!
+    const result = getStarCollisionResult(a.star, b.star)!
+    const x = remote ? first.position.x : (first.position.x + second.position.x) / 2
+    const y = remote ? first.position.y : (first.position.y + second.position.y) / 2
+    if (remote) {
+      this.mergeAttractions.push({
+        from: bubblePose(second),
+        target: first,
+        star: copyStar(b.star),
+        mode: result.action,
+        bornAt: now,
+      })
+    }
+    a.consumed = !remote || result.action === 'clear'
+    b.consumed = true
+    this.dangerTracker.update(first.id, false, now)
+    this.dangerTracker.update(second.id, false, now)
+    this.verticallyFallingStars.delete(first)
+    this.verticallyFallingStars.delete(second)
+    World.remove(engine.world, a.consumed ? [first, second] : [second])
+    if (this.items.selectedStarId === first.id || this.items.selectedStarId === second.id) {
+      this.items.selectedStarId = null
+      this.publishItems()
+    }
+    const combo = scoreCombo(result.score, this.nextComboCount(now))
+    this.awardScore(combo.total, x, y, now)
+
+    if (result.action === 'merge') {
+      const radius = getStarTier(result.next.tier).radius
+      const safeX = this.clampForRadius(x, radius)
+      if (remote) {
+        const scale = radius / getStarTier(a.star.tier).radius
+        Body.scale(first, scale, scale)
+        Body.setPosition(first, { x: safeX, y: Math.min(y, BUBBLE_STAR_DESIGN_HEIGHT - radius) })
+        a.star = result.next
+        a.bornAt = now
+        a.scaleStartedAt = now
+        // Existing contacts must restart so the new tier can merge with touching neighbours.
+        Pairs.clear(engine.pairs)
+      } else {
+        this.spawnStar(result.next, safeX, y, now, now)
+      }
+      this.events.onSound({ kind: 'merge', tier: result.next.tier })
+    } else {
+      this.events.onSound({ kind: 'clear' })
+    }
+    if (!remote) this.addCollisionEffect(x, y, b.star.color, result.action, now)
+    if (combo.bonus > 0) {
+      this.comboFeedback.push(
+        createComboFeedback(x, y, combo.count, combo.bonus, a.star.color, now),
+      )
+      this.events.onSound({ kind: 'combo', count: combo.count })
+    }
   }
 
   private addCollisionEffect(
@@ -593,7 +716,18 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
   }
 
   private pruneEffects(now: number): void {
+    for (let i = this.mergeAttractions.length - 1; i >= 0; i--) {
+      const flight = this.mergeAttractions[i]
+      const impactAt = flight.bornAt + MERGE_ATTRACTION_MS
+      if (now < impactAt) continue
+      this.mergeAttractions.splice(i, 1)
+      if (now - impactAt <= EFFECT_LIFETIME_MS) {
+        const { x, y } = flight.target.position
+        this.addCollisionEffect(x, y, flight.star.color, flight.mode, impactAt)
+      }
+    }
     this.pruneByAge(this.particles, now, EFFECT_LIFETIME_MS)
+    this.pruneByAge(this.rewardFlights, now, ITEM_REWARD_FLIGHT_MS)
     this.pruneByAge(this.rings, now, EFFECT_LIFETIME_MS)
     this.pruneByAge(this.comboFeedback, now, COMBO_FEEDBACK_LIFETIME_MS)
   }
