@@ -24,10 +24,10 @@
 安装锁定依赖，并在当前 PowerShell 会话设置真实 AppID：
 
 ```powershell
-npm ci
+pnpm install --frozen-lockfile
 $env:WECHAT_MINIGAME_APP_ID = 'wx0123456789abcdef'
-npm run build:minigame
-npm run verify:minigame-build
+pnpm run build:minigame
+pnpm run verify:minigame-build
 ```
 
 用实际账号的 AppID 替换示例值。构建脚本把 AppID 注入 `dist/minigame/project.config.json`，验证脚本会检查 AppID、三文件边界、纵向配置、独立 IIFE 和 4 MiB 上限。
@@ -72,7 +72,7 @@ npm run verify:minigame-build
 - `description`：去除首尾空白后 1–100 个字符。
 - `robot`：1–30 的整数，默认 1；并行维护版本时要协调机器人编号。
 
-工作流会依次安装依赖、验证两个 Secrets、把私钥写入临时文件、运行源代码/发布工具测试、构建并验证 `dist/minigame`，最后调用 `npm run upload:minigame`。成功结果只是微信后台中的开发版本，不会自动设为体验版、提交审核或发布。
+工作流会依次安装依赖、验证两个 Secrets、把私钥写入临时文件、运行源代码/发布工具测试、构建并验证 `dist/minigame`，最后调用 `pnpm run upload:minigame`。成功结果只是微信后台中的开发版本，不会自动设为体验版、提交审核或发布。
 
 这个手动上传工作流与 Web CI/部署工作流相互独立。上传失败只会使本次“Upload WeChat Mini Game”运行失败，Web 构建、既有 Web 发布和线上 Web 版本不受影响；不要通过跳过验证或手工拼装目录来重试。
 

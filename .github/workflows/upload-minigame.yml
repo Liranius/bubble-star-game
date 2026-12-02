@@ -67,12 +67,15 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
-          cache: npm
+          package-manager-cache: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
 
       - name: Install dependencies
-        run: |
-          npm install --global "$(node -p "require('./package.json').packageManager")"
-          npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Validate WeChat Mini Game secrets
         shell: bash
@@ -107,10 +110,10 @@ jobs:
         env:
           WECHAT_MINIGAME_APP_ID: ${{ secrets.WECHAT_MINIGAME_APP_ID }}
         run: |
-          npm test
-          npm run test:release
-          npm run build:minigame
-          npm run verify:minigame-build
+          pnpm test
+          pnpm run test:release
+          pnpm run build:minigame
+          pnpm run verify:minigame-build
 
       - name: Upload WeChat Mini Game development build
         env:
@@ -119,7 +122,7 @@ jobs:
           WECHAT_MINIGAME_VERSION: ${{ inputs.version }}
           WECHAT_MINIGAME_DESCRIPTION: ${{ inputs.description }}
           WECHAT_MINIGAME_ROBOT: ${{ inputs.robot }}
-        run: npm run upload:minigame
+        run: pnpm run upload:minigame
 
       - name: Remove WeChat Mini Game private key
         if: always()

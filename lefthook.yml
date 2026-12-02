@@ -1,10 +1,10 @@
 pre-commit:
   jobs:
     - name: format
-      glob: ['*.{js,mjs,cjs,jsx,ts,tsx,css,json}', 'lefthook.yml']
-      exclude: 'package-lock.json'
-      run: npm exec --offline -- oxfmt --write {staged_files}
+      glob: ['*.{js,mjs,cjs,jsx,ts,tsx,css,json}', 'lefthook.yml', 'pnpm-workspace.yaml']
+      exclude: 'pnpm-lock.yaml'
+      run: pnpm exec oxfmt --write {staged_files}
       stage_fixed: true
     - name: lint
       glob: '*.{js,mjs,ts,tsx,json}'
-      run: npm run lint
+      run: pnpm run lint
