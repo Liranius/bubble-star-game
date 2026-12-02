@@ -85,7 +85,7 @@ test('accepts only the three-file portrait game project under four MiB', async (
 })
 
 test('accepts a real expected AppID with hexadecimal letters in either case', async () => {
-  const appid = 'wx0123456789abcDEF'
+  const appid = 'wx' + 'aB'.repeat(8)
   const project = JSON.stringify({ ...JSON.parse(projectConfig), appid })
   await withMiniGameBuild(validMiniGameBuild({ 'project.config.json': project }), async (root) => {
     await assert.doesNotReject(verifyMiniGameBuild(root, { expectedAppid: appid }))
@@ -93,7 +93,7 @@ test('accepts a real expected AppID with hexadecimal letters in either case', as
 })
 
 test('CLI verifies a configured AppID without echoing its value', async () => {
-  const appid = 'wx0123456789abcDEF'
+  const appid = 'wx' + 'aB'.repeat(8)
   const project = JSON.stringify({ ...JSON.parse(projectConfig), appid })
   await withMiniGameBuild(validMiniGameBuild({ 'project.config.json': project }), async (root) => {
     const script = fileURLToPath(new URL('./verify-minigame-build.mjs', import.meta.url))
@@ -247,10 +247,9 @@ test('rejects non-game compile type and unsafe project roots', async (t) => {
 
 test('rejects an AppID mismatch and invalid expected AppID', async () => {
   await withMiniGameBuild(validMiniGameBuild(), async (root) => {
-    await assert.rejects(
-      verifyMiniGameBuild(root, { expectedAppid: 'wx0123456789abcdef' }),
-      /AppID mismatch/,
-    )
+    await assert.rejects(verifyMiniGameBuild(root, { expectedAppid: 'wx' + 'ab'.repeat(8) }), {
+      message: 'WeChat Mini Game AppID mismatch',
+    })
     await assert.rejects(
       verifyMiniGameBuild(root, { expectedAppid: 'not-an-appid' }),
       /invalid expected WeChat Mini Game AppID/,

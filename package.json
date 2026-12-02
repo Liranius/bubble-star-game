@@ -22,7 +22,7 @@
   },
   "scripts": {
     "dev": "vite --port=5174",
-    "dev:lan": "vite --host=127.0.0.1 --port=5173",
+    "dev:lan": "vite --port=5173",
     "preview": "vite preview",
     "format:check": "pnpm run format --check",
     "format": "oxfmt \"{src,tests,e2e}/**/*.{ts,tsx,js,jsx,css}\" \"scripts/**/*.{js,mjs,cjs,ts}\" \"*.config.ts\" \"tsconfig*.json\" \"minigame/**/*.json\" package.json .oxfmtrc.json .oxlintrc.json lefthook.yml pnpm-workspace.yaml \"**/*.md\" \".github/workflows/*.{yml,yaml}\"",
@@ -78,9 +78,9 @@
     "oxlint": "1.83.0",
     "oxlint-tsgolint": "7.0.2002",
     "typescript": "7.0.2",
-    "vite": "8.1.5",
+    "vite": "8.1.6",
     "vite-plugin-pwa": "1.3.0",
-    "vitest": "4.1.10",
+    "vitest": "4.1.12",
     "workbox-window": "7.4.1"
   }
 }

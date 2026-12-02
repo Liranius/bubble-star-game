@@ -45,16 +45,19 @@ function collectStrings(value, strings = []) {
 test('CI and manual upload use the pinned project pnpm and frozen lockfile', async () => {
   for (const [path, job] of [
     ['.github/workflows/ci.yml', 'checks'],
+    ['.github/workflows/upload-minigame.yml', 'build'],
     ['.github/workflows/upload-minigame.yml', 'upload'],
   ]) {
     const workflow = load(await readRepositoryFile(path), { schema: CORE_SCHEMA })
     const steps = workflow.jobs[job].steps
     const setup = steps.find((step) => step.name === 'Set up pnpm')
     assert.match(setup.uses, /^pnpm\/action-setup@[a-f0-9]{40}$/)
-    assert.deepEqual(setup.with, { cache: true })
+    assert.deepEqual(setup.with, { cache: job !== 'upload' })
     assert.equal(
       steps.find((step) => step.name === 'Install dependencies').run,
-      'pnpm install --frozen-lockfile',
+      job === 'upload'
+        ? 'pnpm install --frozen-lockfile --ignore-scripts'
+        : 'pnpm install --frozen-lockfile',
     )
   }
 })
@@ -282,9 +285,10 @@ test('Chinese runbook covers the complete credential-safe operator path in order
   assert.match(secretsSection, /`WECHAT_MINIGAME_APP_ID`/)
   assert.match(secretsSection, /`WECHAT_MINIGAME_PRIVATE_KEY`/)
   assert.match(secretsSection, /完整.*私钥内容/s)
-  assert.match(secretsSection, /`\$RUNNER_TEMP\/wechat-minigame-upload\.key`/)
+  assert.match(secretsSection, /`wechat-upload`/)
+  assert.match(secretsSection, /`\$RUNNER_TEMP`/)
   assert.match(secretsSection, /`0600`/)
-  assert.match(secretsSection, /不.*(?:仓库|构建目录)/s)
+  assert.match(secretsSection, /仓库.*Secrets/)
   assert.match(secretsSection, /`dist\/minigame`/)
 
   const uploadSection = markdownSection(guide, headings[6])

@@ -1298,7 +1298,7 @@ Run:
 npm run dev:lan
 ```
 
-Expected: Vite reports `http://127.0.0.1:5173/`. Keep the process alive for browser checks.
+Expected: Vite reports `http://<LAN-IP>:5173/`. Keep the process alive for browser checks.
 
 - [ ] **Step 4: Verify five target viewports**
 

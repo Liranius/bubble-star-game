@@ -1,11 +1,25 @@
 import assert from 'node:assert/strict'
-import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { generateKeyPairSync } from 'node:crypto'
+import {
+  copyFile,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { CORE_SCHEMA, load } from 'js-yaml'
 import { uploadMiniGame, validateUploadOptions } from './upload-minigame.mjs'
 
-const APP_ID = 'wx0123456789abcdef'
+const APP_ID = 'wx' + 'aB'.repeat(8)
 const PRIVATE_KEY_CONTENT = 'PRIVATE-KEY-CONTENT-MUST-NOT-LEAK'
 
 function validEnvironment(privateKeyPath, overrides = {}) {
@@ -521,14 +535,15 @@ test('keeps concurrent assignment gates until the final upload restores the late
 
 test('rejects an AppID-mismatched artifact before Project or upload', async () => {
   await withUploadFixture(async ({ projectPath, privateKeyPath }) => {
-    await writeValidProject(projectPath, 'wxabcdef0123456789')
+    const otherAppId = 'wx' + 'cd'.repeat(8)
+    await writeValidProject(projectPath, otherAppId)
     const { calls, ci } = recordingCi()
     await assert.rejects(
       uploadMiniGame({ ci, projectPath, env: validEnvironment(privateKeyPath) }),
       (error) => {
         assert.equal(error.message, 'projectPath failed mini-game verification')
         assert.equal(error.message.includes(APP_ID), false)
-        assert.equal(error.message.includes('wxabcdef0123456789'), false)
+        assert.equal(error.message.includes(otherAppId), false)
         return true
       },
     )
@@ -589,59 +604,143 @@ test('rejects a symbolic-link project root before Project or upload', async (t) 
   })
 })
 
-test('manual workflow locks credential handling and execution order', async () => {
-  const workflow = await readFile(
+async function manualWorkflow() {
+  const source = await readFile(
     new URL('../.github/workflows/upload-minigame.yml', import.meta.url),
     'utf8',
   )
+  return load(source, { schema: CORE_SCHEMA })
+}
 
-  assert.match(workflow, /^name: Upload WeChat Mini Game$/m)
-  assert.match(workflow, /^on:\r?\n  workflow_dispatch:\r?\n/m)
-  assert.doesNotMatch(workflow, /^  (push|pull_request|workflow_run|schedule):/m)
-  assert.match(workflow, /^permissions:\r?\n  contents: read$/m)
-  assert.match(workflow, /^  group: wechat-minigame-upload$/m)
-  assert.match(workflow, /^  cancel-in-progress: false$/m)
-  assert.match(workflow, /node-version-file: \.node-version/)
-
-  for (const input of ['version', 'description']) {
-    assert.match(workflow, new RegExp(`^      ${input}:\\r?$`, 'm'))
-  }
-  assert.match(workflow, /^      robot:\r?$/m)
-  assert.match(workflow, /^        type: choice$/m)
-  assert.match(workflow, /^        default: '1'$/m)
-  for (let robot = 1; robot <= 30; robot += 1) {
-    assert.match(workflow, new RegExp(`^          - '${robot}'\\r?$`, 'm'))
-  }
-
-  const orderedSteps = [
-    'Check out repository',
-    'Set up Node.js',
-    'Set up pnpm',
-    'Install dependencies',
-    'Validate WeChat Mini Game secrets',
-    'Write WeChat Mini Game private key',
-    'Test, build, and verify mini game',
-    'Upload WeChat Mini Game development build',
-    'Remove WeChat Mini Game private key',
-  ]
-  let previousIndex = -1
-  for (const name of orderedSteps) {
-    const index = workflow.indexOf(`- name: ${name}`)
-    assert.ok(index > previousIndex, `${name} must follow the preceding required step`)
-    previousIndex = index
-  }
-
-  assert.match(workflow, /secrets\.WECHAT_MINIGAME_APP_ID/)
-  assert.match(workflow, /secrets\.WECHAT_MINIGAME_PRIVATE_KEY/)
-  assert.match(
-    workflow,
-    /for variable in \\\r?\n            WECHAT_MINIGAME_APP_ID WECHAT_MINIGAME_PRIVATE_KEY/,
+test('manual upload binds the build and protected upload to the same run', async () => {
+  const workflow = await manualWorkflow()
+  assert.equal(workflow.name, 'Upload WeChat Mini Game')
+  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch'])
+  assert.deepEqual(workflow.permissions, { contents: 'read' })
+  assert.deepEqual(workflow.concurrency, {
+    group: 'wechat-minigame-upload',
+    'cancel-in-progress': false,
+  })
+  const { inputs } = workflow.on.workflow_dispatch
+  assert.deepEqual(Object.keys(inputs), ['version', 'description', 'robot'])
+  assert.equal(inputs.robot.default, '1')
+  assert.deepEqual(
+    inputs.robot.options,
+    Array.from({ length: 30 }, (_, index) => String(index + 1)),
   )
-  assert.match(workflow, /\$RUNNER_TEMP\/wechat-minigame-upload\.key/)
-  assert.match(workflow, /install -m 600 \/dev\/null "\$key_file"/)
-  assert.match(workflow, /chmod 600 "\$key_file"/)
-  assert.match(workflow, /if: always\(\)/)
-  assert.match(workflow, /rm -f --\r?\n          "\$RUNNER_TEMP\/wechat-minigame-upload\.key"/)
-  assert.doesNotMatch(workflow, /echo\s+['"]?\$WECHAT_MINIGAME_PRIVATE_KEY/)
-  assert.doesNotMatch(workflow, /ssh-keyscan|printenv|set -x/)
+
+  const { build, upload } = workflow.jobs
+  assert.equal(build.if, "github.ref == 'refs/heads/main'")
+  assert.equal(upload.if, build.if)
+  assert.equal(build['runs-on'], 'ubuntu-latest')
+  assert.equal(upload['runs-on'], 'ubuntu-latest')
+  assert.equal(upload.needs, 'build')
+  assert.equal(build.environment, undefined)
+  assert.equal(upload.environment, 'wechat-upload')
+  assert.doesNotMatch(JSON.stringify([workflow.env, build]), /secrets\.|PRIVATE_KEY/)
+  assert.equal(build.steps.at(-2).run.trim().split('\n').at(-1), 'pnpm run verify:minigame-build')
+  const save = build.steps.at(-1)
+  assert.match(save.uses, /^actions\/upload-artifact@[a-f0-9]{40}$/)
+  assert.equal(save.with.path, 'dist/minigame')
+  assert.equal(save.with['if-no-files-found'], 'error')
+  assert.equal(save.with['retention-days'], 1)
+  assert.equal(build.outputs.artifact_id, '${{ steps.' + save.id + '.outputs.artifact-id }}')
+
+  const [install, requireId, download, configure, invoke] = upload.steps.slice(-5)
+  assert.equal(install.run, 'pnpm install --frozen-lockfile --ignore-scripts')
+  assert.equal(requireId.env.ARTIFACT_ID, '${{ needs.build.outputs.artifact_id }}')
+  assert.equal(requireId.run, 'test -n "$ARTIFACT_ID"')
+  assert.match(download.uses, /^actions\/download-artifact@[a-f0-9]{40}$/)
+  assert.deepEqual(download.with, {
+    'artifact-ids': requireId.env.ARTIFACT_ID,
+    path: 'dist/minigame',
+    'merge-multiple': true,
+    'digest-mismatch': 'error',
+  })
+  assert.equal(configure.env.WECHAT_MINIGAME_APP_ID, '${{ secrets.WECHAT_MINIGAME_APP_ID }}')
+  assert.deepEqual(configure.run.trim().split('\n').slice(-3), [
+    'env -u WECHAT_MINIGAME_APP_ID node scripts/verify-minigame-build.mjs dist/minigame',
+    'pnpm run write:minigame-config',
+    'pnpm run verify:minigame-build',
+  ])
+  for (const step of upload.steps) {
+    assert.equal(step['continue-on-error'], undefined)
+    assert.equal(step.if, undefined)
+  }
+  assert.doesNotMatch(JSON.stringify([upload.env, upload.steps.slice(0, -1)]), /PRIVATE_KEY/)
+  assert.equal(invoke.env.WECHAT_MINIGAME_PRIVATE_KEY, '${{ secrets.WECHAT_MINIGAME_PRIVATE_KEY }}')
+  assert.match(invoke.run, /node scripts\/upload-minigame\.mjs dist\/minigame/)
+})
+
+test('upload step removes its temporary key on success and SDK failure; invalid builds stop earlier', async () => {
+  const { jobs } = await manualWorkflow()
+  const [configure, invoke] = jobs.upload.steps.slice(-2)
+  const bash =
+    process.platform === 'win32'
+      ? join(
+          dirname(execFileSync('git', ['var', 'GIT_SHELL_PATH'], { encoding: 'utf8' }).trim()),
+          'bash.exe',
+        )
+      : 'bash'
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const pem = privateKey.export({ format: 'pem', type: 'pkcs8' }).toString()
+  const artifacts = fileURLToPath(new URL('../.artifacts/', import.meta.url))
+  await mkdir(artifacts, { recursive: true })
+  const root = await mkdtemp(join(artifacts, 'wechat-workflow-'))
+  try {
+    const scripts = join(root, 'scripts')
+    const temp = join(root, 'runner-temp')
+    await mkdir(scripts)
+    await mkdir(temp)
+    await copyFile(
+      new URL('./verify-minigame-build.mjs', import.meta.url),
+      join(scripts, 'verify-minigame-build.mjs'),
+    )
+    await writeFile(
+      join(scripts, 'upload-minigame.mjs'),
+      [
+        "import assert from 'node:assert/strict'",
+        "import { createPrivateKey } from 'node:crypto'",
+        "import { readFileSync, statSync } from 'node:fs'",
+        'const path = process.env.WECHAT_MINIGAME_PRIVATE_KEY_PATH',
+        'assert.equal(process.env.WECHAT_MINIGAME_PRIVATE_KEY, undefined)',
+        "assert.equal(createPrivateKey(readFileSync(path)).asymmetricKeyType, 'rsa')",
+        "if (process.platform !== 'win32') assert.equal(statSync(path).mode & 0o777, 0o600)",
+        "console.log('mock SDK invoked')",
+        'process.exitCode = Number(process.env.MOCK_EXIT)',
+      ].join('\n'),
+    )
+    function runStep(run, exitCode = 0) {
+      // Git for Windows starts a non-login shell without its core utilities on PATH.
+      const script = process.platform === 'win32' ? 'export PATH="/usr/bin:$PATH"\n' + run : run
+      return spawnSync(bash, ['-eu', '-o', 'pipefail', '-c', script], {
+        cwd: root,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          RUNNER_TEMP: temp.replaceAll('\\', '/'),
+          WECHAT_MINIGAME_APP_ID: APP_ID,
+          WECHAT_MINIGAME_PRIVATE_KEY: pem,
+          MOCK_EXIT: String(exitCode),
+        },
+      })
+    }
+    for (const exitCode of [0, 7]) {
+      const result = runStep(invoke.run, exitCode)
+      assert.equal(result.status, exitCode, result.stderr)
+      assert.match(result.stdout, /mock SDK invoked/)
+      assert.doesNotMatch(result.stdout + result.stderr, /BEGIN PRIVATE KEY/)
+      assert.deepEqual(await readdir(temp), [])
+    }
+    const artifact = join(root, 'dist', 'minigame')
+    await writeValidProject(artifact, 'touristappid')
+    await writeFile(join(artifact, 'unexpected.txt'), 'unexpected')
+    const rejected = runStep(configure.run + '\n' + invoke.run)
+    assert.notEqual(rejected.status, 0)
+    assert.match(rejected.stderr, /unexpected mini-game output/)
+    assert.doesNotMatch(rejected.stdout, /mock SDK invoked/)
+    assert.deepEqual(await readdir(temp), [])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

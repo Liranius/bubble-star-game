@@ -504,10 +504,10 @@ git commit -m "fix: keep mobile settings control in bounds"
 Run from the isolated worktree when a server is not already listening:
 
 ```bash
-node node_modules/vite/bin/vite.js --host=127.0.0.1 --port=5188 --strictPort
+node node_modules/vite/bin/vite.js --host=<LAN-IP> --port=5188 --strictPort
 ```
 
-Expected: Vite listens on `http://127.0.0.1:5188/`.
+Expected: Vite listens on `http://<LAN-IP>:5188/`.
 
 - [ ] **Step 2: Check iOS 26.5 Safari in both toolbar states**
 
@@ -727,7 +727,7 @@ git commit -m "fix: expose half of tier two preview"
 Open:
 
 ```text
-http://127.0.0.1:5188/
+http://<LAN-IP>:5188/
 ```
 
 Expected: the server returns HTTP 200 and Vite hot reload serves the Task 5 and Task 6 changes.
@@ -836,7 +836,7 @@ git commit -m "fix: start pipe reveal before paint"
 
 - [ ] **Step 6: Re-check on a real mobile browser**
 
-Reuse `http://127.0.0.1:5188/` and verify:
+Reuse `http://<LAN-IP>:5188/` and verify:
 
 ```text
 [ ] Each generated ball starts inside the opaque pipe and descends without flashing at rest.
