@@ -38,6 +38,7 @@
 ### Task 1: Preserve the capsule rectangle and produce a capsule-aware playing HUD
 
 **Files:**
+
 - Modify: `src/ui/bubbleStarUiDesign.ts`
 - Modify: `src/ui/bubbleStarUiDesign.test.ts`
 - Modify: `src/ui/bubbleStarUiLayout.ts`
@@ -46,6 +47,7 @@
 - Modify: `src/minigame/layout.test.ts`
 
 **Interfaces:**
+
 - Produces: `BubbleStarUiLayoutInput.topRightReserved?: Rect`.
 - Produces tokens: `layout.capsuleGap = 8`, `layout.minimumScoreWidth = 44`.
 - Preserves: `calculateMiniGameLayout(input: MiniGameLayoutInput): MiniGameLayout`.
@@ -202,6 +204,7 @@ git commit -m "fix: align mini game HUD with system capsule"
 ### Task 2: Clip the cream board to the inner rounded frame
 
 **Files:**
+
 - Modify: `src/game/canvas2d.ts`
 - Modify: `src/ui/bubbleStarCanvasPrimitives.ts`
 - Modify: `src/ui/bubbleStarCanvasPrimitives.test.ts`
@@ -210,6 +213,7 @@ git commit -m "fix: align mini game HUD with system capsule"
 - Modify test Canvas contexts in: `src/game/BubbleStarBoardRenderer.test.ts`, `src/game/starDrawing.test.ts`, `src/minigame/WxGameSurface.test.ts`, `src/minigame/startMiniGame.test.ts`
 
 **Interfaces:**
+
 - Produces: required `Canvas2D.clip(): void`.
 - Produces: `clipRoundedRect(context: Canvas2D, rect: CanvasRect, radius: number): void`.
 - Consumes: Task 1's unchanged `layout.board` and `layout.boardFrame` rectangles.
@@ -335,6 +339,7 @@ git commit -m "fix: round mini game board content"
 ### Task 3: Give settings a compact purpose-specific dialog
 
 **Files:**
+
 - Modify: `src/ui/bubbleStarUiDesign.ts`
 - Modify: `src/ui/bubbleStarUiDesign.test.ts`
 - Modify: `src/ui/bubbleStarUiLayout.ts`
@@ -346,6 +351,7 @@ git commit -m "fix: round mini game board content"
 - Modify: `src/minigame/MiniGameRenderer.test.ts`
 
 **Interfaces:**
+
 - Produces: `BubbleStarUiLayout.settingsDialog: Rect`.
 - Produces tokens: `layout.settingsDialogHeight = 224`, `layout.settingsOptionGap = 10`, `layout.settingsHeaderHeight = 44`, `layout.settingsHeaderGap = 18`, `layout.settingsDialogPadding = 20`.
 - Preserves: `BubbleStarUiLayout.dialog` as the game-over/fatal dialog.
@@ -447,9 +453,11 @@ git commit -m "fix: compact mini game settings dialog"
 ### Task 4: Document and run release-level acceptance
 
 **Files:**
+
 - Modify: `docs/wechat-minigame-ui-parity-acceptance.md`
 
 **Interfaces:**
+
 - No production API changes.
 - Produces a true-device checklist for the reported `390px`-class geometry.
 

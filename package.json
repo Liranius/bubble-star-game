@@ -25,7 +25,7 @@
     "dev:lan": "vite --host=127.0.0.1 --port=5173",
     "preview": "vite preview",
     "format:check": "pnpm run format --check",
-    "format": "oxfmt \"{src,tests,e2e}/**/*.{ts,tsx,js,jsx,css}\" \"scripts/**/*.{js,mjs,cjs,ts}\" \"*.config.ts\" \"tsconfig*.json\" \"minigame/**/*.json\" package.json .oxfmtrc.json .oxlintrc.json lefthook.yml pnpm-workspace.yaml",
+    "format": "oxfmt \"{src,tests,e2e}/**/*.{ts,tsx,js,jsx,css}\" \"scripts/**/*.{js,mjs,cjs,ts}\" \"*.config.ts\" \"tsconfig*.json\" \"minigame/**/*.json\" package.json .oxfmtrc.json .oxlintrc.json lefthook.yml pnpm-workspace.yaml \"**/*.md\" \".github/workflows/*.{yml,yaml}\"",
     "lint": "oxlint --deny-warnings scripts && oxlint --type-aware --deny-warnings src tests e2e vite.config.ts vite.minigame.config.ts playwright.config.ts",
     "hooks:install": "lefthook install",
     "typecheck": "tsc -b",

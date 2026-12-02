@@ -22,10 +22,12 @@
 ### Task 1: Add an expiring initial target to the gravity controller
 
 **Files:**
+
 - Modify: `src/game/tiltGravity.ts`
 - Test: `src/game/tiltGravity.test.ts`
 
 **Interfaces:**
+
 - Consumes: existing `TiltGravityController.setTarget(tiltRadians: number, now: number): boolean`
 - Produces: `TiltGravityController.setTarget(tiltRadians: number, now: number, initialTiltRadians?: number): boolean`
 - Produces: exported `TILT_BOOST_MS = 500`
@@ -132,11 +134,13 @@ Expected: all controller tests pass.
 ### Task 2: Pass the optional boost through the engine without extra wakes
 
 **Files:**
+
 - Modify: `src/game/BubbleStarEngine.ts`
 - Test: `src/game/BubbleStarEngine.test.ts`
 - Test: `src/game/BubbleStarSleepingMatter.test.ts`
 
 **Interfaces:**
+
 - Consumes: `TiltGravityController.setTarget(tiltRadians, now, initialTiltRadians?)`
 - Produces: `BubbleStarEnginePort.setGravityTilt(tiltRadians: number, realNow: number, initialTiltRadians?: number): boolean`
 
@@ -185,12 +189,14 @@ Expected: all focused engine and real-Matter tests pass.
 ### Task 3: Configure the boost only for the WeChat Mini Game
 
 **Files:**
+
 - Modify: `src/minigame/threeStateTilt.ts`
 - Modify: `src/minigame/startMiniGame.ts`
 - Test: `src/minigame/startMiniGame.test.ts`
 - Verify: `src/game/BubbleStarGame.test.ts`
 
 **Interfaces:**
+
 - Consumes: `BubbleStarEnginePort.setGravityTilt(tiltRadians, realNow, initialTiltRadians?)`
 - Produces: `MINIGAME_TILT_INITIAL_RADIANS = 20 * Math.PI / 180`
 
@@ -244,9 +250,11 @@ Expected: all tests pass; PWA/shared game expectations remain two-argument calls
 ### Task 4: Verify and prepare the true-device build
 
 **Files:**
+
 - Verify only; do not commit implementation until true-device acceptance.
 
 **Interfaces:**
+
 - Consumes: all behavior from Tasks1–3
 - Produces: `dist/minigame` true-device test artifact
 

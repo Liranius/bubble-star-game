@@ -47,12 +47,14 @@
 ### Task 1: 星星配置与碰撞规则
 
 **Files:**
+
 - Create: `src/game/starConfig.ts`
 - Create: `src/game/starConfig.test.ts`
 - Modify: `src/game/gameRules.ts`
 - Modify: `src/game/gameRules.test.ts`
 
 **Interfaces:**
+
 - Produces: `StarColor`, `StarTier`, `StarKind`, `STAR_COLORS`, `STAR_TIERS`, `getStarColor`, `getStarTier`, `getStarName`, `randomStarKind`.
 - Produces: `StarCollisionResult`, `getStarCollisionResult(a, b)`.
 - Preserves: `CollisionLedger`, `DangerTracker` public behavior.
@@ -196,10 +198,12 @@ Run: `git add src/game/starConfig.* src/game/gameRules.* && git commit -m "feat:
 ### Task 2: 气泡五角星 Canvas 绘制单元
 
 **Files:**
+
 - Create: `src/game/starDrawing.ts`
 - Create: `src/game/starDrawing.test.ts`
 
 **Interfaces:**
+
 - Consumes: `StarKind`, `getStarColor`, `getStarTier`.
 - Produces: `buildStarPoints(outerRadius)`, `drawBubbleStar(context, x, y, star, angle, alpha?)`.
 
@@ -261,6 +265,7 @@ Run: `git add src/game/starDrawing.* && git commit -m "feat: draw bubble wrapped
 ### Task 3: 物理运行时迁移与三阶消除
 
 **Files:**
+
 - Create: `src/game/BubbleStarGame.ts`
 - Create: `src/game/BubbleStarGame.test.ts`
 - Modify: `src/game/audio.ts`
@@ -276,6 +281,7 @@ Run: `git add src/game/starDrawing.* && git commit -m "feat: draw bubble wrapped
 - Delete: `src/game/fruitConfig.test.ts`
 
 **Interfaces:**
+
 - Consumes: `StarKind`, `randomStarKind`, `getStarTier`, `getStarColor`, `getStarCollisionResult`, `drawBubbleStar`.
 - Produces: `BubbleStarGameOptions`, `BubbleStarGame.start/destroy/setMuted/dropAt`.
 - Produces: `<GameCanvas onNextStar={(star: StarKind) => void} ... />`.
@@ -388,6 +394,7 @@ Run: `git add src/game/BubbleStarGame.* src/game/WatermelonGame.* src/game/fruit
 ### Task 4: HUD、主题文案与最高分迁移
 
 **Files:**
+
 - Modify: `src/App.tsx`
 - Modify: `src/App.test.tsx`
 - Modify: `src/components/GameHUD.tsx`
@@ -397,6 +404,7 @@ Run: `git add src/game/BubbleStarGame.* src/game/WatermelonGame.* src/game/fruit
 - Modify: `src/game/scoreStorage.test.ts`
 
 **Interfaces:**
+
 - Consumes: `StarKind`, `getStarColor`, `getStarName`, `<GameCanvas onNextStar />`.
 - Produces: 完整气泡星星主题 SPA。
 
@@ -475,10 +483,12 @@ Run: `git add src/App.* src/components/GameHUD.* src/styles.css src/game/scoreSt
 ### Task 5: 全量回归与真实浏览器验收
 
 **Files:**
+
 - Modify: only files implicated by a failing acceptance check
 - Create: none
 
 **Interfaces:**
+
 - Consumes: 完整气泡星星 SPA。
 - Produces: 满足新设计且无水果主题残留的可发布构建。
 

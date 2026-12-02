@@ -24,12 +24,14 @@
 ### Task 1: Shared fusion and three-state controller
 
 **Files:**
+
 - Create: `src/game/fusedTilt.ts`
 - Create: `src/game/fusedTilt.test.ts`
 - Modify: `src/game/tiltGravity.ts`
 - Modify: `src/game/tiltGravity.test.ts`
 
 **Interfaces:**
+
 - Produces `TiltState = 'left' | 'upright' | 'right'`.
 - Produces `FusedTiltController.pushAcceleration(sample, at)`, `pushGyroscope(zRadiansPerSecond, at)`, `advance(at)`, and `reset()`.
 - `advance()` returns `{ angle: number, state: TiltState, changed: boolean }` with angle restricted to `-20° | 0° | 20°`.
@@ -46,6 +48,7 @@
 ### Task 2: PWA sensor adapter
 
 **Files:**
+
 - Modify: `src/hooks/useDeviceTilt.ts`
 - Modify: `src/hooks/useDeviceTilt.test.tsx`
 - Modify: `src/App.tsx`
@@ -54,6 +57,7 @@
 - Modify: `src/components/GameCanvas.test.tsx`
 
 **Interfaces:**
+
 - The hook consumes `accelerationIncludingGravity`, the current W3C-standard
   Z-axis rate at `rotationRate.gamma`, and `performance.now()`. Host gyro signs
   remain explicit adapter policy so legacy engines can be verified separately.
@@ -70,6 +74,7 @@
 ### Task 3: WeChat accelerometer and gyroscope adapter
 
 **Files:**
+
 - Modify: `src/minigame/wxApi.ts`
 - Modify: `src/minigame/WxTiltInput.ts`
 - Modify: `src/minigame/WxTiltInput.test.ts`
@@ -78,6 +83,7 @@
 - Modify: `src/minigame/game.test.ts`
 
 **Interfaces:**
+
 - Add typed wrappers for `on/off/start/stopGyroscope` without weakening existing `WxApi` types.
 - `WxTiltInput` owns the shared fusion controller and supports accelerometer-only fallback when gyro startup fails.
 
@@ -91,12 +97,14 @@
 ### Task 4: Physics and browser acceptance
 
 **Files:**
+
 - Modify: `src/game/tiltGravityMatter.test.ts`
 - Create: `scripts/verify-three-state-tilt.mjs`
 - Create: `scripts/verify-three-state-tilt.test.mjs`
 - Modify: `package.json`
 
 **Interfaces:**
+
 - `verify-three-state-tilt.mjs` drives the existing page through CDP with synthetic upright → left 7° → upright → right 7° → upright samples.
 - It reports state transitions, centroid displacement, gravity magnitude, frame intervals, and maximum nominal overlap.
 

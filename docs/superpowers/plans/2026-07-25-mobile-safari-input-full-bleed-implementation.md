@@ -39,10 +39,12 @@
 ### Task 1: Remove the Safari HUD hit-testing layer
 
 **Files:**
+
 - Modify: `src/styles.test.ts`
 - Modify: `src/styles.css`
 
 **Interfaces:**
+
 - Preserves: `.hud-region` as the first `.app-shell` grid item.
 - Preserves: local `z-index` values on the score, pipe parts, preview ball, swap target, and settings button.
 - Produces: `.hud-region` with size constraints but no stacking level.
@@ -129,12 +131,14 @@ git commit -m "fix: restore Safari canvas hit testing"
 ### Task 2: Add the full-bleed root backdrop and adaptive pipe stem
 
 **Files:**
+
 - Modify: `src/styles.test.ts`
 - Modify: `src/indexMetadata.test.ts`
 - Modify: `src/styles.css`
 - Modify: `index.html`
 
 **Interfaces:**
+
 - Produces: CSS custom property `--page-background`.
 - Produces: CSS custom property `--pipe-visible-stem: 16px`.
 - Changes: `--pipe-mouth-top` to `calc(var(--safe-top) + var(--pipe-visible-stem))` when safe-area environment variables are supported.
@@ -358,10 +362,12 @@ git commit -m "fix: extend mobile backdrop to viewport edges"
 ### Task 3: Keep the compact settings control inside the safe layout
 
 **Files:**
+
 - Modify: `src/styles.test.ts`
 - Modify: `src/styles.css`
 
 **Interfaces:**
+
 - Consumes: `--pipe-visible-stem: 16px`, the `19px` pipe outlet, and `--pipe-mouth-bottom` from Task 2.
 - Produces: `.hud-settings-button` at `35 × 35px` with a `20 × 20px` icon.
 - Preserves: `top: calc(var(--pipe-mouth-bottom) - <button-height>)`, so the button bottom remains aligned with the pipe outlet.
@@ -484,10 +490,12 @@ git commit -m "fix: keep mobile settings control in bounds"
 ### Task 4: Re-verify browser behavior and accepted platform limits
 
 **Files:**
+
 - Verify only: `src/styles.css`
 - Verify only: `index.html`
 
 **Interfaces:**
+
 - Consumes: the Task 1 through Task 3 commits.
 - Produces: device-level acceptance evidence; no source changes.
 
@@ -535,10 +543,12 @@ Stop only the Vite process serving port `5188`. Leave the unrelated process alre
 ### Task 5: Raise the settings modal above the HUD without restoring the Safari regression
 
 **Files:**
+
 - Modify: `src/styles.test.ts`
 - Modify: `src/styles.css`
 
 **Interfaces:**
+
 - Consumes: local HUD levels through `.pipe-preview__swap` at `z-index: 6`.
 - Produces: `.settings-overlay` as a fixed viewport layer at `z-index: 10`.
 - Preserves: `.orientation-gate` at `z-index: 20` and `.hud-region` without a `z-index`.
@@ -629,10 +639,12 @@ git commit -m "fix: cover game HUD with settings modal"
 ### Task 6: Expose half of tier-two preview bubbles
 
 **Files:**
+
 - Modify: `src/components/PipePreview.test.tsx`
 - Modify: `src/components/PipePreview.tsx`
 
 **Interfaces:**
+
 - Consumes: `PIPE_PREVIEW_DIAMETERS` values `48px`, `76px`, and `108px`.
 - Changes: tier-two `--preview-ball-offset` from `76 / 3` to `76 / 2 = 38px`.
 - Preserves: tier-one offset `16px`, tier-three offset `54px`, real diameters, reveal IDs, animation, hidden state, and swap action.
@@ -701,10 +713,12 @@ git commit -m "fix: expose half of tier two preview"
 ### Task 7: Re-verify modal coverage and preview exposure
 
 **Files:**
+
 - Verify only: `src/styles.css`
 - Verify only: `src/components/PipePreview.tsx`
 
 **Interfaces:**
+
 - Consumes: the Task 5 and Task 6 commits.
 - Produces: device-level acceptance evidence; no source changes.
 
@@ -749,10 +763,12 @@ Stop only the Vite process serving port `5188`. Leave the unrelated process on p
 ### Task 8: Start each reveal animation before the first paint
 
 **Files:**
+
 - Modify: `src/components/PipePreview.test.tsx`
 - Modify: `src/components/PipePreview.tsx`
 
 **Interfaces:**
+
 - Replaces: passive-effect `lastSeenRevealId` / `animatingRevealId` coordination.
 - Produces: render-derived reveal state from `settledRevealId !== revealId`.
 - Preserves: no animation on initial mount, swap, preview re-enable, or reduced-motion replay.

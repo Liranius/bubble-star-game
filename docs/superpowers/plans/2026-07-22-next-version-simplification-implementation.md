@@ -68,6 +68,7 @@
 ### Task 1: Add next-version storage primitives
 
 **Files:**
+
 - Create: `src/game/gameSettings.ts`
 - Create: `src/game/gameSettings.test.ts`
 - Create: `src/game/visitStorage.ts`
@@ -76,6 +77,7 @@
 - Modify: `src/game/scoreStorage.test.ts`
 
 **Interfaces:**
+
 - Produces: `GameSettings`, `DEFAULT_GAME_SETTINGS`, `readGameSettings`, `writeGameSettings`.
 - Produces: `readHasStarted`, `writeHasStarted`, `HAS_STARTED_KEY`.
 - Produces temporary non-conflicting migration APIs: `readSingleHighScore`, `writeSingleHighScore`, `recordSingleHighScore`, `HIGH_SCORE_KEY`.
@@ -270,12 +272,14 @@ git commit -m "feat: add simplified game storage"
 ### Task 2: Add and integrate lightweight generation protection
 
 **Files:**
+
 - Create: `src/game/starGeneration.ts`
 - Create: `src/game/starGeneration.test.ts`
 - Modify: `src/game/BubbleStarGame.ts`
 - Modify: `src/game/BubbleStarGame.test.ts`
 
 **Interfaces:**
+
 - Consumes: `StarKind`, `StarColor`, `randomStarKind` from `starConfig.ts`.
 - Produces: `GenerationState`, `INITIAL_GENERATION_STATE`, `generateNextStar`.
 - `generateNextStar` returns `{ star, state, protectedGeneration }` and accepts injected `pityRandom`, `colorRandom`, and `tierRandom` functions.
@@ -470,11 +474,13 @@ git commit -m "feat: add lightweight star generation protection"
 ### Task 3: Extend combos across drops with a three-second window
 
 **Files:**
+
 - Modify: `src/game/BubbleStarGame.ts`
 - Modify: `src/game/BubbleStarGame.test.ts`
 - Modify: `src/game/comboScoring.test.ts` only if its existing reward assertions need clearer naming; do not change the reward formula.
 
 **Interfaces:**
+
 - Consumes: existing `scoreCombo(base, count)`.
 - Produces: controller-owned `COMBO_WINDOW_MS = 3000`, `comboExpiresAt`, and reset behavior.
 
@@ -598,12 +604,14 @@ git commit -m "feat: keep combos across short drop windows"
 ### Task 4: Build the shared accessible settings dialog
 
 **Files:**
+
 - Create: `src/components/SettingsDialog.tsx`
 - Create: `src/components/SettingsDialog.test.tsx`
 - Create: `src/components/SettingsIcon.tsx`
 - Modify: `src/styles.css`
 
 **Interfaces:**
+
 - Consumes: `GameSettings` from `gameSettings.ts`.
 - Produces: `SettingsDialogProps { settings, focusEnabled, onChange, onClose }`.
 - Produces: `SettingsIcon` with a fixed `20 × 20` SVG contract.
@@ -700,6 +708,7 @@ git commit -m "feat: add shared game settings dialog"
 ### Task 5: Remove difficulty and migrate the complete application flow
 
 **Files:**
+
 - Modify: `src/App.tsx`
 - Modify: `src/App.test.tsx`
 - Modify: `src/components/IntroScreen.tsx`
@@ -724,6 +733,7 @@ git commit -m "feat: add shared game settings dialog"
 - Delete: `src/components/ReturnHomeDialog.test.tsx`
 
 **Interfaces:**
+
 - Consumes: Task 1 storage APIs and Task 4 settings dialog.
 - Changes `BubbleStarGameOptions` to `{ onScore, onNextStar, onGameOver, muted, previewEnabled, beforeFirstDrop? }`; Task 6 activates `beforeFirstDrop` behavior.
 - Changes `GameCanvasProps` to `{ restartKey, muted, previewEnabled, paused, beforeFirstDrop?, onScore, onNextStar, onGameOver }`.
@@ -983,6 +993,7 @@ git commit -m "feat: simplify game flow and settings"
 ### Task 6: Gate the returning player's first drop on motion permission
 
 **Files:**
+
 - Modify: `src/App.tsx`
 - Modify: `src/App.test.tsx`
 - Modify: `src/components/GameCanvas.tsx`
@@ -992,6 +1003,7 @@ git commit -m "feat: simplify game flow and settings"
 - Modify: `src/hooks/useDeviceShake.test.tsx` only if fixed-play activation changes an existing assertion.
 
 **Interfaces:**
+
 - Consumes: `requestDeviceMotionPermission`, `useDeviceShake`.
 - Activates the optional `beforeFirstDrop(): Promise<void>` callback introduced in Task 5.
 - Guarantees the callback is attempted once per controller and that rejection still commits the intended valid drop.
@@ -1172,6 +1184,7 @@ git commit -m "feat: enable shake on returning first drop"
 ### Task 7: Finish responsive presentation, roadmap, and browser acceptance
 
 **Files:**
+
 - Modify: `src/styles.css`
 - Modify: `tests/styles.test.ts`
 - Modify: `docs/ROADMAP.md`
@@ -1179,6 +1192,7 @@ git commit -m "feat: enable shake on returning first drop"
 - Create/update ignored acceptance artifacts under `.superpowers/sdd/` only; do not commit browser profiles, screenshots, or JSON evidence.
 
 **Interfaces:**
+
 - Consumes the final UI contracts from Task 5 and gameplay behavior from Tasks 2, 3, and 6.
 - Produces final responsive CSS and release evidence; no new product API.
 
