@@ -672,8 +672,9 @@ test('manual upload binds the build and protected upload to the same run', async
     'cancel-in-progress': false,
   })
   const { inputs } = workflow.on.workflow_dispatch
-  assert.deepEqual(Object.keys(inputs), ['version', 'description', 'robot'])
-  assert.equal(inputs.robot.default, '1')
+  assert.deepEqual(Object.keys(inputs), ['description', 'robot'])
+  assert.equal(inputs.description.required, false)
+  assert.equal(inputs.robot.default, '2')
   assert.deepEqual(
     inputs.robot.options,
     Array.from({ length: 30 }, (_, index) => String(index + 1)),
@@ -729,19 +730,58 @@ test('manual upload binds the build and protected upload to the same run', async
   }
   assert.doesNotMatch(JSON.stringify([upload.env, upload.steps.slice(0, -1)]), /PRIVATE_KEY/)
   assert.equal(invoke.env.WECHAT_MINIGAME_PRIVATE_KEY, '${{ secrets.WECHAT_MINIGAME_PRIVATE_KEY }}')
+  assert.equal(invoke.env.WECHAT_MINIGAME_VERSION, '${{ needs.build.outputs.version }}')
+  assert.equal(invoke.env.WECHAT_MINIGAME_ROBOT, '${{ inputs.robot }}')
+  assert.equal(
+    invoke.env.WECHAT_MINIGAME_DESCRIPTION,
+    '上传者：CI（GitHub Actions） ${{ inputs.description }}',
+  )
   assert.match(invoke.run, /node scripts\/upload-minigame\.mjs dist\/minigame/)
+})
+
+function workflowShell() {
+  return process.platform === 'win32'
+    ? join(
+        dirname(execFileSync('git', ['var', 'GIT_SHELL_PATH'], { encoding: 'utf8' }).trim()),
+        'bash.exe',
+      )
+    : 'bash'
+}
+
+test('new CI uploads increment the version and retries retain the original number', async (t) => {
+  const { jobs } = await manualWorkflow()
+  const release = jobs.build.steps.find((step) => step.id === 'release')
+  assert.equal(jobs.build.outputs.version, '${{ steps.release.outputs.version }}')
+  const dir = await mkdtemp(join(tmpdir(), 'wechat-ci-version-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const output = join(dir, 'output')
+  for (const [packageVersion, run, attempt, expected] of [
+    ['0.1.0', 4, 1, '0.1.4'],
+    ['0.1.0', 4, 2, '0.1.4'],
+    ['0.1.0', 5, 1, '0.1.5'],
+    ['2.3.7', 6, 1, '2.3.6'],
+  ]) {
+    await writeFile(join(dir, 'package.json'), JSON.stringify({ version: packageVersion }))
+    await writeFile(output, '')
+    const result = spawnSync(workflowShell(), ['-eu', '-c', release.run], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GITHUB_RUN_NUMBER: String(run),
+        GITHUB_RUN_ATTEMPT: String(attempt),
+        GITHUB_OUTPUT: output.replaceAll('\\', '/'),
+      },
+    })
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal((await readFile(output, 'utf8')).trim(), 'version=' + expected)
+  }
 })
 
 test('upload step removes its temporary key on success and SDK failure; invalid builds stop earlier', async () => {
   const { jobs } = await manualWorkflow()
   const [verify, configure, invoke] = jobs.upload.steps.slice(-3)
-  const bash =
-    process.platform === 'win32'
-      ? join(
-          dirname(execFileSync('git', ['var', 'GIT_SHELL_PATH'], { encoding: 'utf8' }).trim()),
-          'bash.exe',
-        )
-      : 'bash'
+  const bash = workflowShell()
   const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const pem = privateKey.export({ format: 'pem', type: 'pkcs8' }).toString()
   const artifacts = fileURLToPath(new URL('../.artifacts/', import.meta.url))

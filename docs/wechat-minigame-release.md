@@ -68,11 +68,11 @@ pnpm run verify:minigame-build
 
 ## 7. 上传开发版本
 
-在 GitHub Actions 页面选择精确名称为“Upload WeChat Mini Game”的工作流，点击 Run workflow，并填写：
+在 GitHub Actions 页面选择“Upload WeChat Mini Game”，从 `main` 点击 Run workflow，即可用默认参数上传开发版本。
 
-- `version`：`X.Y.Z` 格式的纯数字语义版本，例如 `1.0.0`。
-- `description`：去除首尾空白后 1–100 个字符。
-- `robot`：1–30 的整数，默认 1；并行维护版本时要协调机器人编号。
+- **版本号**使用 `X.Y.Z` 格式。前两段取自 `package.json`，第三段取本工作流的 `GITHUB_RUN_NUMBER`。例如项目版本为 `0.1.0` 时，第 4 次运行上传 `0.1.4`。每次新运行都会递增，失败的运行也占号，重试同一次运行沿用原号。
+- **版本说明**自动写入「上传者：CI（GitHub Actions）」。可选的 `description` 追加在署名后，上限 77 个 UTF-16 代码单元，与署名合计最多 100 个。
+- **上传者栏**由微信按机器人编号显示。CI 默认使用机器人 2，可在 `robot` 中选择 1–30。工作流的上传任务名称同时显示版本号和机器人编号。
 
 从 `main` 手动运行。构建和上传分属两台临时运行器，产物摘要或目标 AppID 校验失败都会阻止调用微信 SDK。成功结果只是微信后台中的开发版本，不会自动设为体验版、提交审核或发布。
 
