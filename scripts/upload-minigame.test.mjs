@@ -616,6 +616,7 @@ test('manual workflow locks credential handling and execution order', async () =
   const orderedSteps = [
     'Check out repository',
     'Set up Node.js',
+    'Set up pnpm',
     'Install dependencies',
     'Validate WeChat Mini Game secrets',
     'Write WeChat Mini Game private key',

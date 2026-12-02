@@ -4,5 +4,5 @@
   "singleQuote": true,
   "semi": false,
   "sortPackageJson": false,
-  "ignorePatterns": ["package-lock.json"]
+  "ignorePatterns": ["pnpm-lock.yaml"]
 }

@@ -22,76 +22,80 @@ The planned, fixed production URL (after the first successful deployment) is:
 
 ## Local development
 
-CI reads Node.js from `.node-version` and npm from `packageManager` in
-`package.json`. With fnm installed, run from the repository root:
+CI reads Node.js from `.node-version` and pnpm from `packageManager` in
+`package.json`. With fnm installed, initialize the PowerShell session and run
+these commands from the repository root. The npm command installs pnpm once
+for the selected Node version.
 
 ```powershell
+fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression
 fnm install
 fnm use
-npm install --global npm@11.19.0
-npm ci
+npm install --global pnpm@11.29.0
+pnpm --version
+pnpm install --frozen-lockfile
 ```
 
 Run the local development server on port 5174:
 
 ```powershell
-npm run dev
+pnpm run dev
 ```
 
 For the repository's configured LAN address (`127.0.0.1:5173`), run:
 
 ```powershell
-npm run dev:lan
+pnpm run dev:lan
 ```
 
-`npm run dev` and `npm run dev:lan` use Vite's root base `/`; open the root URL
+`pnpm run dev` and `pnpm run dev:lan` use Vite's root base `/`; open the root URL
 printed by Vite. Production builds, Vite preview, and the deployed site use
 the `/bubble-star-game/` base.
 
 Run the source tests and create a production build:
 
 ```powershell
-npm test
-npm run build
+pnpm test
+pnpm run build
 ```
 
 The production files are written to `dist/`. To validate their paths and asset
 references as CI does:
 
 ```powershell
-npm run verify:web-build
+pnpm run verify:web-build
 ```
 
 ## Engineering checks
 
 The project adopts the React + Vite single-package guidance from
 `ai-workflow-research` (v1.14). The Web/PWA and WeChat targets share one
-npm lockfile. Run the following commands from the repository root.
+pnpm lockfile. Run the following commands from the repository root.
 
 | Command | Scope |
 | --- | --- |
-| `npm run check:static` | Oxfmt, Oxlint, and strict TypeScript project checks. Includes the app, both Vite configs, mini-game runtime, unit tests, and Playwright. |
-| `npm run check` | Static checks, Vitest, every `scripts/*.test.mjs` suite, both production builds, output verification, and deployment configuration checks. |
-| `npm run check:ci` | Runs `check` and exercises the built Web game in Chromium. GitHub Actions also runs the Bash deployment lifecycle suite on Linux. |
-| `npm run test:e2e` | Builds the Web game and runs the browser smoke test alone. |
-| `npm run hooks:install` | Installs Lefthook in the current Git checkout. |
+| `pnpm run check:static` | Oxfmt, Oxlint, and strict TypeScript project checks. Includes the app, both Vite configs, mini-game runtime, unit tests, and Playwright. |
+| `pnpm run check` | Static checks, Vitest, every `scripts/*.test.mjs` suite, both production builds, output verification, and deployment configuration checks. |
+| `pnpm run check:ci` | Runs `check` and exercises the built Web game in Chromium. GitHub Actions also runs the Bash deployment lifecycle suite on Linux. |
+| `pnpm run test:e2e` | Builds the Web game and runs the browser smoke test alone. |
+| `pnpm run hooks:install` | Installs Lefthook in the current Git checkout. |
 
-Install the Playwright browser once with `npm exec -- playwright install --only-shell chromium`.
+Install the Playwright browser once with `pnpm exec playwright install --only-shell chromium`.
 The test starts its own preview at `http://127.0.0.1:4174/bubble-star-game/`
 and requires port 4174 to be free. It starts a game, opens settings and
 checks that a refresh returns to the board. A failed CI smoke test saves
 the HTML report, trace and screenshot for seven days.
 
 Oxfmt follows the existing two-space, single-quote, semicolon-free style.
-`npm run format:check` checks game source and CSS, unit and browser tests,
-Node tooling, mini-game JSON and the root tool configs. `npm run format`
+`pnpm run format:check` checks game source and CSS, unit and browser tests,
+Node tooling, mini-game JSON and the root tool configs. `pnpm run format`
 rewrites the same files. The pre-commit hook formats and re-stages matching
 files. Review the staged diff after automatic fixes. CI runs full formatting,
 Lint and type checks on every PR. Oxlint distinguishes Web, WeChat, Node and
 test environments and reports obsolete disable directives.
 
-When upgrading tooling, update the lockfile with the pinned npm and run
-`npm ci` and `npm run check:ci` from a clean checkout. Protected `main`
+When upgrading tooling, update the lockfile with the pinned pnpm and run
+`pnpm install --frozen-lockfile` and `pnpm run check:ci` from a clean checkout. Protected `main`
 requires the GitHub Actions `verify` check and rebase merging through a PR.
 Maintenance responsibilities, install-script decisions and lint exceptions
 are recorded in [Engineering governance](docs/engineering-governance.md).
@@ -101,10 +105,10 @@ are recorded in [Engineering governance](docs/engineering-governance.md).
 The Mini Game build and its normal CI gate do not require WeChat credentials:
 
 ```powershell
-npm ci
-npm run test:minigame
-npm run build:minigame
-npm run verify:minigame-build
+pnpm install --frozen-lockfile
+pnpm run test:minigame
+pnpm run build:minigame
+pnpm run verify:minigame-build
 ```
 
 The generated `dist/minigame` directory contains a standalone game project.
@@ -230,9 +234,9 @@ Open the failed CI step first, then reproduce its command locally. The standard
 set is:
 
 ```powershell
-npm ci
-npm exec -- playwright install --only-shell chromium
-npm run check:ci
+pnpm install --frozen-lockfile
+pnpm exec playwright install --only-shell chromium
+pnpm run check:ci
 ```
 
 A failed CI run does not produce a trusted deployment. Fix the source problem

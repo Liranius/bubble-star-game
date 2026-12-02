@@ -3,47 +3,33 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "packageManager": "npm@11.19.0",
+  "packageManager": "pnpm@11.29.0",
   "engines": {
-    "node": ">=24.21.0 <25"
+    "node": ">=24.21.0 <25",
+    "pnpm": "11.29.0"
   },
   "devEngines": {
     "runtime": {
       "name": "node",
       "version": ">=24.21.0 <25",
       "onFail": "error"
-    },
-    "packageManager": {
-      "name": "npm",
-      "version": "11.19.0",
-      "onFail": "error"
     }
-  },
-  "allowScripts": {
-    "@parcel/watcher@2.6.0": true,
-    "@swc/core": false,
-    "core-js": false,
-    "fsevents@2.3.3": true,
-    "lefthook": false,
-    "less": false,
-    "protobufjs": false,
-    "sharp@0.33.5": true
   },
   "scripts": {
     "dev": "vite --port=5174",
     "dev:lan": "vite --host=127.0.0.1 --port=5173",
     "preview": "vite preview",
-    "format:check": "npm run format -- --check",
-    "format": "oxfmt \"{src,tests,e2e}/**/*.{ts,tsx,js,jsx,css}\" \"scripts/**/*.{js,mjs,cjs,ts}\" \"*.config.ts\" \"tsconfig*.json\" \"minigame/**/*.json\" package.json .oxfmtrc.json .oxlintrc.json lefthook.yml",
+    "format:check": "pnpm run format --check",
+    "format": "oxfmt \"{src,tests,e2e}/**/*.{ts,tsx,js,jsx,css}\" \"scripts/**/*.{js,mjs,cjs,ts}\" \"*.config.ts\" \"tsconfig*.json\" \"minigame/**/*.json\" package.json .oxfmtrc.json .oxlintrc.json lefthook.yml pnpm-workspace.yaml",
     "lint": "oxlint --deny-warnings scripts && oxlint --type-aware --deny-warnings src tests e2e vite.config.ts vite.minigame.config.ts playwright.config.ts",
     "hooks:install": "lefthook install",
     "typecheck": "tsc -b",
     "bundle:web": "vite build",
-    "build": "npm run typecheck && npm run bundle:web",
+    "build": "pnpm run typecheck && pnpm run bundle:web",
     "typecheck:minigame": "tsc -p tsconfig.minigame.json",
     "bundle:minigame": "vite build --config vite.minigame.config.ts",
     "write:minigame-config": "node --env-file-if-exists=.env.local scripts/write-minigame-config.mjs dist/minigame",
-    "build:minigame": "npm run typecheck:minigame && npm run bundle:minigame && npm run write:minigame-config",
+    "build:minigame": "pnpm run typecheck:minigame && pnpm run bundle:minigame && pnpm run write:minigame-config",
     "verify:web-build": "node scripts/verify-web-build.mjs dist",
     "verify:minigame-build": "node --env-file-if-exists=.env.local scripts/verify-minigame-build.mjs dist/minigame",
     "verify:minigame-performance": "node scripts/verify-minigame-render-performance.mjs",
@@ -57,10 +43,10 @@
     "test:minigame": "vitest run src/minigame && node --test scripts/write-minigame-config.test.mjs scripts/verify-minigame-build.test.mjs scripts/upload-minigame.test.mjs scripts/minigame-docs.test.mjs scripts/verify-minigame-render-performance.test.mjs",
     "test:watch": "vitest src tests",
     "test:tools": "node --test \"scripts/*.test.mjs\"",
-    "test:e2e": "npm run build && playwright test",
-    "check:static": "npm run format:check && npm run lint && npm run typecheck",
-    "check": "npm run check:static && npm test && npm run test:tools && npm run bundle:web && npm run verify:web-build && npm run build:minigame && npm run verify:minigame-build && npm run verify:deploy",
-    "check:ci": "npm run check && playwright test"
+    "test:e2e": "pnpm run build && playwright test",
+    "check:static": "pnpm run format:check && pnpm run lint && pnpm run typecheck",
+    "check": "pnpm run check:static && pnpm test && pnpm run test:tools && pnpm run bundle:web && pnpm run verify:web-build && pnpm run build:minigame && pnpm run verify:minigame-build && pnpm run verify:deploy",
+    "check:ci": "pnpm run check && playwright test"
   },
   "dependencies": {
     "@vitejs/plugin-react": "6.0.3",
@@ -76,20 +62,20 @@
     "@types/node": "24.13.5",
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",
-    "@vite-pwa/assets-generator": "^1.0.2",
-    "acorn": "^8.18.0",
-    "js-yaml": "^5.2.3",
+    "@vite-pwa/assets-generator": "1.0.2",
+    "acorn": "8.18.0",
+    "js-yaml": "5.2.3",
     "jsdom": "29.1.1",
     "lefthook": "2.1.14",
-    "minigame-api-typings": "^3.8.21",
-    "miniprogram-ci": "^2.1.31",
+    "minigame-api-typings": "3.8.21",
+    "miniprogram-ci": "2.1.31",
     "oxfmt": "0.68.0",
     "oxlint": "1.83.0",
     "oxlint-tsgolint": "7.0.2002",
     "typescript": "7.0.2",
     "vite": "8.1.5",
-    "vite-plugin-pwa": "^1.3.0",
+    "vite-plugin-pwa": "1.3.0",
     "vitest": "4.1.10",
-    "workbox-window": "^7.4.1"
+    "workbox-window": "7.4.1"
   }
 }
