@@ -20,7 +20,14 @@
     }
   },
   "allowScripts": {
-    "lefthook": false
+    "@parcel/watcher@2.6.0": true,
+    "@swc/core": false,
+    "core-js": false,
+    "fsevents@2.3.3": true,
+    "lefthook": false,
+    "less": false,
+    "protobufjs": false,
+    "sharp@0.33.5": true
   },
   "scripts": {
     "dev": "vite --port=5174",
