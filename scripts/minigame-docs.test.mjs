@@ -50,7 +50,12 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
   assert.deepEqual(Object.keys(workflow.on).sort(), ['pull_request', 'push'])
   assert.deepEqual(workflow.permissions, { contents: 'read' })
 
-  const steps = workflow.jobs.verify.steps
+  const gate = workflow.jobs.verify
+  assert.equal(gate.needs, 'checks')
+  assert.equal(gate.if, '${{ always() }}')
+  assert.equal(gate.steps[0].env.CHECKS_RESULT, '${{ needs.checks.result }}')
+  assert.equal(gate.steps[0].run, 'test "$CHECKS_RESULT" = success')
+  const steps = workflow.jobs.checks.steps
   const stepByName = new Map(steps.map((step) => [step.name, step]))
   assert.deepEqual(
     steps.map((step) => step.name),
