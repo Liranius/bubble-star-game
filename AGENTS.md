@@ -1,8 +1,8 @@
 # Project workflow
 
-Use the Node version in `.node-version` and npm version in `package.json`.
-Install with `npm ci`. Run `npm run check:static` for quick feedback and
-`npm run check:ci` for changes affecting the game, build or toolchain.
+Use the Node version in `.node-version` and pnpm version in `package.json`.
+Install with `pnpm install --frozen-lockfile`. Run `pnpm run check:static` for quick feedback and
+`pnpm run check:ci` for changes affecting the game, build or toolchain.
 Browser setup and formatting scope are in the README under Engineering checks.
 
 Record deferred fixes near their source with a `TODO:` explaining the impact
