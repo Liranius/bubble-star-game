@@ -48,7 +48,7 @@ Web/PWA 和微信小游戏共同使用 `pnpm-lock.yaml`。`package.json` 固定 
 | Oxfmt 覆盖 | **部分覆盖。** CI 的文件清单包括游戏源码、工具脚本及部分配置。仓库 Markdown 和三个 GitHub 工作流没有进入格式门禁，基线将 Markdown 最终格式交给 Oxfmt。 | 此次对 65 个已跟踪 Markdown 和 3 个工作流执行只读检查，有 34 个 Markdown 报格式差异。TODO: 确定自维护文档与历史计划的边界，并在 CI 中落实所选范围。 |
 | Lefthook | **采用混合策略。** 暂存文件按配置触发格式修复并重新暂存；匹配的代码或 JSON 变更触发全项目只读 Lint。基线推荐暂存格式和 Lint 都自动修复，也允许全量只读。 | 跨文件类型感知分析保留全量范围。实测部分暂存仅提交已暂存内容，未暂存行保留；重命名、删除、仅 Markdown 提交均通过。调整匹配模式或工具时复验。 |
 | Node 版本 | CI 和 fnm 读取 `.node-version` 的 24.21.0，本地执行按 `>=24.21.0 <25` 拦截，24.22.2 可执行。React 样板另用 `check:env` 要求精确相等。 | 本项目采用规范允许的兼容范围。若出现补丁版本差异导致的构建问题，复查是否收紧本地约束。 |
-| 误用包管理器 | CI 只调用固定版本 pnpm，本地没有样板 `check:env` 中的包管理器身份校验。在采用相同声明的隔离副本中，npm 11.19.0 可以运行脚本，也可以生成 `package-lock.json`。 | 若将 `engines.pnpm` 改成与 `packageManager` 冲突的值，pnpm 12 会拒绝安装，但 `run` 和 `exec` 仍能执行。两处版本声明需要同步维护；当前约束无法阻止开发者误用 npm。 |
+| 包管理器身份 | `devEngines.packageManager` 令随项目 Node 提供的 npm 在安装或运行脚本前报错；pnpm 按 `pmOnFail: download` 选择精确版本。CI 核对三处版本声明和锁文件，并检查有无 npm 锁文件。 | 在隔离副本验证 npm 11.19.0 无法执行脚本或生成锁文件，pnpm 可以执行。更换 Node 或 pnpm 时复验。 |
 | Lint 警告 | `package.json` 为两组 Oxlint 检查都传入 `--deny-warnings`。这与 React 样板一致，比通用规范的本地默认策略更严。 | 仅警告也会阻止本地提交和 CI。审查具体规则及误报时一并复查，上文列有按文件设置的例外。 |
 | 工具与框架版本 | TypeScript、Oxlint、类型感知引擎、Oxfmt、Lefthook、Playwright 与样板同版。迁移保留 React / React DOM 19.2.7、Vite 8.1.5、React 插件 6.0.3、Vitest 4.1.10；样板分别为 19.3.0、8.3.0、6.1.1、5.0.1，React 类型包也有差异。 | 迁移包管理器时隔离依赖升级。按漏洞分诊结果、支持周期和业务需求评估后续版本，Vitest 跨主版本单独验证。 |
 | 审查与扫描 | 保护 `main` 的 GitHub Actions `verify` 必须成功、分支须最新，审批人数为 0。GitHub 秘密扫描和推送保护已启用。CodeQL 默认设置未配置，仓库也没有 CodeQL 工作流。 | 独立审批的条件见上文。秘密扫描与依赖漏洞告警各有自己的开关。SAST 为按需能力，有明确覆盖要求时复查。 |

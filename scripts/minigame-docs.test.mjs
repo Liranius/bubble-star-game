@@ -369,3 +369,17 @@ test('declares the YAML parser directly with locked version and integrity', asyn
     'sha512-n+mUVyUX5bVv7G/G2zyIHOhdxfuU1dY2NOFzTQUWiMUbFss8b57NFlgCCaggU78wSw5KVS9cllzeLyzyR+n5nw==',
   )
 })
+
+test('pins the same pnpm for the launcher, project commands, install and lockfile', async () => {
+  const manifest = JSON.parse(await readRepositoryFile('package.json'))
+  const version = manifest.engines.pnpm
+  assert.match(version, /^\d+\.\d+\.\d+$/)
+  assert.equal(manifest.packageManager, `pnpm@${version}`)
+  assert.deepEqual(manifest.devEngines.packageManager, { name: 'pnpm', version, onFail: 'error' })
+  const documents = loadAll(await readRepositoryFile('pnpm-lock.yaml'), { schema: CORE_SCHEMA })
+  const manager = documents.find((doc) => doc.importers?.['.']?.packageManagerDependencies)
+  assert.equal(manager?.importers['.'].packageManagerDependencies.pnpm.version, version)
+  for (const name of ['package-lock.json', 'npm-shrinkwrap.json']) {
+    await assert.rejects(access(new URL(name, repositoryRoot)), { code: 'ENOENT' })
+  }
+})
