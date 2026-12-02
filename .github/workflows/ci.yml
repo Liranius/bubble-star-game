@@ -24,31 +24,34 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
-          cache: npm
+          package-manager-cache: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
 
       - name: Install dependencies
-        run: |
-          npm install --global "$(node -p "require('./package.json').packageManager")"
-          npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Check format, lint and types
-        run: npm run check:static
+        run: pnpm run check:static
 
       - name: Test source and release tooling
         run: |
-          npm test
-          npm run test:tools
+          pnpm test
+          pnpm run test:tools
 
       - name: Build and verify web output
         run: |
-          npm run bundle:web
-          npm run verify:web-build
+          pnpm run bundle:web
+          pnpm run verify:web-build
 
       - name: Smoke test the production game
         id: smoke
         run: |
-          npm exec -- playwright install --with-deps --only-shell chromium
-          npm exec -- playwright test
+          pnpm exec playwright install --with-deps --only-shell chromium
+          pnpm exec playwright test
 
       - name: Save browser failure report
         if: failure() && steps.smoke.outcome == 'failure'
@@ -68,17 +71,17 @@ jobs:
         env:
           RELEASE_SHA: ${{ github.sha }}
         run: |
-          npm run build:release
+          pnpm run build:release
           node scripts/verify-release.mjs .artifacts/release "$RELEASE_SHA"
 
       - name: Build and verify mini game output
         run: |
-          npm run build:minigame
-          npm run verify:minigame-build
+          pnpm run build:minigame
+          pnpm run verify:minigame-build
 
       - name: Verify deployment infrastructure
         run: |
-          npm run verify:deploy
+          pnpm run verify:deploy
           bash -n infra/deploy/deploy.sh
           bash -n infra/deploy/server-bootstrap.sh
           bash -n infra/deploy/remote-apply.sh

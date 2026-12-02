@@ -17,7 +17,7 @@
 安装依赖后，启动 PWA：
 
 ```powershell
-npm run dev
+pnpm run dev
 ```
 
 浏览器开发者工具中分别使用 `390 × 844` 和 `375 × 667` 的视口。依次进入首页、游戏中、设置和游戏结束状态，并为每个状态截图。
@@ -25,8 +25,8 @@ npm run dev
 构建并验证微信小游戏：
 
 ```powershell
-npm run build:minigame
-npm run verify:minigame-build
+pnpm run build:minigame
+pnpm run verify:minigame-build
 ```
 
 未向当前进程提供 `WECHAT_MINIGAME_APP_ID` 时，构建会生成仅供无凭据结构验证的 `touristappid` 配置。使用正式账号验收时，应按[微信小游戏发布操作手册](wechat-minigame-release.md)向构建进程提供 AppID；不要在截图、验收记录或提交中写出真实值。

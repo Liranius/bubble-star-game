@@ -42,6 +42,23 @@ function collectStrings(value, strings = []) {
   return strings
 }
 
+test('CI and manual upload use the pinned project pnpm and frozen lockfile', async () => {
+  for (const [path, job] of [
+    ['.github/workflows/ci.yml', 'checks'],
+    ['.github/workflows/upload-minigame.yml', 'upload'],
+  ]) {
+    const workflow = load(await readRepositoryFile(path), { schema: CORE_SCHEMA })
+    const steps = workflow.jobs[job].steps
+    const setup = steps.find((step) => step.name === 'Set up pnpm')
+    assert.match(setup.uses, /^pnpm\/action-setup@[a-f0-9]{40}$/)
+    assert.deepEqual(setup.with, { cache: true })
+    assert.equal(
+      steps.find((step) => step.name === 'Install dependencies').run,
+      'pnpm install --frozen-lockfile',
+    )
+  }
+})
+
 test('normal CI runs the credential-free mini-game gate after Web verification', async () => {
   const source = await readRepositoryFile('.github/workflows/ci.yml')
   const workflow = load(source, { schema: CORE_SCHEMA })
@@ -62,6 +79,7 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
     [
       'Check out repository',
       'Set up Node.js',
+      'Set up pnpm',
       'Install dependencies',
       'Check format, lint and types',
       'Test source and release tooling',
@@ -75,32 +93,32 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
     ],
   )
   assert.deepEqual(shellCommands(stepByName.get('Test source and release tooling')?.run), [
-    'npm test',
-    'npm run test:tools',
+    'pnpm test',
+    'pnpm run test:tools',
   ])
   assert.deepEqual(shellCommands(stepByName.get('Build and verify web output')?.run), [
-    'npm run bundle:web',
-    'npm run verify:web-build',
+    'pnpm run bundle:web',
+    'pnpm run verify:web-build',
   ])
   assert.deepEqual(shellCommands(stepByName.get('Build and verify mini game output')?.run), [
-    'npm run build:minigame',
-    'npm run verify:minigame-build',
+    'pnpm run build:minigame',
+    'pnpm run verify:minigame-build',
   ])
   assert.equal(stepByName.get('Build and verify mini game output')?.env, undefined)
   assert.deepEqual(stepByName.get('Build verified release')?.env, {
     RELEASE_SHA: '${{ github.sha }}',
   })
   assert.deepEqual(shellCommands(stepByName.get('Build verified release')?.run), [
-    'npm run build:release',
+    'pnpm run build:release',
     'node scripts/verify-release.mjs .artifacts/release "$RELEASE_SHA"',
   ])
 
   const orderedGates = [
-    ['Build and verify web output', 'npm run verify:web-build'],
-    ['Build verified release', 'npm run build:release'],
-    ['Build and verify mini game output', 'npm run build:minigame'],
-    ['Build and verify mini game output', 'npm run verify:minigame-build'],
-    ['Verify deployment infrastructure', 'npm run verify:deploy'],
+    ['Build and verify web output', 'pnpm run verify:web-build'],
+    ['Build verified release', 'pnpm run build:release'],
+    ['Build and verify mini game output', 'pnpm run build:minigame'],
+    ['Build and verify mini game output', 'pnpm run verify:minigame-build'],
+    ['Verify deployment infrastructure', 'pnpm run verify:deploy'],
   ]
   let previousStepIndex = -1
   let previousCommandIndex = -1
@@ -184,10 +202,10 @@ test('README provides a credential-free mini-game quick start without changing W
   const quickStart = markdownSection(readme, 'WeChat Mini Game quick start')
 
   for (const command of [
-    'npm ci',
-    'npm run test:minigame',
-    'npm run build:minigame',
-    'npm run verify:minigame-build',
+    'pnpm install --frozen-lockfile',
+    'pnpm run test:minigame',
+    'pnpm run build:minigame',
+    'pnpm run verify:minigame-build',
   ]) {
     assert.match(quickStart, new RegExp(`^${command.replaceAll(':', '\\:')}$`, 'm'))
   }
@@ -198,8 +216,8 @@ test('README provides a credential-free mini-game quick start without changing W
   assert.match(quickStart, /\[.*release guide.*\]\(docs\/wechat-minigame-release\.md\)/i)
 
   const localDevelopment = markdownSection(readme, 'Local development')
-  assert.match(localDevelopment, /^npm run build$/m)
-  assert.match(localDevelopment, /^npm run verify:web-build$/m)
+  assert.match(localDevelopment, /^pnpm run build$/m)
+  assert.match(localDevelopment, /^pnpm run verify:web-build$/m)
 })
 
 test('Chinese runbook covers the complete credential-safe operator path in order', async () => {
@@ -231,8 +249,8 @@ test('Chinese runbook covers the complete credential-safe operator path in order
 
   const localSection = markdownSection(guide, headings[2])
   assert.match(localSection, /WECHAT_MINIGAME_APP_ID/)
-  assert.match(localSection, /^npm run build:minigame$/m)
-  assert.match(localSection, /^npm run verify:minigame-build$/m)
+  assert.match(localSection, /^pnpm run build:minigame$/m)
+  assert.match(localSection, /^pnpm run verify:minigame-build$/m)
   assert.match(localSection, /AppID.*`dist\/minigame\/project\.config\.json`/s)
 
   const importSection = markdownSection(guide, headings[3])
@@ -335,17 +353,12 @@ test('test:minigame aggregates every mini-game source and Node tool test', async
 
 test('declares the YAML parser directly with locked version and integrity', async () => {
   const packageJson = JSON.parse(await readRepositoryFile('package.json'))
-  const packageLock = JSON.parse(await readRepositoryFile('package-lock.json'))
-
-  assert.equal(packageJson.devDependencies['js-yaml'], '^5.2.3')
-  assert.equal(packageLock.packages[''].devDependencies['js-yaml'], '^5.2.3')
-  assert.equal(packageLock.packages['node_modules/js-yaml'].version, '5.2.3')
+  const lock = load(await readRepositoryFile('pnpm-lock.yaml'), { schema: CORE_SCHEMA })
+  const parser = lock.importers['.'].devDependencies['js-yaml']
+  assert.equal(packageJson.devDependencies['js-yaml'], '5.2.3')
+  assert.deepEqual(parser, { specifier: '5.2.3', version: '5.2.3' })
   assert.equal(
-    packageLock.packages['node_modules/js-yaml'].resolved,
-    'https://registry.npmjs.org/js-yaml/-/js-yaml-5.2.3.tgz',
-  )
-  assert.equal(
-    packageLock.packages['node_modules/js-yaml'].integrity,
+    lock.packages[`js-yaml@${parser.version}`].resolution.integrity,
     'sha512-n+mUVyUX5bVv7G/G2zyIHOhdxfuU1dY2NOFzTQUWiMUbFss8b57NFlgCCaggU78wSw5KVS9cllzeLyzyR+n5nw==',
   )
 })
