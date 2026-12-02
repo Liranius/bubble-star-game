@@ -3,19 +3,15 @@ name: Upload WeChat Mini Game
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: Development version in X.Y.Z format
-        required: true
-        type: string
       description:
-        description: Development version description (1-100 characters)
-        required: true
+        description: Optional release note appended to the CI attribution (up to 77 characters)
+        required: false
         type: string
       robot:
         description: WeChat CI robot number
         required: true
         type: choice
-        default: '1'
+        default: '2'
         options:
           - '1'
           - '2'
@@ -62,6 +58,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       artifact_id: ${{ steps.artifact.outputs.artifact-id }}
+      version: ${{ steps.release.outputs.version }}
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -73,6 +70,13 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+
+      - name: Set development version
+        id: release
+        shell: bash
+        run: |
+          series=$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')")
+          printf 'version=%s.%s\n' "$series" "$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -100,6 +104,7 @@ jobs:
 
   upload:
     needs: build
+    name: Upload ${{ needs.build.outputs.version }} (CI robot ${{ inputs.robot }})
     if: github.ref == 'refs/heads/main'
     environment: wechat-upload
     runs-on: ubuntu-latest
@@ -158,8 +163,8 @@ jobs:
         env:
           WECHAT_MINIGAME_APP_ID: ${{ secrets.WECHAT_MINIGAME_APP_ID }}
           WECHAT_MINIGAME_PRIVATE_KEY: ${{ secrets.WECHAT_MINIGAME_PRIVATE_KEY }}
-          WECHAT_MINIGAME_VERSION: ${{ inputs.version }}
-          WECHAT_MINIGAME_DESCRIPTION: ${{ inputs.description }}
+          WECHAT_MINIGAME_VERSION: ${{ needs.build.outputs.version }}
+          WECHAT_MINIGAME_DESCRIPTION: 上传者：CI（GitHub Actions） ${{ inputs.description }}
           WECHAT_MINIGAME_ROBOT: ${{ inputs.robot }}
         run: |
           set -eu

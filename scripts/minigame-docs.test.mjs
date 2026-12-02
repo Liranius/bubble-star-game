@@ -303,7 +303,9 @@ test('Chinese runbook covers the complete credential-safe operator path in order
   const uploadSection = markdownSection(guide, headings[6])
   assert.match(uploadSection, /“Upload WeChat Mini Game”/)
   assert.match(uploadSection, /`X\.Y\.Z`/)
-  assert.match(uploadSection, /1–100/)
+  assert.match(uploadSection, /GITHUB_RUN_NUMBER/)
+  assert.match(uploadSection, /上传者：CI（GitHub Actions）/)
+  assert.match(uploadSection, /默认使用机器人 2/)
   assert.match(uploadSection, /1–30/)
   assert.match(uploadSection, /开发版本/)
 
