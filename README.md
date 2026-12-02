@@ -23,7 +23,7 @@ The planned, fixed production URL (after the first successful deployment) is:
 ## Local development
 
 CI reads Node.js from `.node-version` and pnpm from `packageManager` in
-`package.json`. With fnm installed, initialize the PowerShell session and run
+`package.json`. Install fnm using its [installation guide](https://github.com/Schniz/fnm#installation), initialize the PowerShell session and run
 these commands from the repository root. The npm command installs pnpm once
 for the selected Node version.
 
@@ -31,7 +31,7 @@ for the selected Node version.
 fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression
 fnm install
 fnm use
-npm install --global pnpm@11.29.0
+npm install --global pnpm@12.25.1
 pnpm --version
 pnpm install --frozen-lockfile
 ```
@@ -90,8 +90,10 @@ Oxfmt follows the existing two-space, single-quote, semicolon-free style.
 `pnpm run format:check` checks game source and CSS, unit and browser tests,
 Node tooling, mini-game JSON and the root tool configs. `pnpm run format`
 rewrites the same files. The pre-commit hook formats and re-stages matching
-files. Review the staged diff after automatic fixes. CI runs full formatting,
-Lint and type checks on every PR. Oxlint distinguishes Web, WeChat, Node and
+files. A matching code or JSON change also triggers project-wide read-only
+Lint. Review the staged diff after automatic fixes. CI runs format checks on
+the listed paths, Lint and type checks on every PR. Markdown and GitHub
+workflow YAML are outside the format check. Oxlint distinguishes Web, WeChat, Node and
 test environments and reports obsolete disable directives.
 
 When upgrading tooling, update the lockfile with the pinned pnpm and run
