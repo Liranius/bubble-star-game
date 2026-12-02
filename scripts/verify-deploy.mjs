@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 
 const args = process.argv.slice(2)
 const infraOnly = args.length === 1 && args[0] === '--infra-only'
@@ -184,6 +184,24 @@ if (spaLocation.includes('max-age=31536000')) {
 }
 
 if (!infraOnly) {
+  const { CORE_SCHEMA, load } = await import('js-yaml')
+  const workflowDirectory = new URL('../.github/workflows/', import.meta.url)
+  for (const filename of await readdir(workflowDirectory)) {
+    if (!/\.ya?ml$/.test(filename)) continue
+    const workflow = load(await readFile(new URL(filename, workflowDirectory), 'utf8'), {
+      schema: CORE_SCHEMA,
+    })
+    for (const [name, job] of Object.entries(workflow.jobs)) {
+      for (const { uses } of [job, ...(job.steps ?? [])]) {
+        if (!uses || uses.startsWith('./')) continue
+        if (!/^[\w.-]+\/[\w./-]+@[a-f0-9]{40}$/.test(uses)) {
+          throw new Error(
+            `${filename} (${name}): external action must use a full commit SHA: ${uses}`,
+          )
+        }
+      }
+    }
+  }
   const [ci, deployWorkflow] = await Promise.all([
     readRequired('../.github/workflows/ci.yml', 'CI workflow'),
     readRequired('../.github/workflows/deploy.yml', 'deploy workflow'),
@@ -195,8 +213,8 @@ if (!infraOnly) {
     [ciExecutable, 'pull_request:', 'pull request CI trigger'],
     [ciExecutable, 'group: ci-${{ github.ref }}', 'CI concurrency group'],
     [ciExecutable, 'cancel-in-progress: true', 'stale CI cancellation'],
-    [ciExecutable, 'actions/checkout@v6', 'CI checkout action'],
-    [ciExecutable, 'actions/setup-node@v6', 'CI Node setup action'],
+    [ciExecutable, 'uses: actions/checkout@', 'CI checkout action'],
+    [ciExecutable, 'uses: actions/setup-node@', 'CI Node setup action'],
     [ciExecutable, 'node-version-file: .node-version', 'pinned Node version'],
     [ciExecutable, 'cache: npm', 'npm cache'],
     [ciExecutable, 'npm ci', 'frozen dependency install'],
@@ -223,7 +241,7 @@ if (!infraOnly) {
       'node scripts/verify-release.mjs .artifacts/release "$RELEASE_SHA"',
       'built release verification',
     ],
-    [ciExecutable, 'actions/upload-artifact@v7', 'release upload'],
+    [ciExecutable, 'uses: actions/upload-artifact@', 'release upload'],
     [
       ciExecutable,
       'name: bubble-star-game-release-${{ github.sha }}',
@@ -251,13 +269,13 @@ if (!infraOnly) {
       'cancel-in-progress: false',
       'non-cancelling production concurrency',
     ],
-    [deployWorkflowExecutable, 'actions/checkout@v6', 'verified checkout'],
+    [deployWorkflowExecutable, 'uses: actions/checkout@', 'verified checkout'],
     [
       deployWorkflowExecutable,
       'ref: ${{ github.event.workflow_run.head_sha }}',
       'verified commit checkout',
     ],
-    [deployWorkflowExecutable, 'actions/download-artifact@v8', 'artifact download'],
+    [deployWorkflowExecutable, 'uses: actions/download-artifact@', 'artifact download'],
     [
       deployWorkflowExecutable,
       'name: bubble-star-game-release-${{ github.event.workflow_run.head_sha }}',
@@ -332,7 +350,7 @@ if (!infraOnly) {
   }
   const uploadStep = namedWorkflowStep(ciExecutable, 'Upload verified release')
   for (const expected of [
-    'actions/upload-artifact@v7',
+    'uses: actions/upload-artifact@',
     'name: bubble-star-game-release-${{ github.sha }}',
     'path: .artifacts/release',
     'if-no-files-found: error',
@@ -360,14 +378,14 @@ if (!infraOnly) {
   }
   const checkoutStep = namedWorkflowStep(deployWorkflowExecutable, 'Check out verified commit')
   for (const expected of [
-    'actions/checkout@v6',
+    'uses: actions/checkout@',
     'ref: ${{ github.event.workflow_run.head_sha }}',
   ]) {
     requireText(checkoutStep, expected, `verified checkout contract ${expected}`)
   }
   const downloadStep = namedWorkflowStep(deployWorkflowExecutable, 'Download verified release')
   for (const expected of [
-    'actions/download-artifact@v8',
+    'uses: actions/download-artifact@',
     'name: bubble-star-game-release-${{ github.event.workflow_run.head_sha }}',
     'run-id: ${{ github.event.workflow_run.id }}',
     'github-token: ${{ github.token }}',
