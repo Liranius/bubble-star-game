@@ -2,6 +2,8 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["eslint", "typescript", "react"],
   "categories": { "correctness": "error" },
+  "env": { "browser": false, "node": false },
+  "options": { "reportUnusedDisableDirectives": "error" },
   "rules": {
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
@@ -9,13 +11,62 @@
   },
   "overrides": [
     {
+      "files": ["src/**/*.{ts,tsx}"],
+      "env": { "browser": true },
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          "process",
+          "Buffer",
+          "require",
+          "__dirname",
+          "__filename",
+          "module"
+        ]
+      }
+    },
+    {
+      "files": ["src/minigame/**/*.ts"],
+      "env": { "browser": false, "node": false },
+      "globals": {
+        "wx": "readonly",
+        "requestAnimationFrame": "readonly",
+        "cancelAnimationFrame": "readonly",
+        "console": "readonly"
+      },
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          "window",
+          "document",
+          "localStorage",
+          "navigator",
+          "process",
+          "Buffer",
+          "require",
+          "__dirname",
+          "__filename",
+          "module"
+        ]
+      }
+    },
+    {
+      "files": ["*.config.ts", "tests/**/*.ts", "e2e/**/*.ts"],
+      "env": { "node": true }
+    },
+    {
+      "files": ["*.config.ts"],
+      "rules": { "no-restricted-globals": ["error", "window", "document", "localStorage"] }
+    },
+    {
       "files": ["scripts/**/*.mjs"],
       "plugins": ["eslint"],
       "env": { "node": true }
     },
     {
       "files": ["**/*.test.ts", "**/*.test.tsx"],
-      "rules": { "typescript/unbound-method": "off" }
+      "env": { "node": true, "browser": true },
+      "rules": { "typescript/unbound-method": "off", "no-restricted-globals": "off" }
     },
     {
       "files": ["src/components/PipePreview.tsx", "src/hooks/usePhoneLandscape.ts"],
