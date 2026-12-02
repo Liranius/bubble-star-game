@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { writeSync } from 'node:fs'
 import { lstat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -14,6 +15,24 @@ let activeUploadLogContexts = 0
 let uploadConsoleGates
 
 class SafeUploadError extends Error {}
+
+function uploadFailure(cause) {
+  const details = []
+  const message = cause instanceof Error && typeof cause.message === 'string' ? cause.message : ''
+  const providerCode = message.match(/\berrcode["']?\s*:\s*["']?(-?\d{1,6})\b/i)?.[1]
+  if (providerCode) details.push(`WeChat ${providerCode}`)
+  if (Number.isInteger(cause?.code) && cause.code > 0 && cause.code < 100000) {
+    details.push(`SDK ${cause.code}`)
+  }
+  if (/invalid ip\b|ip[^\n]{0,30}(?:white\s?list|allowlist|白名单)/i.test(message)) {
+    details.push('IP allowlist')
+  } else if (/_lruCache is not a constructor/.test(message)) {
+    details.push('compiler dependency lru-cache')
+  }
+  return new SafeUploadError(
+    'WeChat Mini Game upload failed' + (details.length ? ` (${details.join(', ')})` : ''),
+  )
+}
 
 function installUploadConsoleBoundary() {
   if (activeUploadLogContexts === 0) {
@@ -213,8 +232,8 @@ export async function uploadMiniGame({ ci, env, projectPath, logger = console })
         onProgressUpdate: (update) => writeSafeProgress(logger, update),
       }),
     )
-  } catch {
-    throw new SafeUploadError('WeChat Mini Game upload failed')
+  } catch (error) {
+    throw uploadFailure(error)
   }
 }
 
@@ -232,9 +251,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     })
     console.log('uploaded WeChat Mini Game development build')
   } catch (error) {
-    console.error(
-      error instanceof SafeUploadError ? error.message : 'WeChat Mini Game upload failed',
-    )
-    process.exitCode = 1
+    const message =
+      error instanceof SafeUploadError ? error.message : 'WeChat Mini Game upload failed'
+    // SDK workers can keep the CLI alive after rejection and delay the runner's key cleanup.
+    writeSync(2, message + '\n')
+    process.exit(1)
   }
 }

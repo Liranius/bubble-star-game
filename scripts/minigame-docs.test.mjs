@@ -56,7 +56,7 @@ test('CI and manual upload use the pinned project pnpm and frozen lockfile', asy
     assert.equal(
       steps.find((step) => step.name === 'Install dependencies').run,
       job === 'upload'
-        ? 'pnpm install --frozen-lockfile --ignore-scripts'
+        ? 'pnpm --config.node-linker=hoisted install --frozen-lockfile --ignore-scripts'
         : 'pnpm install --frozen-lockfile',
     )
   }
@@ -92,6 +92,7 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
       'Save browser failure report',
       'Build verified release',
       'Build and verify mini game output',
+      'Compile the verified game with the WeChat SDK',
       'Verify deployment infrastructure',
       'Upload verified release',
     ],
@@ -126,6 +127,14 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
     ['Build verified release', 'pnpm run build:release'],
     ['Build and verify mini game output', 'pnpm run build:minigame'],
     ['Build and verify mini game output', 'pnpm run verify:minigame-build'],
+    [
+      'Compile the verified game with the WeChat SDK',
+      'pnpm --config.node-linker=hoisted install --frozen-lockfile --ignore-scripts',
+    ],
+    [
+      'Compile the verified game with the WeChat SDK',
+      'node verify-wechat-compiler.mjs "$GITHUB_WORKSPACE/dist/minigame"',
+    ],
     ['Verify deployment infrastructure', 'pnpm run verify:deploy'],
   ]
   let previousStepIndex = -1

@@ -82,6 +82,15 @@ jobs:
           pnpm run build:minigame
           pnpm run verify:minigame-build
 
+      - name: Compile the verified game with the WeChat SDK
+        shell: bash
+        run: |
+          tools_dir="$(mktemp -d "$RUNNER_TEMP/wechat-compiler.XXXXXX")"
+          cp package.json pnpm-lock.yaml pnpm-workspace.yaml scripts/verify-wechat-compiler.mjs "$tools_dir/"
+          cd "$tools_dir"
+          pnpm --config.node-linker=hoisted install --frozen-lockfile --ignore-scripts
+          node verify-wechat-compiler.mjs "$GITHUB_WORKSPACE/dist/minigame"
+
       - name: Verify deployment infrastructure
         run: |
           pnpm run verify:deploy
