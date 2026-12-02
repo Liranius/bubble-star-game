@@ -25,7 +25,9 @@ The planned, fixed production URL (after the first successful deployment) is:
 CI reads Node.js from `.node-version` and pnpm from `packageManager` in
 `package.json`. Install fnm using its [installation guide](https://github.com/Schniz/fnm#installation), initialize the PowerShell session and run
 these commands from the repository root. The npm command installs pnpm once
-for the selected Node version.
+for the selected Node version. Use pnpm for project installs and scripts.
+The npm bundled with the supported Node version rejects these operations;
+the pnpm launcher selects the exact project version automatically.
 
 ```powershell
 fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression
