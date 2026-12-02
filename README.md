@@ -44,10 +44,11 @@ Run the local development server on port 5174:
 pnpm run dev
 ```
 
-For the repository's configured LAN address (`127.0.0.1:5173`), run:
+To test on a phone over Wi-Fi, enter this computer’s LAN address:
 
 ```powershell
-pnpm run dev:lan
+$lanAddress = Read-Host 'LAN IPv4 address'
+pnpm run dev:lan --host $lanAddress
 ```
 
 `pnpm run dev` and `pnpm run dev:lan` use Vite's root base `/`; open the root URL

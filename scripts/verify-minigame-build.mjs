@@ -122,7 +122,7 @@ function assertProjectConfig(project, expectedAppid) {
     throw new Error('invalid project config for a standalone mini-game')
   }
   if (project.appid !== expectedAppid) {
-    throw new Error(`WeChat Mini Game AppID mismatch: expected ${expectedAppid}`)
+    throw new Error('WeChat Mini Game AppID mismatch')
   }
 }
 

@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { writeMiniGameConfig } from './write-minigame-config.mjs'
 
+const sampleAppId = 'wx' + 'aB'.repeat(8)
+
 async function withTempDirectory(callback) {
   const root = await mkdtemp(join(tmpdir(), 'bubble-star-minigame-config-'))
   try {
@@ -47,11 +49,11 @@ test('injects a strictly formatted real AppID', async () => {
   await withTempDirectory(async (root) => {
     const output = join(root, 'output')
     await writeMiniGameConfig(output, {})
-    await writeMiniGameConfig(output, { appid: 'wx0123456789abcDEF' })
+    await writeMiniGameConfig(output, { appid: sampleAppId })
     const project = JSON.parse(await readFile(join(output, 'project.config.json')))
 
     assert.deepEqual(project, {
-      appid: 'wx0123456789abcDEF',
+      appid: sampleAppId,
       compileType: 'game',
       projectname: 'bubble-star-game',
       miniprogramRoot: './',
@@ -67,7 +69,7 @@ test('injects a strictly formatted real AppID', async () => {
 
 test('CLI reports a configured AppID without echoing its value', async () => {
   await withTempDirectory(async (root) => {
-    const appid = 'wx0123456789abcDEF'
+    const appid = sampleAppId
     const script = fileURLToPath(new URL('./write-minigame-config.mjs', import.meta.url))
     const result = spawnSync(process.execPath, [script, join(root, 'output')], {
       encoding: 'utf8',
@@ -101,10 +103,10 @@ test('rejects malformed non-empty AppIDs without creating partial output', async
   for (const appid of [
     'touristappid',
     'wx0123456789abcde',
-    'wx0123456789abcdef0',
+    sampleAppId + '0',
     'wx0123456789abcdeg',
-    ' wx0123456789abcdef',
-    'wx0123456789abcdef\n',
+    ' ' + sampleAppId,
+    sampleAppId + '\n',
     123,
     null,
   ]) {
@@ -166,7 +168,7 @@ test('rolls back both config files when the second publication rename fails', as
 
         await assert.rejects(
           writeMiniGameConfig(root, {
-            appid: 'wx0123456789abcdef',
+            appid: sampleAppId,
             fileSystem,
           }),
           /injected second publication failure/,
@@ -212,7 +214,7 @@ test('restores the first old config when staging the second backup fails', async
 
     await assert.rejects(
       writeMiniGameConfig(root, {
-        appid: 'wx0123456789abcdef',
+        appid: sampleAppId,
         fileSystem,
       }),
       /injected second backup failure/,
@@ -251,7 +253,7 @@ test('preserves the publication error and recoverable backup when rollback fails
     let publicationError
     await assert.rejects(
       writeMiniGameConfig(root, {
-        appid: 'wx0123456789abcdef',
+        appid: sampleAppId,
         fileSystem,
       }),
       (error) => {

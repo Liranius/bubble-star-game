@@ -221,6 +221,8 @@ export async function uploadMiniGame({ ci, env, projectPath, logger = console })
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     validateUploadOptions(process.env)
+    // TODO: Remove the Babel 6 compilation and decompress archive risks when the SDK drops
+    // these dependencies or ships fixes for the three advisories in engineering-governance.md.
     const importedCi = await import('miniprogram-ci')
     const ci = importedCi.default ?? importedCi
     await uploadMiniGame({

@@ -371,10 +371,10 @@ npm run dev:lan
 If it is occupied, run the current checkout on another LAN-only port:
 
 ```bash
-npm exec vite -- --host=127.0.0.1 --port=5175
+npm exec vite -- --host=<LAN-IP> --port=5175
 ```
 
-Expected: the current branch returns HTTP 200 on `127.0.0.1` and is not
+Expected: the current branch returns HTTP 200 on `<LAN-IP>` and is not
 bound to `0.0.0.0`.
 
 - [ ] **Step 4: Verify mobile geometry and opaque reveal in Chromium**

@@ -927,8 +927,8 @@ test('writes touristappid by default and a real injected appid when supplied', a
   await withTempDirectory(async root => {
     await writeMiniGameConfig(root, {})
     assert.equal(JSON.parse(await readFile(join(root, 'project.config.json'))).appid, 'touristappid')
-    await writeMiniGameConfig(root, { appid: 'wx0123456789abcdef' })
-    assert.equal(JSON.parse(await readFile(join(root, 'project.config.json'))).appid, 'wx0123456789abcdef')
+    await writeMiniGameConfig(root, { appid: 'wx' + 'ab'.repeat(8) })
+    assert.equal(JSON.parse(await readFile(join(root, 'project.config.json'))).appid, 'wx' + 'ab'.repeat(8))
   })
 })
 
@@ -1050,7 +1050,7 @@ test('validates and forwards a miniGame upload', async () => {
     ci,
     projectPath: '/artifact',
     env: {
-      WECHAT_MINIGAME_APP_ID: 'wx0123456789abcdef',
+      WECHAT_MINIGAME_APP_ID: 'wx' + 'ab'.repeat(8),
       WECHAT_MINIGAME_PRIVATE_KEY_PATH: '/tmp/key',
       WECHAT_MINIGAME_VERSION: '1.2.3',
       WECHAT_MINIGAME_DESCRIPTION: '微信首版',

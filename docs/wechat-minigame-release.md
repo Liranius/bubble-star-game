@@ -25,12 +25,12 @@
 
 ```powershell
 pnpm install --frozen-lockfile
-$env:WECHAT_MINIGAME_APP_ID = 'wx0123456789abcdef'
+$env:WECHAT_MINIGAME_APP_ID = Read-Host '微信小游戏 AppID'
 pnpm run build:minigame
 pnpm run verify:minigame-build
 ```
 
-用实际账号的 AppID 替换示例值。构建脚本把 AppID 注入 `dist/minigame/project.config.json`，验证脚本会检查 AppID、三文件边界、纵向配置、独立 IIFE 和 4 MiB 上限。
+在提示符中输入实际账号的 AppID。构建脚本把 AppID 注入 `dist/minigame/project.config.json`，验证脚本会检查 AppID、三文件边界、纵向配置、独立 IIFE 和 4 MiB 上限。
 
 私钥不参与本地构建，不要把私钥文件放入仓库、`dist/minigame` 或其他构建目录。结束后可用 `Remove-Item Env:WECHAT_MINIGAME_APP_ID` 清除当前 PowerShell 会话变量。
 
@@ -55,14 +55,14 @@ pnpm run verify:minigame-build
 
 ## 6. 配置 GitHub Actions Secrets
 
-在 GitHub 仓库的 Actions Secrets 中配置以下两个精确名称：
+在仓库 Settings → Environments 创建 `wechat-upload`，部署规则只允许分支 `main`，不添加 tag 规则。在这个 Environment 的 Secrets 中配置两项：
 
-- `WECHAT_MINIGAME_APP_ID`：已注册微信小游戏的真实 AppID。
-- `WECHAT_MINIGAME_PRIVATE_KEY`：下载的代码上传私钥文件的完整文本内容，包括开头和结尾标记；不要填私钥文件路径，也不要 Base64 编码。
+- `WECHAT_MINIGAME_APP_ID` 填入小游戏的目标 AppID。
+- `WECHAT_MINIGAME_PRIVATE_KEY` 填入完整的上传私钥内容，保留首尾标记及换行。仓库级 Actions Secrets 中应无同名副本。
 
-手动上传工作流只在运行期间把 `WECHAT_MINIGAME_PRIVATE_KEY` 的内容写入 runner 临时目录中的 `$RUNNER_TEMP/wechat-minigame-upload.key`，权限设为 `0600`，并在 `if: always()` 清理步骤中删除。这个临时文件位于仓库工作区和 `dist/minigame` 构建目录之外，不会提交到仓库，也不会进入构建产物。工作流和上传包装器不得打印 Secret 值或私钥内容。
+构建任务使用游客 AppID。任务间只传递已校验的 `dist/minigame`，保留一天。上传任务在新运行器上安装锁定依赖，按本次构建返回的 ID 下载产物，严格校验摘要，再校验游客产物、写入并复核目标 AppID。
 
-只授权需要发布的维护者触发工作流并管理 Secrets。轮换私钥时先在微信后台撤销旧密钥，再替换 GitHub Secret，不要同时长期保留多个有效副本。
+仅最后的上传步骤读取私钥，在仓库外的 `$RUNNER_TEMP` 生成随机临时文件，权限为 `0600`。SDK 只收到文件路径。步骤在成功、失败或收到终止信号时清理临时文件。轮换时更新环境级 Secret。本机私钥存放在仅当前用户可读的仓库外目录，由本地 `WECHAT_MINIGAME_PRIVATE_KEY_PATH` 指向该文件。
 
 ## 7. 上传开发版本
 
@@ -72,7 +72,7 @@ pnpm run verify:minigame-build
 - `description`：去除首尾空白后 1–100 个字符。
 - `robot`：1–30 的整数，默认 1；并行维护版本时要协调机器人编号。
 
-工作流会依次安装依赖、验证两个 Secrets、把私钥写入临时文件、运行源代码/发布工具测试、构建并验证 `dist/minigame`，最后调用 `pnpm run upload:minigame`。成功结果只是微信后台中的开发版本，不会自动设为体验版、提交审核或发布。
+从 `main` 手动运行。构建和上传分属两台临时运行器，产物摘要或目标 AppID 校验失败都会阻止调用微信 SDK。成功结果只是微信后台中的开发版本，不会自动设为体验版、提交审核或发布。
 
 这个手动上传工作流与 Web CI/部署工作流相互独立。上传失败只会使本次“Upload WeChat Mini Game”运行失败，Web 构建、既有 Web 发布和线上 Web 版本不受影响；不要通过跳过验证或手工拼装目录来重试。
 
