@@ -1,7 +1,8 @@
 pre-commit:
   jobs:
     - name: format
-      glob: '*.{js,mjs,ts,tsx}'
+      glob: ['*.{js,mjs,cjs,jsx,ts,tsx,css,json}', 'lefthook.yml']
+      exclude: 'package-lock.json'
       run: npm exec --offline -- oxfmt --write {staged_files}
       stage_fixed: true
     - name: lint
