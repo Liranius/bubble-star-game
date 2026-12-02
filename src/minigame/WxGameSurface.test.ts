@@ -64,7 +64,8 @@ const createWxMock = (pixelRatio = 3, platform = 'android') => {
     getContext: vi.fn(() => sleepingLayerContext),
   }
   const wxApi = {
-    createCanvas: vi.fn()
+    createCanvas: vi
+      .fn()
       .mockReturnValueOnce(screenCanvas)
       .mockReturnValueOnce(atlasCanvas)
       .mockReturnValueOnce(sleepingLayerCanvas),
@@ -125,16 +126,19 @@ const playingView = (surface: WxGameSurface): MiniGameView => ({
     nextStar: { color: 'gold', tier: 1 },
     previewX: 210,
     waitingStarY: 72,
-    stars: [{
-      id: 1,
-      x: 120,
-      y: 240,
-      angle: 0,
-      star: { color: 'coral', tier: 1 },
-    }],
+    stars: [
+      {
+        id: 1,
+        x: 120,
+        y: 240,
+        angle: 0,
+        star: { color: 'coral', tier: 1 },
+      },
+    ],
     particles: [],
     rings: [],
     comboFeedback: [],
+    items: { mergeCount: 0, mergeActive: false, selectedStarId: null },
     hasDanger: false,
     gameOver: false,
   },
@@ -183,7 +187,7 @@ describe('WxGameSurface', () => {
     const { raw, screenCanvas, atlasCanvas, sleepingLayerCanvas, wxApi } = createWxMock(3)
     const surface = new WxGameSurface(wxApi)
 
-    expect(raw.createCanvas.mock.results.map(result => result.value)).toEqual([
+    expect(raw.createCanvas.mock.results.map((result) => result.value)).toEqual([
       screenCanvas,
       atlasCanvas,
       sleepingLayerCanvas,
@@ -226,12 +230,14 @@ describe('WxGameSurface', () => {
     'context-throws',
     'screen-draw-image-missing',
     'screen-draw-image-throws',
-  ] as const)('falls back to direct painting when the atlas path fails: %s', failure => {
+  ] as const)('falls back to direct painting when the atlas path fails: %s', (failure) => {
     const { atlasCanvas, raw, screenCanvas, screenContext, wxApi } = createWxMock()
     raw.createCanvas.mockReset().mockReturnValueOnce(screenCanvas)
     if (failure === 'canvas-null') raw.createCanvas.mockReturnValueOnce(null as never)
     if (failure === 'canvas-throws') {
-      raw.createCanvas.mockImplementationOnce(() => { throw new Error('atlas failed') })
+      raw.createCanvas.mockImplementationOnce(() => {
+        throw new Error('atlas failed')
+      })
     }
     if (failure === 'context-null') {
       raw.createCanvas.mockReturnValueOnce({
@@ -244,14 +250,17 @@ describe('WxGameSurface', () => {
       raw.createCanvas.mockReturnValueOnce({
         width: 0,
         height: 0,
-        getContext: () => { throw new Error('atlas context failed') },
+        getContext: () => {
+          throw new Error('atlas context failed')
+        },
       } as never)
     }
     if (failure === 'screen-draw-image-missing' || failure === 'screen-draw-image-throws') {
       if (failure === 'screen-draw-image-missing') screenContext.drawImage = undefined
-      else vi.mocked(screenContext.drawImage!).mockImplementationOnce(() => {
-        throw new Error('screen draw failed')
-      })
+      else
+        vi.mocked(screenContext.drawImage!).mockImplementationOnce(() => {
+          throw new Error('screen draw failed')
+        })
       raw.createCanvas.mockReturnValueOnce(atlasCanvas)
     }
     const drawComplete = vi.spyOn(directBubbleStarPainter, 'drawComplete')
@@ -295,30 +304,39 @@ describe('WxGameSurface', () => {
 
   it.each(['canvas', 'canvas-throws', 'context', 'context-throws'] as const)(
     'shows one modal and throws when %s is unavailable',
-    missing => {
-    const { raw, wxApi } = createWxMock()
-    raw.createCanvas.mockReset()
-    if (missing === 'canvas') raw.createCanvas.mockReturnValueOnce(undefined as never)
-    if (missing === 'canvas-throws') {
-      raw.createCanvas.mockImplementationOnce(() => { throw new Error('factory failed') })
-    }
-    if (missing === 'context') {
-      raw.createCanvas.mockReturnValueOnce({ width: 0, height: 0, getContext: () => null } as never)
-    }
-    if (missing === 'context-throws') {
-      raw.createCanvas.mockReturnValueOnce({
-        width: 0,
-        height: 0,
-        getContext: () => { throw new Error('context failed') },
-      } as never)
-    }
+    (missing) => {
+      const { raw, wxApi } = createWxMock()
+      raw.createCanvas.mockReset()
+      if (missing === 'canvas') raw.createCanvas.mockReturnValueOnce(undefined as never)
+      if (missing === 'canvas-throws') {
+        raw.createCanvas.mockImplementationOnce(() => {
+          throw new Error('factory failed')
+        })
+      }
+      if (missing === 'context') {
+        raw.createCanvas.mockReturnValueOnce({
+          width: 0,
+          height: 0,
+          getContext: () => null,
+        } as never)
+      }
+      if (missing === 'context-throws') {
+        raw.createCanvas.mockReturnValueOnce({
+          width: 0,
+          height: 0,
+          getContext: () => {
+            throw new Error('context failed')
+          },
+        } as never)
+      }
 
-    expect(() => new WxGameSurface(wxApi)).toThrow('当前微信环境无法创建游戏画布')
-    expect(raw.showModal).toHaveBeenCalledTimes(1)
-    expect(raw.showModal).toHaveBeenCalledWith({
-      title: '无法启动游戏',
-      content: '当前微信环境无法创建游戏画布。',
-      showCancel: false,
-    })
-  })
+      expect(() => new WxGameSurface(wxApi)).toThrow('当前微信环境无法创建游戏画布')
+      expect(raw.showModal).toHaveBeenCalledTimes(1)
+      expect(raw.showModal).toHaveBeenCalledWith({
+        title: '无法启动游戏',
+        content: '当前微信环境无法创建游戏画布。',
+        showCancel: false,
+      })
+    },
+  )
 })

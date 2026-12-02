@@ -7,13 +7,11 @@ import {
 import type { Canvas2D } from './canvas2d'
 import {
   EFFECT_LIFETIME_MS,
+  MERGE_ATTRACTION_MS,
   getComboFeedbackProgress,
   getSuccessorScale,
 } from './effects'
-import {
-  directBubbleStarPainter,
-  type BubbleStarPainter,
-} from './BubbleStarPainter'
+import { directBubbleStarPainter, type BubbleStarPainter } from './BubbleStarPainter'
 import { getStarTier } from './starConfig'
 
 const drawDangerLine = (context: Canvas2D, hasDanger: boolean): void => {
@@ -33,7 +31,7 @@ const drawDangerLine = (context: Canvas2D, hasDanger: boolean): void => {
 }
 
 const drawGuide = (context: Canvas2D, snapshot: BubbleStarSnapshot): void => {
-  if (snapshot.gameOver) return
+  if (snapshot.gameOver || snapshot.items.mergeActive) return
   context.save()
   context.setLineDash([5, 9])
   context.lineWidth = 1.5
@@ -46,6 +44,79 @@ const drawGuide = (context: Canvas2D, snapshot: BubbleStarSnapshot): void => {
   context.lineTo(snapshot.previewX, BUBBLE_STAR_DESIGN_HEIGHT - 12)
   context.stroke()
   context.restore()
+}
+
+const drawItemSelection = (context: Canvas2D, snapshot: BubbleStarSnapshot): void => {
+  if (!snapshot.items.mergeActive) return
+  const selected = snapshot.stars.find((star) => star.id === snapshot.items.selectedStarId)
+  context.save()
+  for (const star of snapshot.stars) {
+    if (!star.landed) continue
+    if (
+      selected &&
+      (star.star.color !== selected.star.color || star.star.tier !== selected.star.tier)
+    )
+      continue
+    const isSelected = star.id === selected?.id
+    context.strokeStyle = isSelected ? '#d24b6c' : '#238a62'
+    context.lineWidth = isSelected ? 4 : 2
+    context.setLineDash(isSelected ? [] : [5, 4])
+    context.beginPath()
+    context.arc(star.x, star.y, getStarTier(star.star.tier).radius + 5, 0, Math.PI * 2)
+    context.stroke()
+    if (isSelected) {
+      context.fillStyle = '#d24b6c'
+      context.beginPath()
+      context.arc(star.x, star.y - getStarTier(star.star.tier).radius, 10, 0, Math.PI * 2)
+      context.fill()
+      context.fillStyle = '#fff'
+      context.font = 'bold 12px sans-serif'
+      context.textAlign = 'center'
+      context.textBaseline = 'middle'
+      context.fillText('1', star.x, star.y - getStarTier(star.star.tier).radius)
+    }
+  }
+  context.restore()
+}
+
+const drawMergeAttractions = (
+  context: Canvas2D,
+  snapshot: BubbleStarSnapshot,
+  painter: BubbleStarPainter,
+): void => {
+  if (!snapshot.mergeAttractions) return
+  for (const { from, to, star, mode, bornAt } of snapshot.mergeAttractions) {
+    const progress = (snapshot.now - bornAt) / MERGE_ATTRACTION_MS
+    if (progress < 0 || progress >= 1) continue
+
+    // For a clear, both bodies are already gone. Keep the receiving bubble visible until impact.
+    if (mode === 'clear') painter.drawComplete(context, to.x, to.y, star, to.angle)
+    const dx = to.x - from.x
+    const dy = to.y - from.y
+    const travel = progress * progress
+    const scale = 1 - 0.45 * travel
+    if (progress > 0.15) {
+      const trail = (progress - 0.1) ** 2
+      painter.drawComplete(
+        context,
+        from.x + dx * trail,
+        from.y + dy * trail,
+        star,
+        from.angle,
+        0.18,
+        scale,
+      )
+    }
+    painter.drawComplete(
+      context,
+      from.x + dx * travel,
+      from.y + dy * travel,
+      star,
+      from.angle,
+      1,
+      scale,
+    )
+  }
 }
 
 const drawEffects = (context: Canvas2D, snapshot: BubbleStarSnapshot): void => {
@@ -126,41 +197,24 @@ export const drawBubbleStarBoard = (
   drawDangerLine(context, snapshot.hasDanger)
   drawGuide(context, snapshot)
 
-  const renderStars = snapshot.stars.map(star => ({
+  const renderStars = snapshot.stars.map((star) => ({
     ...star,
-    renderScale: star.scaleStartedAt === undefined
-      ? 1
-      : getSuccessorScale(star.scaleStartedAt, snapshot.now),
+    renderScale:
+      star.scaleStartedAt === undefined ? 1 : getSuccessorScale(star.scaleStartedAt, snapshot.now),
   }))
 
   if (painter.drawBoardStars) {
     painter.drawBoardStars(context, renderStars)
   } else if (painter.drawsCompleteStarsInOnePass === true) {
     for (const star of renderStars) {
-      painter.drawComplete(
-        context,
-        star.x,
-        star.y,
-        star.star,
-        star.angle,
-        1,
-        star.renderScale,
-      )
+      painter.drawComplete(context, star.x, star.y, star.star, star.angle, 1, star.renderScale)
     }
   } else {
     for (const star of renderStars) {
       painter.drawGlow(context, star.x, star.y, star.star, 1, star.renderScale)
     }
     for (const star of renderStars) {
-      painter.drawEntity(
-        context,
-        star.x,
-        star.y,
-        star.star,
-        star.angle,
-        1,
-        star.renderScale,
-      )
+      painter.drawEntity(context, star.x, star.y, star.star, star.angle, 1, star.renderScale)
     }
   }
 
@@ -175,6 +229,8 @@ export const drawBubbleStarBoard = (
     )
   }
 
+  drawMergeAttractions(context, snapshot, painter)
   drawEffects(context, snapshot)
   drawComboFeedback(context, snapshot)
+  drawItemSelection(context, snapshot)
 }

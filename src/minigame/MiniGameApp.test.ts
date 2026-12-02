@@ -29,6 +29,7 @@ const layout: MiniGameLayout = {
   swapButton: rect(130, 80, 140, 100),
   utilityBar: rect(0, 756, 400, 44),
   settingsButton: rect(350, 90, 50, 50),
+  mergeItemButton: rect(0, 756, 44, 44),
   homeCard: rect(40, 180, 320, 400),
   homeSettingsButton: rect(70, 410, 260, 50),
   startButton: rect(100, 500, 200, 60),
@@ -59,6 +60,7 @@ const snapshot = (): BubbleStarSnapshot => ({
   particles: [],
   rings: [],
   comboFeedback: [],
+  items: { mergeCount: 0, mergeActive: false, selectedStarId: null },
   hasDanger: false,
   gameOver: false,
 })
@@ -89,16 +91,21 @@ const createHarness = ({
   let now = 100
   let nextFrameId = 0
   const frameCallbacks = new Map<number, (now?: number) => void>()
-  const engines: Array<BubbleStarEnginePort & {
-    start: ReturnType<typeof vi.fn>
-    step: ReturnType<typeof vi.fn>
-    movePreview: ReturnType<typeof vi.fn>
-    dropAt: ReturnType<typeof vi.fn>
-    swapCurrentAndNext: ReturnType<typeof vi.fn>
-    setPreviewEnabled: ReturnType<typeof vi.fn>
-    setPaused: ReturnType<typeof vi.fn>
-    destroy: ReturnType<typeof vi.fn>
-  }> = []
+  const engines: Array<
+    BubbleStarEnginePort & {
+      start: ReturnType<typeof vi.fn>
+      step: ReturnType<typeof vi.fn>
+      movePreview: ReturnType<typeof vi.fn>
+      dropAt: ReturnType<typeof vi.fn>
+      swapCurrentAndNext: ReturnType<typeof vi.fn>
+      toggleMergeItem: ReturnType<typeof vi.fn>
+      selectMergeStarAt: ReturnType<typeof vi.fn>
+      getSnapshot: ReturnType<typeof vi.fn>
+      setPreviewEnabled: ReturnType<typeof vi.fn>
+      setPaused: ReturnType<typeof vi.fn>
+      destroy: ReturnType<typeof vi.fn>
+    }
+  > = []
   const engineEvents: BubbleStarEngineEvents[] = []
   const engineFactory = vi.fn((events: BubbleStarEngineEvents) => {
     engineEvents.push(events)
@@ -108,6 +115,8 @@ const createHarness = ({
       movePreview: vi.fn(),
       dropAt: vi.fn(() => true),
       swapCurrentAndNext: vi.fn(() => true),
+      toggleMergeItem: vi.fn(() => true),
+      selectMergeStarAt: vi.fn(() => true),
       setGravityTilt: vi.fn(() => true),
       resetGravityTilt: vi.fn(),
       setPreviewEnabled: vi.fn(),
@@ -177,6 +186,58 @@ const createHarness = ({
 }
 
 describe('MiniGameApp', () => {
+  it('routes item taps and board selection with x/y, then returns to ordinary drops', () => {
+    const harness = createHarness()
+    harness.app.start()
+    const engine = harness.engines[0]
+    const state = snapshot()
+    state.items.mergeCount = 1
+    engine.getSnapshot.mockReturnValue(state)
+    engine.toggleMergeItem.mockImplementation(() => {
+      state.items.mergeActive = !state.items.mergeActive
+      return true
+    })
+    harness.runNextFrame()
+    harness.tap(layout.mergeItemButton)
+    expect(engine.toggleMergeItem).toHaveBeenCalledOnce()
+    expect(harness.app.getView().snapshot?.items.mergeActive).toBe(true)
+    const point = touch(2, { x: 200, y: 450 })
+    harness.app.touchStart(point)
+    harness.app.touchMove(point)
+    harness.app.touchEnd(point)
+    expect(engine.selectMergeStarAt).toHaveBeenCalledExactlyOnceWith(210, 320, 100)
+    expect(engine.dropAt).not.toHaveBeenCalled()
+    expect(engine.movePreview).not.toHaveBeenCalled()
+    harness.tap(layout.mergeItemButton)
+    expect(harness.app.getView().snapshot?.items.mergeActive).toBe(false)
+    harness.tap(layout.board)
+    expect(engine.dropAt).toHaveBeenCalledOnce()
+    harness.app.destroy()
+  })
+
+  it('cancels item touch gestures on interruption and ignores a release outside the board', () => {
+    const harness = createHarness()
+    harness.app.start()
+    const engine = harness.engines[0]
+    const state = snapshot()
+    state.items = { mergeCount: 1, mergeActive: true, selectedStarId: 42 }
+    engine.getSnapshot.mockReturnValue(state)
+    harness.runNextFrame()
+    const point = touch(1, { x: 200, y: 450 })
+    harness.app.touchStart(point)
+    harness.app.touchCancel(1)
+    harness.app.touchEnd(point)
+    harness.app.touchStart(point)
+    harness.app.touchEnd({ ...point, y: 900 })
+    harness.app.touchStart(point)
+    harness.app.setHidden(true)
+    harness.app.setHidden(false)
+    harness.app.touchEnd(point)
+    expect(engine.selectMergeStarAt).not.toHaveBeenCalled()
+    expect(engine.dropAt).not.toHaveBeenCalled()
+    harness.app.destroy()
+  })
+
   it('coalesces drop and synchronous engine events into the next animation frame render', () => {
     const harness = createHarness()
     harness.app.start()
@@ -326,9 +387,11 @@ describe('MiniGameApp', () => {
     firstFrame(16)
     expect(harness.engines[0].step).toHaveBeenLastCalledWith(epoch + 16)
     expect(harness.engines[0].getSnapshot).toHaveBeenLastCalledWith(epoch + 16)
-    expect(harness.render).toHaveBeenLastCalledWith(expect.objectContaining({
-      now: epoch + 16,
-    }))
+    expect(harness.render).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        now: epoch + 16,
+      }),
+    )
 
     harness.setNow(epoch + 32)
     const secondFrame = [...harness.frameCallbacks.values()][0]
@@ -396,20 +459,23 @@ describe('MiniGameApp', () => {
   it.each([
     ['settings', () => center(layout.settingsButton), 'open-settings'],
     ['swap', () => center(layout.swapButton), 'swap'],
-  ] as const)('routes overlapping %s controls before the board as %s', (_label, point, expected) => {
-    const harness = createHarness()
-    harness.app.start()
-    const at = point()
-    harness.app.touchStart(touch(1, at))
-    harness.app.touchEnd(touch(1, at))
+  ] as const)(
+    'routes overlapping %s controls before the board as %s',
+    (_label, point, expected) => {
+      const harness = createHarness()
+      harness.app.start()
+      const at = point()
+      harness.app.touchStart(touch(1, at))
+      harness.app.touchEnd(touch(1, at))
 
-    if (expected === 'open-settings') {
-      expect(harness.app.getView().settingsOpen).toBe(true)
-    } else {
-      expect(harness.engines[0].swapCurrentAndNext).toHaveBeenCalledTimes(1)
-    }
-    expect(harness.engines[0].dropAt).not.toHaveBeenCalled()
-  })
+      if (expected === 'open-settings') {
+        expect(harness.app.getView().settingsOpen).toBe(true)
+      } else {
+        expect(harness.engines[0].swapCurrentAndNext).toHaveBeenCalledTimes(1)
+      }
+      expect(harness.engines[0].dropAt).not.toHaveBeenCalled()
+    },
+  )
 
   it('ignores a second finger and cancels the first without dropping', () => {
     const harness = createHarness()
@@ -446,10 +512,12 @@ describe('MiniGameApp', () => {
 
     expect(harness.engines[0].swapCurrentAndNext).not.toHaveBeenCalled()
     expect(harness.engineFactory).toHaveBeenCalledTimes(1)
-    expect(harness.values.get(GAME_SETTINGS_KEY)).toBe(JSON.stringify({
-      soundEnabled: false,
-      showNext: false,
-    }))
+    expect(harness.values.get(GAME_SETTINGS_KEY)).toBe(
+      JSON.stringify({
+        soundEnabled: false,
+        showNext: false,
+      }),
+    )
   })
 
   it('composes hidden and settings pauses without premature resume', () => {

@@ -3,18 +3,14 @@ import type {
   BubbleStarEnginePort,
   GameSoundEvent,
 } from '../game/BubbleStarEngine'
-import {
-  DEFAULT_GAME_SETTINGS,
-  readGameSettings,
-  writeGameSettings,
-} from '../game/gameSettings'
+import { DEFAULT_GAME_SETTINGS, readGameSettings, writeGameSettings } from '../game/gameSettings'
 import { readHighScore, recordHighScore, writeHighScore } from '../game/scoreStorage'
 import type { StarKind } from '../game/starConfig'
 import { readHasStarted, writeHasStarted } from '../game/visitStorage'
 import type { KeyValueStorage } from '../platform/keyValueStorage'
 import { createBubbleStarUiView } from '../ui/bubbleStarUiView'
 import { resolveMiniGameHit, type MiniGameHitAction, type MiniGameScreen } from './hitMap'
-import { toBoardPoint, type MiniGameLayout } from './layout'
+import { contains, toBoardPoint, type MiniGameLayout } from './layout'
 import type { MiniGameView, MiniGameViewState } from './MiniGameRenderer'
 
 const DEFAULT_NEXT_STAR: StarKind = { color: 'coral', tier: 1 }
@@ -119,8 +115,9 @@ export class MiniGameApp {
       this.view.layout,
       this.hitScreen(),
       touch,
+      (this.view.snapshot?.items.mergeCount ?? 0) > 0,
     )
-    if (this.activeTouchAction.kind === 'board') {
+    if (this.activeTouchAction.kind === 'board' && !this.view.snapshot?.items.mergeActive) {
       this.engine?.movePreview(toBoardPoint(this.view.layout, touch).x)
     }
   }
@@ -128,6 +125,7 @@ export class MiniGameApp {
   touchMove(touch: MiniGameTouch): void {
     if (!this.canAcceptTouch() || touch.identifier !== this.activeTouchId) return
     if (this.activeTouchAction.kind !== 'board') return
+    if (this.view.snapshot?.items.mergeActive) return
     this.engine?.movePreview(toBoardPoint(this.view.layout, touch).x)
   }
 
@@ -137,11 +135,24 @@ export class MiniGameApp {
     this.clearActiveTouch()
 
     if (action.kind === 'board') {
-      this.engine?.dropAt(toBoardPoint(this.view.layout, touch).x, this.dependencies.now())
+      const point = toBoardPoint(this.view.layout, touch)
+      if (this.view.snapshot?.items.mergeActive) {
+        if (contains(this.view.layout.board, touch)) {
+          this.engine?.selectMergeStarAt(point.x, point.y, this.dependencies.now())
+          this.publish()
+        }
+      } else {
+        this.engine?.dropAt(point.x, this.dependencies.now())
+      }
       return
     }
 
-    const endAction = resolveMiniGameHit(this.view.layout, this.hitScreen(), touch)
+    const endAction = resolveMiniGameHit(
+      this.view.layout,
+      this.hitScreen(),
+      touch,
+      (this.view.snapshot?.items.mergeCount ?? 0) > 0,
+    )
     if (action.kind === 'none' || endAction.kind !== action.kind) return
     this.activate(action)
   }
@@ -192,6 +203,9 @@ export class MiniGameApp {
         break
       case 'swap':
         if (this.view.settings.showNext) this.engine?.swapCurrentAndNext()
+        break
+      case 'merge-item':
+        this.engine?.toggleMergeItem()
         break
       case 'toggle-score':
         this.view.scoreDisplayMode = this.view.scoreDisplayMode === 'current' ? 'high' : 'current'
@@ -244,7 +258,7 @@ export class MiniGameApp {
     this.destroyEngine()
     const generation = ++this.engineGeneration
     const events: BubbleStarEngineEvents = {
-      onScore: delta => {
+      onScore: (delta) => {
         if (!this.isCurrentEngine(generation)) return
         const score = this.view.score + delta
         this.view.score = score
@@ -270,7 +284,7 @@ export class MiniGameApp {
         this.syncPause()
         this.syncTiltAvailability()
       },
-      onSound: event => {
+      onSound: (event) => {
         if (this.isCurrentEngine(generation)) this.dependencies.audio.play(event)
       },
     }
@@ -313,13 +327,14 @@ export class MiniGameApp {
   }
 
   private syncTiltAvailability(): void {
-    const enabled = this.started
-      && !this.destroyed
-      && this.view.screen === 'playing'
-      && this.engine !== null
-      && !this.hidden
-      && !this.view.settingsOpen
-      && !this.view.gameOver
+    const enabled =
+      this.started &&
+      !this.destroyed &&
+      this.view.screen === 'playing' &&
+      this.engine !== null &&
+      !this.hidden &&
+      !this.view.settingsOpen &&
+      !this.view.gameOver
     if (enabled === this.tiltEnabled) return
     this.tiltEnabled = enabled
     this.dependencies.setTiltEnabled(enabled)

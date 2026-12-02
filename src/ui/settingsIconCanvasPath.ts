@@ -160,12 +160,8 @@ const parseSvgPath = (path: string): readonly SvgPathCommand[] => {
   return commands
 }
 
-const vectorAngle = (
-  ux: number,
-  uy: number,
-  vx: number,
-  vy: number,
-): number => Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)
+const vectorAngle = (ux: number, uy: number, vx: number, vy: number): number =>
+  Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)
 
 const traceArc = (
   context: Canvas2D,
@@ -177,14 +173,14 @@ const traceArc = (
   let radiusY = Math.abs(command.radiusY)
   if (radiusX === 0 || radiusY === 0) {
     context.lineTo(
-      rect.x + command.x * rect.width / viewBoxSize,
-      rect.y + command.y * rect.height / viewBoxSize,
+      rect.x + (command.x * rect.width) / viewBoxSize,
+      rect.y + (command.y * rect.height) / viewBoxSize,
     )
     return
   }
   if (command.startX === command.x && command.startY === command.y) return
 
-  const rotation = command.rotation * Math.PI / 180
+  const rotation = (command.rotation * Math.PI) / 180
   const cosine = Math.cos(rotation)
   const sine = Math.sin(rotation)
   const halfDeltaX = (command.startX - command.x) / 2
@@ -203,31 +199,20 @@ const traceArc = (
   const denominator = radiusXSquared * primeY ** 2 + radiusYSquared * primeX ** 2
   const numerator = Math.max(
     0,
-    radiusXSquared * radiusYSquared
-      - radiusXSquared * primeY ** 2
-      - radiusYSquared * primeX ** 2,
+    radiusXSquared * radiusYSquared - radiusXSquared * primeY ** 2 - radiusYSquared * primeX ** 2,
   )
   const direction = command.largeArc === command.sweep ? -1 : 1
-  const coefficient = denominator === 0
-    ? 0
-    : direction * Math.sqrt(numerator / denominator)
-  const centerPrimeX = coefficient * radiusX * primeY / radiusY
-  const centerPrimeY = coefficient * -radiusY * primeX / radiusX
-  const centerX = cosine * centerPrimeX - sine * centerPrimeY
-    + (command.startX + command.x) / 2
-  const centerY = sine * centerPrimeX + cosine * centerPrimeY
-    + (command.startY + command.y) / 2
+  const coefficient = denominator === 0 ? 0 : direction * Math.sqrt(numerator / denominator)
+  const centerPrimeX = (coefficient * radiusX * primeY) / radiusY
+  const centerPrimeY = (coefficient * -radiusY * primeX) / radiusX
+  const centerX = cosine * centerPrimeX - sine * centerPrimeY + (command.startX + command.x) / 2
+  const centerY = sine * centerPrimeX + cosine * centerPrimeY + (command.startY + command.y) / 2
   const startVectorX = (primeX - centerPrimeX) / radiusX
   const startVectorY = (primeY - centerPrimeY) / radiusY
   const endVectorX = (-primeX - centerPrimeX) / radiusX
   const endVectorY = (-primeY - centerPrimeY) / radiusY
   const startAngle = vectorAngle(1, 0, startVectorX, startVectorY)
-  let deltaAngle = vectorAngle(
-    startVectorX,
-    startVectorY,
-    endVectorX,
-    endVectorY,
-  )
+  let deltaAngle = vectorAngle(startVectorX, startVectorY, endVectorX, endVectorY)
   if (command.sweep === 0 && deltaAngle > 0) deltaAngle -= Math.PI * 2
   if (command.sweep === 1 && deltaAngle < 0) deltaAngle += Math.PI * 2
 
@@ -279,14 +264,13 @@ export const traceSvgPath = (
   viewBoxSize = 24,
 ): void => traceCommands(context, rect, parseSvgPath(path), viewBoxSize)
 
-const settingsIconCommands = parseSvgPath(SETTINGS_ICON_PATH)
+export const compileIconPath = (path: string, viewBoxSize: number) => {
+  const commands = parseSvgPath(path)
+  return (context: Canvas2D, rect: CanvasRect): void =>
+    traceCommands(context, rect, commands, viewBoxSize)
+}
 
-export const traceSettingsIconPath = (
-  context: Canvas2D,
-  rect: CanvasRect,
-): void => traceCommands(
-  context,
-  rect,
-  settingsIconCommands,
+export const traceSettingsIconPath = compileIconPath(
+  SETTINGS_ICON_PATH,
   BUBBLE_STAR_UI_DESIGN.settingsIcon.viewBoxSize,
 )

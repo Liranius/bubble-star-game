@@ -1,0 +1,9 @@
+pre-commit:
+  jobs:
+    - name: format
+      glob: '*.{js,mjs,ts,tsx}'
+      run: npm exec --offline -- oxfmt --write {staged_files}
+      stage_fixed: true
+    - name: lint
+      glob: '*.{js,mjs,ts,tsx,json}'
+      run: npm run lint

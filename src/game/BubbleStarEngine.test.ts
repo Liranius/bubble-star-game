@@ -28,12 +28,24 @@ const matter = vi.hoisted(() => {
     api: {
       Body: {
         applyForce: vi.fn(),
+        scale: vi.fn(),
+        setPosition: vi.fn(
+          (body: { position: { x: number; y: number } }, position: { x: number; y: number }) => {
+            body.position = { ...position }
+          },
+        ),
       },
       Bodies: {
         circle: vi.fn((x: number, y: number) => makeBody(x, y)),
-        rectangle: vi.fn((x: number, y: number, _width: number, _height: number, options?: { isStatic?: boolean }) => (
-          makeBody(x, y, options?.isStatic ?? false)
-        )),
+        rectangle: vi.fn(
+          (
+            x: number,
+            y: number,
+            _width: number,
+            _height: number,
+            options?: { isStatic?: boolean },
+          ) => makeBody(x, y, options?.isStatic ?? false),
+        ),
       },
       Composite: {
         allBodies: vi.fn((world: { bodies: unknown[] }) => world.bodies),
@@ -61,13 +73,14 @@ const matter = vi.hoisted(() => {
           body.isSleeping = sleeping
         }),
       },
+      Pairs: { clear: vi.fn() },
       World: {
-        add: vi.fn((world: { bodies: unknown[] }, value: unknown | unknown[]) => {
+        add: vi.fn((world: { bodies: unknown[] }, value: unknown) => {
           world.bodies.push(...(Array.isArray(value) ? value : [value]))
         }),
-        remove: vi.fn((world: { bodies: unknown[] }, value: unknown | unknown[]) => {
+        remove: vi.fn((world: { bodies: unknown[] }, value: unknown) => {
           const removed = new Set(Array.isArray(value) ? value : [value])
-          world.bodies = world.bodies.filter(body => !removed.has(body))
+          world.bodies = world.bodies.filter((body) => !removed.has(body))
         }),
         clear: vi.fn((world: { bodies: unknown[] }) => {
           world.bodies = []
@@ -136,6 +149,7 @@ describe('BubbleStarEngine', () => {
       onNextStar: vi.fn(),
       onGameOver: vi.fn(),
       onSound: vi.fn(),
+      onItemsChange: vi.fn(),
     }
     const engine = new BubbleStarEngine(events)
     engine.setPreviewEnabled(previewEnabled)
@@ -158,6 +172,180 @@ describe('BubbleStarEngine', () => {
     engine.step(now)
     matter.state.collisionHandler?.({ pairs: [{ bodyA: first, bodyB: second }] })
   }
+
+  const scorePair = (engine: BubbleStarEngine, tier: StarKind['tier'], now: number) => {
+    collide(
+      engine,
+      starBody(50_000 + now, 190, { color: 'sky', tier }),
+      starBody(50_001 + now, 230, { color: 'sky', tier }),
+      now,
+    )
+  }
+
+  const earnItem = (engine: BubbleStarEngine, startAt = 4_000): number => {
+    const tiers = [3, 3, 3, 3, 3, 3, 1, 1] as const
+    tiers.forEach((tier, index) => scorePair(engine, tier, startAt + index * 4_000))
+    return startAt + tiers.length * 4_000
+  }
+
+  it('earns one item at each 500-point threshold and returns detached inventory', () => {
+    const { engine, events } = startEngine()
+    expect(engine.toggleMergeItem()).toBe(false)
+    for (let index = 1; index <= 6; index++) scorePair(engine, 3, index * 4_000)
+    scorePair(engine, 1, 28_000)
+    expect(engine.getSnapshot(28_000).rewardFlights).toBeUndefined()
+    expect(engine.getSnapshot(28_000).items.mergeCount).toBe(0)
+    scorePair(engine, 1, 32_000)
+    expect(engine.getSnapshot(32_000).items.mergeCount).toBe(1)
+    expect(engine.getSnapshot(32_000).rewardFlights).toEqual([{ x: 210, y: 220, bornAt: 32_000 }])
+    expect(events.onItemsChange).toHaveBeenCalledTimes(1)
+    engine.getSnapshot(32_000).items.mergeCount = 999
+    engine.step(33_000)
+    expect(engine.getSnapshot(33_000).rewardFlights).toBeUndefined()
+    expect(engine.getSnapshot(33_000).items.mergeCount).toBe(1)
+    earnItem(engine, 36_000)
+    expect(engine.getSnapshot(68_000).items.mergeCount).toBe(2)
+    engine.destroy()
+    const fresh = startEngine().engine
+    expect(fresh.getSnapshot(1_000).items.mergeCount).toBe(0)
+    fresh.destroy()
+  })
+
+  it.each([false, true])(
+    'upgrades the first selected bubble in place across the board (reverse=%s)',
+    (reverse) => {
+      const { engine, events, matterEngine } = startEngine()
+      const now = earnItem(engine)
+      const left = starBody(801, 80, { color: 'coral', tier: 1 }, { y: 500 })
+      const right = starBody(802, 340, { color: 'coral', tier: 1 }, { y: 500 })
+      left.isSleeping = right.isSleeping = true
+      matterEngine.world.bodies.push(left, right)
+      const [first, second] = reverse ? [right, left] : [left, right]
+      expect(engine.toggleMergeItem()).toBe(true)
+      expect(engine.selectMergeStarAt(first.position.x, 500, now)).toBe(true)
+      expect(engine.getSnapshot(now).items).toMatchObject({
+        mergeCount: 1,
+        selectedStarId: first.id,
+      })
+      expect(engine.selectMergeStarAt(second.position.x, 500, now)).toBe(true)
+      expect(matterEngine.world.bodies).toContain(first)
+      expect(matterEngine.world.bodies).not.toContain(second)
+      expect(first.plugin.game.star).toEqual({ color: 'coral', tier: 2 })
+      expect(first.position).toEqual({ x: reverse ? 340 : 80, y: 500 })
+      expect(first.isSleeping).toBe(false)
+      expect(matter.api.Body.scale).toHaveBeenCalledWith(first, 38 / 24, 38 / 24)
+      expect(events.onScore).toHaveBeenLastCalledWith(10)
+      expect(engine.getSnapshot(now).items).toEqual({
+        mergeCount: 0,
+        mergeActive: false,
+        selectedStarId: null,
+      })
+      expect(engine.selectMergeStarAt(first.position.x, 500, now)).toBe(false)
+      engine.destroy()
+    },
+  )
+
+  it.each([2, 3] as const)('applies the existing merge/clear rule to tier %s', (tier) => {
+    const { engine, events, matterEngine } = startEngine()
+    const now = earnItem(engine)
+    const first = starBody(801, 80, { color: 'mint', tier }, { y: 500 })
+    const second = starBody(802, 340, { color: 'mint', tier }, { y: 500 })
+    matterEngine.world.bodies.push(first, second)
+    engine.toggleMergeItem()
+    engine.selectMergeStarAt(80, 500, now)
+    engine.selectMergeStarAt(340, 500, now)
+    expect(matterEngine.world.bodies).not.toContain(second)
+    if (tier === 3) {
+      expect(matterEngine.world.bodies).not.toContain(first)
+      expect(events.onSound).toHaveBeenLastCalledWith({ kind: 'clear' })
+    } else {
+      expect(first.plugin.game.star.tier).toBe(3)
+      expect(matterEngine.world.bodies).toContain(first)
+    }
+    expect(events.onScore).toHaveBeenLastCalledWith(tier === 3 ? 80 : 30)
+    expect(engine.getSnapshot(now).items.mergeCount).toBe(0)
+    engine.destroy()
+  })
+
+  it('rejects air, falling bubbles, and mismatches without spending; supports deselect and cancel', () => {
+    const { engine, matterEngine } = startEngine()
+    const now = earnItem(engine)
+    engine.dropAt(100, now)
+    const falling = engine.getSnapshot(now).stars.at(-1)!
+    const first = starBody(801, 80, { color: 'coral', tier: 1 }, { y: 500 })
+    const wrongColor = starBody(802, 340, { color: 'gold', tier: 1 }, { y: 500 })
+    const wrongTier = starBody(803, 200, { color: 'coral', tier: 2 }, { y: 500 })
+    matterEngine.world.bodies.push(first, wrongColor, wrongTier)
+    engine.toggleMergeItem()
+    expect(falling.landed).toBe(false)
+    expect(engine.selectMergeStarAt(falling.x, falling.y, now)).toBe(false)
+    expect(engine.selectMergeStarAt(20, 300, now)).toBe(false)
+    engine.selectMergeStarAt(80, 500, now)
+    expect(engine.selectMergeStarAt(340, 500, now)).toBe(false)
+    expect(engine.selectMergeStarAt(200, 500, now)).toBe(false)
+    expect(engine.getSnapshot(now).items.selectedStarId).toBe(first.id)
+    expect(engine.dropAt(100, now + 1_000)).toBe(false)
+    expect(engine.swapCurrentAndNext()).toBe(false)
+    engine.selectMergeStarAt(80, 500, now)
+    expect(engine.getSnapshot(now).items.selectedStarId).toBeNull()
+    engine.toggleMergeItem()
+    expect(engine.getSnapshot(now).items).toEqual({
+      mergeCount: 1,
+      mergeActive: false,
+      selectedStarId: null,
+    })
+    engine.destroy()
+  })
+
+  it('invalidates a selection consumed by a natural collision without spending an item', () => {
+    const { engine, matterEngine } = startEngine()
+    const now = earnItem(engine)
+    const first = starBody(801, 80, { color: 'coral', tier: 1 }, { y: 500 })
+    const second = starBody(802, 100, { color: 'coral', tier: 1 }, { y: 500 })
+    matterEngine.world.bodies.push(first, second)
+    engine.toggleMergeItem()
+    engine.selectMergeStarAt(60, 500, now)
+    expect(engine.getSnapshot(now).items.selectedStarId).toBe(first.id)
+    collide(engine, first, second, now)
+    expect(engine.getSnapshot(now).items).toEqual({
+      mergeCount: 1,
+      mergeActive: true,
+      selectedStarId: null,
+    })
+    engine.destroy()
+  })
+
+  it('blocks paused and destroyed item input and counts item-generated points toward rewards', () => {
+    const { engine, matterEngine } = startEngine()
+    let now = earnItem(engine)
+    for (let index = 0; index < 6; index++) {
+      scorePair(engine, 3, now)
+      now += 4_000
+    }
+    scorePair(engine, 1, now)
+    now += 4_000
+    const first = starBody(801, 80, { color: 'coral', tier: 1 }, { y: 500 })
+    const second = starBody(802, 340, { color: 'coral', tier: 1 }, { y: 500 })
+    matterEngine.world.bodies.push(first, second)
+    engine.toggleMergeItem()
+    engine.selectMergeStarAt(80, 500, now)
+    engine.setPaused(true, now)
+    expect(engine.toggleMergeItem()).toBe(false)
+    expect(engine.selectMergeStarAt(340, 500, now)).toBe(false)
+    expect(engine.getSnapshot(now).items.mergeCount).toBe(1)
+    engine.setPaused(false, now)
+    expect(engine.selectMergeStarAt(340, 500, now)).toBe(true)
+    expect(engine.getSnapshot(now).rewardFlights).toEqual([{ x: 80, y: 500, bornAt: now }])
+    // 990 + 10 points awards another item as the previous one is spent.
+    expect(engine.getSnapshot(now).items).toEqual({
+      mergeCount: 1,
+      mergeActive: false,
+      selectedStarId: null,
+    })
+    engine.destroy()
+    expect(engine.toggleMergeItem()).toBe(false)
+    expect(engine.selectMergeStarAt(80, 500, now)).toBe(false)
+  })
 
   it('starts, drops, steps, and reports a render snapshot without DOM globals', () => {
     const onNextStar = vi.fn()
@@ -184,24 +372,24 @@ describe('BubbleStarEngine', () => {
 
     expect(matterEngine.enableSleeping).toBe(true)
     expect(engine.dropAt(210, 1_000)).toBe(true)
-    const star = matterEngine.world.bodies.find(body => (
-      (body as TestStarBody).plugin.game?.kind === 'star'
-    )) as TestStarBody
+    const star = matterEngine.world.bodies.find(
+      (body) => (body as TestStarBody).plugin.game?.kind === 'star',
+    ) as TestStarBody
     expect(matter.api.Sleeping.set).toHaveBeenCalledWith(star, false)
   })
 
   it('wakes active stars once per accepted left/upright/right state change', () => {
     const { engine, matterEngine } = startEngine({ now: 0 })
     expect(engine.dropAt(210, 1_000)).toBe(true)
-    const star = matterEngine.world.bodies.find(body => (
-      (body as TestStarBody).plugin.game?.kind === 'star'
-    )) as TestStarBody
+    const star = matterEngine.world.bodies.find(
+      (body) => (body as TestStarBody).plugin.game?.kind === 'star',
+    ) as TestStarBody
     matter.api.Sleeping.set.mockClear()
 
-    engine.setGravityTilt(15 * Math.PI / 180, 1_001)
+    engine.setGravityTilt((15 * Math.PI) / 180, 1_001)
     expect(matter.api.Sleeping.set).toHaveBeenCalledWith(star, false)
     matter.api.Sleeping.set.mockClear()
-    engine.setGravityTilt(15 * Math.PI / 180, 1_002)
+    engine.setGravityTilt((15 * Math.PI) / 180, 1_002)
     expect(matter.api.Sleeping.set).not.toHaveBeenCalled()
     engine.resetGravityTilt()
     expect(matter.api.Sleeping.set).toHaveBeenCalledWith(star, false)
@@ -214,12 +402,12 @@ describe('BubbleStarEngine', () => {
     matterEngine.world.bodies.push(consumed)
     matter.api.Sleeping.set.mockClear()
 
-    engine.setGravityTilt(-15 * Math.PI / 180, 1)
+    engine.setGravityTilt((-15 * Math.PI) / 180, 1)
 
     expect(matter.api.Sleeping.set).not.toHaveBeenCalledWith(consumed, false)
-    expect(matter.api.Sleeping.set.mock.calls.every(
-      ([body]) => !(body as TestStarBody).isStatic,
-    )).toBe(true)
+    expect(
+      matter.api.Sleeping.set.mock.calls.every(([body]) => !(body as TestStarBody).isStatic),
+    ).toBe(true)
   })
 
   it('smooths a tilt target into the Matter world gravity before updating', () => {
@@ -319,7 +507,9 @@ describe('BubbleStarEngine', () => {
   })
 
   it('does not depend on browser or WeChat globals', () => {
-    expect(engineSource).not.toMatch(/\b(window|document|navigator|wx|HTMLCanvasElement|PointerEvent)\b/)
+    expect(engineSource).not.toMatch(
+      /\b(window|document|navigator|wx|HTMLCanvasElement|PointerEvent)\b/,
+    )
   })
 
   it('labels initial, swapped, and generated next-star updates', () => {
@@ -345,10 +535,9 @@ describe('BubbleStarEngine', () => {
     matterEngine.world.bodies.push(active, consumed)
 
     expect(engine.dropAt(210, 1_000)).toBe(true)
-    expect(generation).toHaveBeenCalledWith(
-      [{ color: 'sky', tier: 2 }, expect.any(Object)],
-      { consecutiveMisses: 0 },
-    )
+    expect(generation).toHaveBeenCalledWith([{ color: 'sky', tier: 2 }, expect.any(Object)], {
+      consecutiveMisses: 0,
+    })
     engine.destroy()
   })
 
@@ -398,19 +587,27 @@ describe('BubbleStarEngine', () => {
     [0.1, 24, 70],
     [0.7, 38, 70],
     [0.95, 54, 56],
-  ] as const)('clamps a tier selected at %s and reports its waiting-star y', (tierRandom, radius, y) => {
-    vi.spyOn(Math, 'random')
-      .mockReturnValueOnce(0)
-      .mockReturnValueOnce(tierRandom)
-      .mockReturnValue(0)
-    const { engine } = startEngine()
+  ] as const)(
+    'clamps a tier selected at %s and reports its waiting-star y',
+    (tierRandom, radius, y) => {
+      vi.spyOn(Math, 'random')
+        .mockReturnValueOnce(0)
+        .mockReturnValueOnce(tierRandom)
+        .mockReturnValue(0)
+      const { engine } = startEngine()
 
-    expect(engine.dropAt(-1_000, 1_000)).toBe(true)
-    expect(matter.api.Bodies.circle).toHaveBeenLastCalledWith(radius, y, radius, expect.any(Object))
-    const snapshot = engine.getSnapshot(1_000)
-    expect(snapshot.previewX).toBe(radius)
-    engine.destroy()
-  })
+      expect(engine.dropAt(-1_000, 1_000)).toBe(true)
+      expect(matter.api.Bodies.circle).toHaveBeenLastCalledWith(
+        radius,
+        y,
+        radius,
+        expect.any(Object),
+      )
+      const snapshot = engine.getSnapshot(1_000)
+      expect(snapshot.previewX).toBe(radius)
+      engine.destroy()
+    },
+  )
 
   it('merges matching stars and emits score, effect, and tiered sound data', () => {
     const { engine, events } = startEngine({ now: 20_000 })
@@ -428,14 +625,17 @@ describe('BubbleStarEngine', () => {
       y: 220,
       angle: 0,
       sleeping: false,
+      landed: true,
       star: { color: 'sky', tier: 3 },
       scaleStartedAt: 20_000,
     })
-    expect(snapshot.rings).toContainEqual(expect.objectContaining({
-      kind: 'merge-ring',
-      x: 200,
-      y: 220,
-    }))
+    expect(snapshot.rings).toContainEqual(
+      expect.objectContaining({
+        kind: 'merge-ring',
+        x: 200,
+        y: 220,
+      }),
+    )
     engine.destroy()
   })
 
@@ -447,9 +647,9 @@ describe('BubbleStarEngine', () => {
 
     collide(engine, first, second, 20_000)
 
-    const merged = matterEngine.world.bodies.find(body => (
-      (body as TestStarBody).plugin.game?.star.tier === 3
-    )) as TestStarBody
+    const merged = matterEngine.world.bodies.find(
+      (body) => (body as TestStarBody).plugin.game?.star.tier === 3,
+    ) as TestStarBody
     expect(matter.api.Sleeping.set).toHaveBeenCalledWith(merged, false)
     expect(merged.isSleeping).toBe(false)
   })
@@ -462,11 +662,13 @@ describe('BubbleStarEngine', () => {
 
     expect(events.onScore).toHaveBeenCalledWith(80)
     expect(events.onSound).toHaveBeenCalledWith({ kind: 'clear' })
-    expect(engine.getSnapshot(1_000).rings).toContainEqual(expect.objectContaining({
-      kind: 'clear-ring',
-      x: 200,
-      y: 220,
-    }))
+    expect(engine.getSnapshot(1_000).rings).toContainEqual(
+      expect.objectContaining({
+        kind: 'clear-ring',
+        x: 200,
+        y: 220,
+      }),
+    )
 
     const mismatchA = starBody(103, 180, { color: 'coral', tier: 2 })
     const mismatchB = starBody(104, 220, { color: 'sky', tier: 2 })
@@ -494,9 +696,11 @@ describe('BubbleStarEngine', () => {
       ],
     })
 
-    expect(matter.api.Sleeping.set.mock.calls.filter(
-      ([body, sleeping]) => body === survivor && sleeping === false,
-    )).toHaveLength(1)
+    expect(
+      matter.api.Sleeping.set.mock.calls.filter(
+        ([body, sleeping]) => body === survivor && sleeping === false,
+      ),
+    ).toHaveLength(1)
     engine.destroy()
   })
 
@@ -581,12 +785,14 @@ describe('BubbleStarEngine', () => {
 
     expect(events.onScore).toHaveBeenLastCalledWith(20)
     const feedback = engine.getSnapshot(12_999).comboFeedback
-    expect(feedback).toContainEqual(expect.objectContaining({
-      x: 10,
-      count: 2,
-      bonus: 10,
-      bornAt: 2_999,
-    }))
+    expect(feedback).toContainEqual(
+      expect.objectContaining({
+        x: 10,
+        count: 2,
+        bonus: 10,
+        bornAt: 2_999,
+      }),
+    )
     engine.destroy()
   })
 
@@ -623,10 +829,12 @@ describe('BubbleStarEngine', () => {
 
     const second = engine.getSnapshot(1_000)
     expect(second.stars).toHaveLength(1)
-    expect(second.stars[0]).toEqual(expect.objectContaining({
-      x: 210,
-      star: { color: 'coral', tier: 1 },
-    }))
+    expect(second.stars[0]).toEqual(
+      expect.objectContaining({
+        x: 210,
+        star: { color: 'coral', tier: 1 },
+      }),
+    )
     engine.destroy()
   })
 
@@ -661,10 +869,12 @@ describe('BubbleStarEngine', () => {
     engine.step(6_401)
     expect(events.onGameOver).toHaveBeenCalledOnce()
     expect(events.onSound).toHaveBeenCalledWith({ kind: 'game-over' })
-    expect(engine.getSnapshot(6_401)).toEqual(expect.objectContaining({
-      hasDanger: true,
-      gameOver: true,
-    }))
+    expect(engine.getSnapshot(6_401)).toEqual(
+      expect.objectContaining({
+        hasDanger: true,
+        gameOver: true,
+      }),
+    )
     expect(matterEngine.gravity).toMatchObject({ x: 0, y: 1.05 })
     expect(engine.dropAt(210, 7_000)).toBe(false)
     expect(engine.swapCurrentAndNext()).toBe(false)

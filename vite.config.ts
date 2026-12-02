@@ -4,12 +4,7 @@ import { VitePWA, type VitePWAOptions } from 'vite-plugin-pwa'
 
 export const pwaOptions = {
   registerType: 'prompt',
-  includeAssets: [
-    'favicon.ico',
-    'pwa-icon.svg',
-    'pwa-64x64.png',
-    'apple-touch-icon-180x180.png',
-  ],
+  includeAssets: ['favicon.ico', 'pwa-icon.svg', 'pwa-64x64.png', 'apple-touch-icon-180x180.png'],
   manifest: {
     id: '/bubble-star-game/',
     name: '气泡星星',
@@ -58,6 +53,7 @@ export default defineConfig(({ command, isPreview }) => ({
   test: {
     css: true,
     environment: 'jsdom',
+    include: ['{src,tests}/**/*.{test,spec}.?(c|m)[jt]s?(x)'],
     exclude: [...configDefaults.exclude, '**/.worktrees/**'],
     setupFiles: ['./src/test/setup.ts'],
   },

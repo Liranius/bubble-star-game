@@ -23,22 +23,42 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: 24.17.0
+          node-version-file: .node-version
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          npm install --global "$(node -p "require('./package.json').packageManager")"
+          npm ci
+
+      - name: Check format, lint and types
+        run: npm run check:static
 
       - name: Test source and release tooling
         run: |
           npm test
-          npm run test:release
-          npm run test:minigame
+          npm run test:tools
 
       - name: Build and verify web output
         run: |
-          npm run build
+          npm run bundle:web
           npm run verify:web-build
+
+      - name: Smoke test the production game
+        id: smoke
+        run: |
+          npm exec -- playwright install --with-deps --only-shell chromium
+          npm exec -- playwright test
+
+      - name: Save browser failure report
+        if: failure() && steps.smoke.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-failure-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
 
       - name: Build verified release
         if: >-

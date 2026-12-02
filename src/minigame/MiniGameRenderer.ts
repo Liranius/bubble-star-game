@@ -1,14 +1,10 @@
-import {
-  BUBBLE_STAR_DESIGN_HEIGHT,
-  BUBBLE_STAR_DESIGN_WIDTH,
-} from '../game/BubbleStarEngine'
+import { BUBBLE_STAR_DESIGN_HEIGHT, BUBBLE_STAR_DESIGN_WIDTH } from '../game/BubbleStarEngine'
 import { drawBubbleStarBoard } from '../game/BubbleStarBoardRenderer'
-import {
-  directBubbleStarPainter,
-  type BubbleStarPainter,
-} from '../game/BubbleStarPainter'
+import { directBubbleStarPainter, type BubbleStarPainter } from '../game/BubbleStarPainter'
 import type { Canvas2D } from '../game/canvas2d'
 import { getStarTier } from '../game/starConfig'
+import { drawItemRewardFlights } from '../ui/itemRewardFlight'
+import { drawMergeItemIcon } from '../ui/mergeItemIcon'
 import {
   clipRoundedRect,
   drawCheckbox,
@@ -19,10 +15,7 @@ import {
   fillRoundedPanel,
 } from '../ui/bubbleStarCanvasPrimitives'
 import { BUBBLE_STAR_UI_DESIGN } from '../ui/bubbleStarUiDesign'
-import type {
-  BubbleStarUiView,
-  BubbleStarUiViewInput,
-} from '../ui/bubbleStarUiView'
+import type { BubbleStarUiView, BubbleStarUiViewInput } from '../ui/bubbleStarUiView'
 import type { MiniGameLayout, Rect } from './layout'
 
 export type MiniGameViewState = BubbleStarUiViewInput & { layout: MiniGameLayout }
@@ -72,12 +65,7 @@ const horizontalGradient = (
 }
 
 const drawDialog = (context: Canvas2D, rect: Rect): void => {
-  fillRoundedPanel(
-    context,
-    { ...rect, y: rect.y + 12 },
-    DESIGN.radius.dialog,
-    DESIGN.shadow.dialog,
-  )
+  fillRoundedPanel(context, { ...rect, y: rect.y + 12 }, DESIGN.radius.dialog, DESIGN.shadow.dialog)
   fillRoundedPanel(
     context,
     rect,
@@ -88,20 +76,9 @@ const drawDialog = (context: Canvas2D, rect: Rect): void => {
   )
 }
 
-const drawPrimaryButton = (
-  context: Canvas2D,
-  rect: Rect,
-  label: string,
-): void => {
+const drawPrimaryButton = (context: Canvas2D, rect: Rect, label: string): void => {
   const radius = Math.min(18, rect.height / 2)
-  drawRaisedButton(
-    context,
-    rect,
-    radius,
-    COLORS.primary,
-    COLORS.primaryDark,
-    6,
-  )
+  drawRaisedButton(context, rect, radius, COLORS.primary, COLORS.primaryDark, 6)
   text(
     context,
     label,
@@ -113,20 +90,8 @@ const drawPrimaryButton = (
   )
 }
 
-const drawOption = (
-  context: Canvas2D,
-  rect: Rect,
-  label: string,
-  enabled: boolean,
-): void => {
-  fillRoundedPanel(
-    context,
-    rect,
-    DESIGN.radius.option,
-    COLORS.cream,
-    COLORS.subtleBorder,
-    2,
-  )
+const drawOption = (context: Canvas2D, rect: Rect, label: string, enabled: boolean): void => {
+  fillRoundedPanel(context, rect, DESIGN.radius.option, COLORS.cream, COLORS.subtleBorder, 2)
   const checkboxSize = Math.min(26, Math.max(0, rect.height - 16))
   const checkbox = {
     x: rect.x + 14,
@@ -145,9 +110,7 @@ const drawOption = (
 }
 
 export class MiniGameRenderer {
-  constructor(
-    private readonly bubblePainter: BubbleStarPainter = directBubbleStarPainter,
-  ) {}
+  constructor(private readonly bubblePainter: BubbleStarPainter = directBubbleStarPainter) {}
 
   render(context: Canvas2D, view: MiniGameView): void {
     const { viewport } = view.layout
@@ -166,11 +129,7 @@ export class MiniGameRenderer {
   }
 
   private drawHome(context: Canvas2D, view: MiniGameView): void {
-    const {
-      homeCard,
-      homeSettingsButton,
-      startButton,
-    } = view.layout
+    const { homeCard, homeSettingsButton, startButton } = view.layout
     const scale = Math.max(0, Math.min(1, homeCard.width / 320, homeCard.height / 390))
 
     fillRoundedPanel(
@@ -196,7 +155,15 @@ export class MiniGameRenderer {
     }
     fillRoundedPanel(context, eyebrow, eyebrow.height / 2, COLORS.primary)
     text(context, '星光碰碰乐', centerX(eyebrow), centerY(eyebrow), 13 * scale, COLORS.paper, 900)
-    text(context, '气泡星星', centerX(homeCard), homeCard.y + 88 * scale, 42 * scale, COLORS.ink, 900)
+    text(
+      context,
+      '气泡星星',
+      centerX(homeCard),
+      homeCard.y + 88 * scale,
+      42 * scale,
+      COLORS.ink,
+      900,
+    )
     text(
       context,
       '移动位置，点击投放，同色同阶星星即可合成',
@@ -206,8 +173,24 @@ export class MiniGameRenderer {
       COLORS.mutedInk,
       700,
     )
-    text(context, '历史最高分', centerX(homeCard) - 26 * scale, homeCard.y + 188 * scale, 14 * scale, COLORS.mutedInk, 700)
-    text(context, String(view.highScore), centerX(homeCard) + 58 * scale, homeCard.y + 188 * scale, 20 * scale, COLORS.primary, 900)
+    text(
+      context,
+      '历史最高分',
+      centerX(homeCard) - 26 * scale,
+      homeCard.y + 188 * scale,
+      14 * scale,
+      COLORS.mutedInk,
+      700,
+    )
+    text(
+      context,
+      String(view.highScore),
+      centerX(homeCard) + 58 * scale,
+      homeCard.y + 188 * scale,
+      20 * scale,
+      COLORS.primary,
+      900,
+    )
 
     drawRaisedButton(
       context,
@@ -219,12 +202,16 @@ export class MiniGameRenderer {
       COLORS.subtleBorder,
     )
     const homeGearSize = Math.min(20, homeSettingsButton.height * 0.42)
-    drawGearIcon(context, {
-      x: centerX(homeSettingsButton) - 38,
-      y: centerY(homeSettingsButton) - homeGearSize / 2,
-      width: homeGearSize,
-      height: homeGearSize,
-    }, COLORS.ink)
+    drawGearIcon(
+      context,
+      {
+        x: centerX(homeSettingsButton) - 38,
+        y: centerY(homeSettingsButton) - homeGearSize / 2,
+        width: homeGearSize,
+        height: homeGearSize,
+      },
+      COLORS.ink,
+    )
     text(
       context,
       '设置',
@@ -243,10 +230,15 @@ export class MiniGameRenderer {
     const boardRadius = mobile ? DESIGN.radius.mobileGameCard : DESIGN.radius.gameCard
     const boardShadowOffset = mobile ? 7 : 12
 
-    fillRoundedPanel(context, {
-      ...boardFrame,
-      y: boardFrame.y + boardShadowOffset,
-    }, boardRadius, DESIGN.shadow.raised)
+    fillRoundedPanel(
+      context,
+      {
+        ...boardFrame,
+        y: boardFrame.y + boardShadowOffset,
+      },
+      boardRadius,
+      DESIGN.shadow.raised,
+    )
     fillRoundedPanel(context, boardFrame, boardRadius, COLORS.paper)
 
     if (view.snapshot && board.width > 0 && board.height > 0) {
@@ -293,23 +285,70 @@ export class MiniGameRenderer {
       context,
       visualRect,
       DESIGN.radius.hudSettings,
-      horizontalGradient(
-        context,
-        visualRect,
-        COLORS.settingsStops[0],
-        COLORS.settingsStops[1],
-      ),
+      horizontalGradient(context, visualRect, COLORS.settingsStops[0], COLORS.settingsStops[1]),
       COLORS.settingsShadow,
       4,
       COLORS.whiteBorder,
     )
     const gearInset = visualSize * 0.22
-    drawGearIcon(context, {
-      x: visualRect.x + gearInset,
-      y: visualRect.y + gearInset,
-      width: visualSize - gearInset * 2,
-      height: visualSize - gearInset * 2,
-    }, COLORS.ink)
+    drawGearIcon(
+      context,
+      {
+        x: visualRect.x + gearInset,
+        y: visualRect.y + gearInset,
+        width: visualSize - gearInset * 2,
+        height: visualSize - gearInset * 2,
+      },
+      COLORS.ink,
+    )
+    this.drawItems(context, view)
+    if (view.snapshot?.rewardFlights?.length) {
+      const slot = view.layout.mergeItemButton
+      drawItemRewardFlights(context, view.snapshot.rewardFlights, view.snapshot.now, board, {
+        x: centerX(slot),
+        y: centerY(slot),
+      })
+    }
+  }
+
+  private drawItems(context: Canvas2D, view: MiniGameView): void {
+    const items = view.snapshot?.items
+    const count = items?.mergeCount ?? 0
+    const available = count > 0
+    const { mergeItemButton } = view.layout
+    const size = Math.min(
+      DESIGN.control.hudSettingsVisualSize,
+      mergeItemButton.width,
+      mergeItemButton.height,
+    )
+    const rect = {
+      x: centerX(mergeItemButton) - size / 2,
+      y: centerY(mergeItemButton) - size / 2,
+      width: size,
+      height: size,
+    }
+    context.save()
+    if (!available) context.globalAlpha = 0.55
+    const face = available ? (items?.mergeActive ? '#65d6a4' : '#def5ee') : '#cbd0d3'
+    drawRaisedButton(
+      context,
+      rect,
+      size / 2,
+      face,
+      available ? '#82b6aa' : '#8b9298',
+      2,
+      items?.mergeActive ? COLORS.primary : COLORS.whiteBorder,
+    )
+    drawMergeItemIcon(context, rect.x + (size - 28) / 2, rect.y + (size - 28) / 2, 28)
+    context.restore()
+    const badge = {
+      x: centerX(mergeItemButton) + 8,
+      y: mergeItemButton.y - 4,
+      width: Math.max(20, String(count).length * 8 + 8),
+      height: 20,
+    }
+    fillRoundedPanel(context, badge, 10, available ? COLORS.primary : '#626b75')
+    text(context, String(count), centerX(badge), centerY(badge), 12, '#fff')
   }
 
   private drawNextStar(context: Canvas2D, view: MiniGameView): void {
@@ -347,17 +386,15 @@ export class MiniGameRenderer {
 
   private drawGameOver(context: Canvas2D, view: MiniGameView): void {
     this.drawOverlay(context, view, COLORS.gameOverOverlay)
-    const {
-      dialog,
-      gameOverHighScoreCard,
-      gameOverScoreCard,
-      restartButton,
-    } = view.layout
-    const dialogScale = Math.max(0, Math.min(
-      1,
-      dialog.width / DESIGN.layout.maxDialogWidth,
-      dialog.height / DESIGN.layout.gameOverDialogHeight,
-    ))
+    const { dialog, gameOverHighScoreCard, gameOverScoreCard, restartButton } = view.layout
+    const dialogScale = Math.max(
+      0,
+      Math.min(
+        1,
+        dialog.width / DESIGN.layout.maxDialogWidth,
+        dialog.height / DESIGN.layout.gameOverDialogHeight,
+      ),
+    )
     drawDialog(context, dialog)
     text(
       context,
@@ -373,12 +410,7 @@ export class MiniGameRenderer {
     drawPrimaryButton(context, restartButton, '再玩一次')
   }
 
-  private drawScoreCard(
-    context: Canvas2D,
-    rect: Rect,
-    label: string,
-    value: number,
-  ): void {
+  private drawScoreCard(context: Canvas2D, rect: Rect, label: string, value: number): void {
     const cardScale = Math.max(0, Math.min(1, rect.width / 135, rect.height / 64))
     fillRoundedPanel(context, rect, 15, COLORS.cream)
     text(
@@ -403,29 +435,32 @@ export class MiniGameRenderer {
 
   private drawSettings(context: Canvas2D, view: MiniGameView): void {
     this.drawOverlay(context, view, COLORS.modalOverlay)
-    const {
-      closeButton,
-      previewToggle,
-      settingsDialog,
-      soundToggle,
-    } = view.layout
-    const settingsScale = Math.max(0, Math.min(
-      1,
-      settingsDialog.width / 340,
-      settingsDialog.height / DESIGN.layout.settingsDialogHeight,
-    ))
+    const { closeButton, previewToggle, settingsDialog, soundToggle } = view.layout
+    const settingsScale = Math.max(
+      0,
+      Math.min(
+        1,
+        settingsDialog.width / 340,
+        settingsDialog.height / DESIGN.layout.settingsDialogHeight,
+      ),
+    )
     drawDialog(context, settingsDialog)
 
-    const headerY = settingsDialog.y
-      + DESIGN.layout.settingsDialogPadding * settingsScale
-      + DESIGN.layout.settingsHeaderHeight * settingsScale / 2
+    const headerY =
+      settingsDialog.y +
+      DESIGN.layout.settingsDialogPadding * settingsScale +
+      (DESIGN.layout.settingsHeaderHeight * settingsScale) / 2
     const gearSize = 24 * settingsScale
-    drawGearIcon(context, {
-      x: settingsDialog.x + 22 * settingsScale,
-      y: headerY - gearSize / 2,
-      width: gearSize,
-      height: gearSize,
-    }, COLORS.primary)
+    drawGearIcon(
+      context,
+      {
+        x: settingsDialog.x + 22 * settingsScale,
+        y: headerY - gearSize / 2,
+        width: gearSize,
+        height: gearSize,
+      },
+      COLORS.primary,
+    )
     text(context, '设置', centerX(settingsDialog), headerY, 30 * settingsScale, COLORS.primary, 900)
     drawRaisedButton(
       context,
@@ -452,7 +487,23 @@ export class MiniGameRenderer {
     this.drawOverlay(context, view, COLORS.modalOverlay)
     const { dialog } = view.layout
     drawDialog(context, dialog)
-    text(context, '无法启动游戏', centerX(dialog), dialog.y + dialog.height * 0.38, 27, COLORS.primary, 900)
-    text(context, view.fatalError ?? '', centerX(dialog), dialog.y + dialog.height * 0.58, 16, COLORS.ink, 700)
+    text(
+      context,
+      '无法启动游戏',
+      centerX(dialog),
+      dialog.y + dialog.height * 0.38,
+      27,
+      COLORS.primary,
+      900,
+    )
+    text(
+      context,
+      view.fatalError ?? '',
+      centerX(dialog),
+      dialog.y + dialog.height * 0.58,
+      16,
+      COLORS.ink,
+      700,
+    )
   }
 }
