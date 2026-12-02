@@ -83,18 +83,18 @@ checks that a refresh returns to the board. A failed CI smoke test saves
 the HTML report, trace and screenshot for seven days.
 
 Oxfmt follows the existing two-space, single-quote, semicolon-free style.
-`npm run format:check` checks the root build/tool configs and browser tests
-and `npm run format` rewrites that same scope. Existing game and tooling
-sources adopt formatting as they are staged. The pre-commit hook formats and
-re-stages affected JS/TS files before running project-wide lint. Review the
-staged diff after automatic fixes. Oxlint checks all app and test sources,
-enforces React Hooks and handled promises in TypeScript, and checks Node
-scripts with its JavaScript rules. The scoped exceptions in `.oxlintrc.json`
-cover test spies, effect-driven preview/media changes and WeChat audio typings.
+`npm run format:check` checks game source and CSS, unit and browser tests,
+Node tooling, mini-game JSON and the root tool configs. `npm run format`
+rewrites the same files. The pre-commit hook formats and re-stages matching
+files. Review the staged diff after automatic fixes. CI runs full formatting,
+Lint and type checks on every PR. Oxlint distinguishes Web, WeChat, Node and
+test environments and reports obsolete disable directives.
 
 When upgrading tooling, update the lockfile with the pinned npm and run
-`npm ci` and `npm run check:ci` from a clean checkout. The existing GitHub
-`CI / verify` job is the status check to select in branch protection.
+`npm ci` and `npm run check:ci` from a clean checkout. Protected `main`
+requires the GitHub Actions `verify` check and rebase merging through a PR.
+Maintenance responsibilities, install-script decisions and lint exceptions
+are recorded in [Engineering governance](docs/engineering-governance.md).
 
 ## WeChat Mini Game quick start
 
