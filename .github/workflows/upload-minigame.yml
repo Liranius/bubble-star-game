@@ -138,16 +138,20 @@ jobs:
           merge-multiple: true
           digest-mismatch: error
 
-      - name: Verify artifact and configure target AppID
+      - name: Verify and compile the downloaded game
+        run: |
+          node scripts/verify-minigame-build.mjs dist/minigame
+          node scripts/verify-wechat-compiler.mjs dist/minigame
+
+      - name: Configure and verify the target AppID
         shell: bash
         env:
           WECHAT_MINIGAME_APP_ID: ${{ secrets.WECHAT_MINIGAME_APP_ID }}
         run: |
           set -eu
           [[ "$WECHAT_MINIGAME_APP_ID" =~ ^wx[0-9a-fA-F]{16}$ ]]
-          env -u WECHAT_MINIGAME_APP_ID node scripts/verify-minigame-build.mjs dist/minigame
-          pnpm run write:minigame-config
-          pnpm run verify:minigame-build
+          node scripts/write-minigame-config.mjs dist/minigame
+          node scripts/verify-minigame-build.mjs dist/minigame
 
       - name: Upload WeChat Mini Game development build
         shell: bash
