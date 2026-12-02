@@ -92,9 +92,11 @@ Oxfmt follows the existing two-space, single-quote, semicolon-free style.
 `pnpm run format:check` checks game source and CSS, unit and browser tests,
 Node tooling, mini-game JSON, root tool configs, repository Markdown and
 GitHub workflow YAML. Markdown code samples retain their original contents. `pnpm run format`
-rewrites the same files. The pre-commit hook formats and re-stages matching
-files. A matching code or JSON change also triggers project-wide read-only
-Lint. Review the staged diff after automatic fixes. CI runs format checks on
+rewrites the same files. The pre-commit hook applies Oxlint fixes to matching
+staged code, then formats the staged files and re-stages the fixes. Remaining
+lint errors block the commit. Toolchain configuration changes also run
+project-wide read-only format, lint and type checks. Review the staged diff
+after automatic fixes. CI runs format checks on
 the listed paths, Lint and type checks on every PR. Oxlint distinguishes Web, WeChat, Node and
 test environments and reports obsolete disable directives.
 
