@@ -1,9 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  requestDeviceMotionPermission,
-  useDeviceTilt,
-} from './useDeviceTilt'
+import { requestDeviceMotionPermission, useDeviceTilt } from './useDeviceTilt'
 
 const motionEvent = (
   gravity: { x: number | null; y: number | null; z: number | null },
@@ -45,9 +42,12 @@ describe('requestDeviceMotionPermission', () => {
   it.each(['granted', 'denied'] as const)(
     'maps an explicit %s permission result',
     async (permission) => {
-      vi.stubGlobal('DeviceMotionEvent', class {
-        static requestPermission = vi.fn().mockResolvedValue(permission)
-      })
+      vi.stubGlobal(
+        'DeviceMotionEvent',
+        class {
+          static requestPermission = vi.fn().mockResolvedValue(permission)
+        },
+      )
 
       await expect(requestDeviceMotionPermission()).resolves.toBe(permission)
     },
@@ -60,19 +60,25 @@ describe('requestDeviceMotionPermission', () => {
   })
 
   it('maps a rejected permission request to denied', async () => {
-    vi.stubGlobal('DeviceMotionEvent', class {
-      static requestPermission = vi.fn().mockRejectedValue(new Error('permission failed'))
-    })
+    vi.stubGlobal(
+      'DeviceMotionEvent',
+      class {
+        static requestPermission = vi.fn().mockRejectedValue(new Error('permission failed'))
+      },
+    )
 
     await expect(requestDeviceMotionPermission()).resolves.toBe('denied')
   })
 
   it('maps a synchronous permission error to denied', async () => {
-    vi.stubGlobal('DeviceMotionEvent', class {
-      static requestPermission = vi.fn(() => {
-        throw new Error('permission crashed')
-      })
-    })
+    vi.stubGlobal(
+      'DeviceMotionEvent',
+      class {
+        static requestPermission = vi.fn(() => {
+          throw new Error('permission crashed')
+        })
+      },
+    )
 
     await expect(requestDeviceMotionPermission()).resolves.toBe('denied')
   })
@@ -121,48 +127,43 @@ describe('useDeviceTilt', () => {
       window.dispatchEvent(motionEvent(WEB_GRAVITY.left2_9))
     })
 
-    expect(onTilt.mock.calls.map(([angle]) => angle)).toEqual([
-      Math.PI / 9,
-      0,
-      -Math.PI / 9,
-      0,
-    ])
+    expect(onTilt.mock.calls.map(([angle]) => angle)).toEqual([Math.PI / 9, 0, -Math.PI / 9, 0])
   })
 
-  it('uses standard rotationRate.gamma prediction instead of legacy alpha', () => {
+  it('uses standard rotationRate.gamma prediction instead of legacy alpha', async () => {
     const onTilt = vi.fn()
     const now = vi.spyOn(performance, 'now')
     renderHook(() => useDeviceTilt({ enabled: true, onTilt, onReset: vi.fn() }))
 
     now.mockReturnValue(0)
-    act(() => window.dispatchEvent(motionEvent(WEB_GRAVITY.upright, 60)))
+    await act(() => window.dispatchEvent(motionEvent(WEB_GRAVITY.upright, 60)))
     now.mockReturnValue(100)
-    act(() => window.dispatchEvent(motionEvent({ x: null, y: null, z: null }, 60)))
+    await act(() => window.dispatchEvent(motionEvent({ x: null, y: null, z: null }, 60)))
 
     expect(onTilt).toHaveBeenCalledOnce()
     expect(onTilt).toHaveBeenCalledWith(Math.PI / 9, 100)
   })
 
-  it('falls back to accelerometer-only state changes when rotationRate is absent', () => {
+  it('falls back to accelerometer-only state changes when rotationRate is absent', async () => {
     const onTilt = vi.fn()
     renderHook(() => useDeviceTilt({ enabled: true, onTilt, onReset: vi.fn() }))
 
-    act(() => window.dispatchEvent(motionEvent(WEB_GRAVITY.right6)))
+    await act(() => window.dispatchEvent(motionEvent(WEB_GRAVITY.right6)))
 
     expect(onTilt).toHaveBeenCalledOnce()
     expect(onTilt.mock.calls[0][0]).toBeCloseTo(Math.PI / 9, 10)
   })
 
-  it('returns upright when valid acceleration is stale for 500ms', () => {
+  it('returns upright when valid acceleration is stale for 500ms', async () => {
     vi.useFakeTimers()
     const onTilt = vi.fn()
     const now = vi.spyOn(performance, 'now')
     now.mockReturnValue(0)
     renderHook(() => useDeviceTilt({ enabled: true, onTilt, onReset: vi.fn() }))
-    act(() => window.dispatchEvent(motionEvent(WEB_GRAVITY.right6)))
+    await act(() => window.dispatchEvent(motionEvent(WEB_GRAVITY.right6)))
 
     now.mockReturnValue(500)
-    act(() => vi.advanceTimersByTime(500))
+    await act(() => vi.advanceTimersByTime(500))
 
     expect(onTilt.mock.calls.map(([angle, at]) => [angle, at])).toEqual([
       [Math.PI / 9, 0],
@@ -208,16 +209,20 @@ describe('useDeviceTilt', () => {
   it('keeps mounted hook instances isolated', () => {
     const firstOnTilt = vi.fn()
     const secondOnTilt = vi.fn()
-    renderHook(() => useDeviceTilt({
-      enabled: true,
-      onTilt: firstOnTilt,
-      onReset: vi.fn(),
-    }))
-    renderHook(() => useDeviceTilt({
-      enabled: true,
-      onTilt: secondOnTilt,
-      onReset: vi.fn(),
-    }))
+    renderHook(() =>
+      useDeviceTilt({
+        enabled: true,
+        onTilt: firstOnTilt,
+        onReset: vi.fn(),
+      }),
+    )
+    renderHook(() =>
+      useDeviceTilt({
+        enabled: true,
+        onTilt: secondOnTilt,
+        onReset: vi.fn(),
+      }),
+    )
 
     act(() => {
       window.dispatchEvent(motionEvent({ x: 4.903325, y: 8.492809, z: 0 }))
@@ -231,10 +236,9 @@ describe('useDeviceTilt', () => {
     const onReset = vi.fn()
     const add = vi.spyOn(window, 'addEventListener')
     const remove = vi.spyOn(window, 'removeEventListener')
-    const view = renderHook(
-      ({ enabled }) => useDeviceTilt({ enabled, onTilt: vi.fn(), onReset }),
-      { initialProps: { enabled: true } },
-    )
+    const view = renderHook(({ enabled }) => useDeviceTilt({ enabled, onTilt: vi.fn(), onReset }), {
+      initialProps: { enabled: true },
+    })
     const firstListener = add.mock.calls.find(([type]) => type === 'devicemotion')?.[1]
 
     view.rerender({ enabled: false })
@@ -263,12 +267,16 @@ describe('useDeviceTilt', () => {
     })
     const remove = vi.spyOn(window, 'removeEventListener')
 
-    expect(() => renderHook(() => useDeviceTilt({
-      enabled: true,
-      onTilt: vi.fn(),
-      onReset,
-      onUnavailable,
-    }))).not.toThrow()
+    expect(() =>
+      renderHook(() =>
+        useDeviceTilt({
+          enabled: true,
+          onTilt: vi.fn(),
+          onReset,
+          onUnavailable,
+        }),
+      ),
+    ).not.toThrow()
     expect(onReset).toHaveBeenCalledOnce()
     expect(onUnavailable).toHaveBeenCalledOnce()
     expect(remove).not.toHaveBeenCalledWith('devicemotion', expect.any(Function))

@@ -10,6 +10,7 @@ import type { NextStarUpdateReason } from './game/BubbleStarGame'
 import { readGameSettings, writeGameSettings, type GameSettings } from './game/gameSettings'
 import { readHighScore, recordHighScore, writeHighScore } from './game/scoreStorage'
 import type { StarKind } from './game/starConfig'
+import { createGameItemsState } from './game/gameItems'
 import { readHasStarted, writeHasStarted } from './game/visitStorage'
 import { usePhoneLandscape } from './hooks/usePhoneLandscape'
 import {
@@ -21,20 +22,18 @@ import { useGameCardFallbackSize } from './hooks/useGameCardFallbackSize'
 import { usePwaUpdate } from './hooks/usePwaUpdate'
 import { getBrowserStorage } from './platform/keyValueStorage'
 import { bubbleStarCssVariables } from './ui/bubbleStarCssVariables'
-import {
-  createBubbleStarUiView,
-  type ScoreDisplayMode,
-} from './ui/bubbleStarUiView'
+import { createBubbleStarUiView, type ScoreDisplayMode } from './ui/bubbleStarUiView'
 
 type AppScreen = 'home' | 'playing'
 
 export function App() {
   const [startedAtMount] = useState(() => readHasStarted(getBrowserStorage()))
-  const [screen, setScreen] = useState<AppScreen>(() => startedAtMount ? 'playing' : 'home')
+  const [screen, setScreen] = useState<AppScreen>(() => (startedAtMount ? 'playing' : 'home'))
   const [settings, setSettings] = useState(() => readGameSettings(getBrowserStorage()))
   const [highScore, setHighScore] = useState(() => readHighScore(getBrowserStorage()))
   const highScoreRef = useRef(highScore)
   const [score, setScore] = useState(0)
+  const [items, setItems] = useState(createGameItemsState)
   const scoreRef = useRef(0)
   const [scoreDisplayMode, setScoreDisplayMode] = useState<ScoreDisplayMode>('current')
   const [nextStar, setNextStar] = useState<StarKind>({ color: 'coral', tier: 1 })
@@ -47,19 +46,18 @@ export function App() {
   const motionStatusRef = useRef<MotionPermissionStatus>('idle')
   const motionRequestRef = useRef<Promise<void> | null>(null)
   const phoneLandscape = usePhoneLandscape()
-  const {
-    updateAvailable,
-    applyUpdate,
-    dismissUpdate,
-  } = usePwaUpdate()
+  const { updateAvailable, applyUpdate, dismissUpdate } = usePwaUpdate()
   const gameCanvasRef = useRef<GameCanvasHandle>(null)
+  const rewardCanvasRef = useRef<HTMLCanvasElement>(null)
+  const mergeItemButtonRef = useRef<HTMLButtonElement>(null)
   const gameSlotRef = useRef<HTMLDivElement>(null)
   const gameCardRef = useRef<HTMLDivElement>(null)
-  const motionActive = screen === 'playing'
-    && motionStatus === 'granted'
-    && !phoneLandscape
-    && !gameOver
-    && !settingsOpen
+  const motionActive =
+    screen === 'playing' &&
+    motionStatus === 'granted' &&
+    !phoneLandscape &&
+    !gameOver &&
+    !settingsOpen
 
   useGameCardFallbackSize({
     enabled: screen === 'playing',
@@ -69,8 +67,7 @@ export function App() {
 
   useDeviceTilt({
     enabled: motionActive,
-    onTilt: (tiltRadians, at) =>
-      gameCanvasRef.current?.setGravityTilt(tiltRadians, at),
+    onTilt: (tiltRadians, at) => gameCanvasRef.current?.setGravityTilt(tiltRadians, at),
     onReset: () => gameCanvasRef.current?.resetGravityTilt(),
     onUnavailable: () => {
       motionStatusRef.current = 'unsupported'
@@ -90,7 +87,7 @@ export function App() {
     }
     const request = permission
       .catch(() => 'unsupported' as const)
-      .then(status => {
+      .then((status) => {
         motionStatusRef.current = status
         setMotionStatus(status)
       })
@@ -121,7 +118,7 @@ export function App() {
   const handleNextStar = (star: StarKind, reason: NextStarUpdateReason) => {
     setNextStar(star)
     if (reason !== 'swapped') {
-      setNextRevealId(id => id + 1)
+      setNextRevealId((id) => id + 1)
     }
   }
 
@@ -132,6 +129,7 @@ export function App() {
     writeHasStarted(getBrowserStorage())
     scoreRef.current = 0
     setScore(0)
+    setItems(createGameItemsState())
     setScoreDisplayMode('current')
     setGameOver(false)
     setSettingsOpen(false)
@@ -142,6 +140,7 @@ export function App() {
   const handleRestart = () => {
     scoreRef.current = 0
     setScore(0)
+    setItems(createGameItemsState())
     setScoreDisplayMode('current')
     setGameOver(false)
     setSettingsOpen(false)
@@ -153,10 +152,8 @@ export function App() {
     writeGameSettings(nextSettings, getBrowserStorage())
   }
 
-  const updateDialogOpen = updateAvailable
-    && !phoneLandscape
-    && !settingsOpen
-    && (screen === 'home' || gameOver)
+  const updateDialogOpen =
+    updateAvailable && !phoneLandscape && !settingsOpen && (screen === 'home' || gameOver)
   const modalOpen = gameOver || settingsOpen || updateDialogOpen
   const uiView = createBubbleStarUiView({
     screen,
@@ -223,9 +220,14 @@ export function App() {
             nextStar={uiView.nextStar}
             nextRevealId={uiView.nextRevealId}
             showNext={uiView.settings.showNext}
-            onToggleScore={() => setScoreDisplayMode(mode => mode === 'current' ? 'high' : 'current')}
+            onToggleScore={() =>
+              setScoreDisplayMode((mode) => (mode === 'current' ? 'high' : 'current'))
+            }
             onSwap={() => gameCanvasRef.current?.swapCurrentAndNext()}
             onOpenSettings={() => setSettingsOpen(true)}
+            items={items}
+            mergeItemButtonRef={mergeItemButtonRef}
+            onToggleMergeItem={() => gameCanvasRef.current?.toggleMergeItem()}
           />
         </div>
         <div ref={gameSlotRef} className="game-slot">
@@ -241,6 +243,11 @@ export function App() {
                 onScore={handleScore}
                 onNextStar={handleNextStar}
                 onGameOver={handleGameOver}
+                onItemsChange={setItems}
+                getRewardOverlay={() => ({
+                  canvas: rewardCanvasRef.current,
+                  target: mergeItemButtonRef.current,
+                })}
               />
             </div>
             {gameOver && !updateDialogOpen && (
@@ -254,6 +261,14 @@ export function App() {
           </div>
         </div>
       </div>
+      <canvas
+        ref={rewardCanvasRef}
+        className="item-reward-overlay"
+        width={0}
+        height={0}
+        aria-hidden="true"
+        hidden={modalOpen || phoneLandscape}
+      />
       {settingsOpen && !gameOver && (
         <SettingsDialog
           settings={uiView.settings}

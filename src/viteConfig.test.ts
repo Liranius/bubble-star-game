@@ -3,14 +3,11 @@ import { configDefaults } from 'vitest/config'
 import type { ConfigEnv } from 'vite'
 import config, { pwaOptions } from '../vite.config'
 
-const resolveConfig = async (
-  command: ConfigEnv['command'],
-  isPreview = false,
-) => {
+const resolveConfig = async (command: ConfigEnv['command'], isPreview = false) => {
   if (typeof config !== 'function') {
     throw new Error('expected a command-aware Vite config')
   }
-  return await config({
+  return config({
     command,
     mode: command === 'build' ? 'production' : 'development',
     isSsrBuild: false,

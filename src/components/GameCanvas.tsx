@@ -2,11 +2,14 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import {
   BubbleStarGame,
   type NextStarUpdateReason,
+  type BubbleStarGameOptions,
 } from '../game/BubbleStarGame'
 import type { StarKind } from '../game/starConfig'
+import type { GameItemsState } from '../game/gameItems'
 
 export interface GameCanvasHandle {
   swapCurrentAndNext(): boolean
+  toggleMergeItem(): boolean
   setGravityTilt(tiltRadians: number, realNow?: number): boolean
   resetGravityTilt(): void
 }
@@ -20,29 +23,55 @@ export interface GameCanvasProps {
   onScore: (delta: number) => void
   onNextStar: (star: StarKind, reason: NextStarUpdateReason) => void
   onGameOver: () => void
+  onItemsChange?: (items: GameItemsState) => void
+  getRewardOverlay?: BubbleStarGameOptions['getRewardOverlay']
 }
 
-export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCanvas({
-  restartKey,
-  muted,
-  previewEnabled,
-  paused,
-  beforeFirstDrop,
-  onScore,
-  onNextStar,
-  onGameOver,
-}, ref) {
+export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCanvas(
+  {
+    restartKey,
+    muted,
+    previewEnabled,
+    paused,
+    beforeFirstDrop,
+    onScore,
+    onNextStar,
+    onGameOver,
+    onItemsChange,
+    getRewardOverlay,
+  },
+  ref,
+) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const gameRef = useRef<BubbleStarGame | null>(null)
-  const callbacksRef = useRef({ onScore, onNextStar, onGameOver, beforeFirstDrop })
-  callbacksRef.current = { onScore, onNextStar, onGameOver, beforeFirstDrop }
+  const callbacksRef = useRef({
+    onScore,
+    onNextStar,
+    onGameOver,
+    beforeFirstDrop,
+    onItemsChange,
+    getRewardOverlay,
+  })
+  callbacksRef.current = {
+    onScore,
+    onNextStar,
+    onGameOver,
+    beforeFirstDrop,
+    onItemsChange,
+    getRewardOverlay,
+  }
 
-  useImperativeHandle(ref, () => ({
-    swapCurrentAndNext: () => gameRef.current?.swapCurrentAndNext() ?? false,
-    setGravityTilt: (tiltRadians, realNow) =>
-      gameRef.current?.setGravityTilt(tiltRadians, realNow) ?? false,
-    resetGravityTilt: () => gameRef.current?.resetGravityTilt(),
-  }), [])
+  useImperativeHandle(
+    ref,
+    () => ({
+      swapCurrentAndNext: () => gameRef.current?.swapCurrentAndNext() ?? false,
+      toggleMergeItem: () => gameRef.current?.toggleMergeItem() ?? false,
+      setGravityTilt: (tiltRadians, realNow) =>
+        gameRef.current?.setGravityTilt(tiltRadians, realNow) ?? false,
+      resetGravityTilt: () => gameRef.current?.resetGravityTilt(),
+    }),
+    [],
+  )
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -54,6 +83,8 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function
       onScore: (delta) => callbacksRef.current.onScore(delta),
       onNextStar: (star, reason) => callbacksRef.current.onNextStar(star, reason),
       onGameOver: () => callbacksRef.current.onGameOver(),
+      getRewardOverlay: () => callbacksRef.current.getRewardOverlay?.(),
+      onItemsChange: (items) => callbacksRef.current.onItemsChange?.(items),
       beforeFirstDrop: async () => {
         await callbacksRef.current.beforeFirstDrop?.()
       },

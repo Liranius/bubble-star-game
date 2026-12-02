@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { drawBubbleStarBoard } from './BubbleStarBoardRenderer'
 import type { BubbleStarSnapshot } from './BubbleStarEngine'
 import type { Canvas2D } from './canvas2d'
-import { getSuccessorScale } from './effects'
+import { getSuccessorScale, MERGE_ATTRACTION_MS } from './effects'
 
 const createRecordingContext = (): Canvas2D => ({
   arc: vi.fn(),
@@ -65,11 +65,15 @@ const createLayerRecordingContext = () => {
   const context = createRecordingContext()
   Object.defineProperty(context, 'fillStyle', {
     get: () => currentFillStyle,
-    set: value => { currentFillStyle = value },
+    set: (value) => {
+      currentFillStyle = value
+    },
   })
   Object.defineProperty(context, 'globalAlpha', {
     get: () => currentAlpha,
-    set: value => { currentAlpha = value },
+    set: (value) => {
+      currentAlpha = value
+    },
   })
   context.save = vi.fn(() => {
     transformStack.push({ ...transform, alpha: currentAlpha })
@@ -91,17 +95,20 @@ const createLayerRecordingContext = () => {
     expect(y).toBe(x)
     transform = { ...transform, scale: transform.scale * x }
   })
-  context.createRadialGradient = vi.fn((x0, y0, r0, _x1, _y1, r1) => ({
-    kind: x0 === 0 && y0 === 0 && r0 === 0 ? 'glow' : 'entity',
-    outerRadius: r1,
-    addColorStop: vi.fn(),
-  }) satisfies TaggedGradient)
+  context.createRadialGradient = vi.fn(
+    (x0, y0, r0, _x1, _y1, r1) =>
+      ({
+        kind: x0 === 0 && y0 === 0 && r0 === 0 ? 'glow' : 'entity',
+        outerRadius: r1,
+        addColorStop: vi.fn(),
+      }) satisfies TaggedGradient,
+  )
   context.fill = vi.fn(() => {
     if (
-      typeof currentFillStyle === 'object'
-      && currentFillStyle !== null
-      && 'kind' in currentFillStyle
-      && 'outerRadius' in currentFillStyle
+      typeof currentFillStyle === 'object' &&
+      currentFillStyle !== null &&
+      'kind' in currentFillStyle &&
+      'outerRadius' in currentFillStyle
     ) {
       const gradient = currentFillStyle as TaggedGradient
       radialPaints.push({
@@ -127,11 +134,72 @@ const snapshot = (): BubbleStarSnapshot => ({
   particles: [],
   rings: [],
   comboFeedback: [],
+  items: { mergeCount: 0, mergeActive: false, selectedStarId: null },
   hasDanger: false,
   gameOver: false,
 })
 
 describe('drawBubbleStarBoard', () => {
+  it('highlights only landed matches and marks the first selected bubble', () => {
+    const context = createRecordingContext()
+    const painter = { drawGlow: vi.fn(), drawEntity: vi.fn(), drawComplete: vi.fn() }
+    drawBubbleStarBoard(
+      context,
+      {
+        ...snapshot(),
+        items: { mergeCount: 1, mergeActive: true, selectedStarId: 1 },
+        stars: [
+          { id: 1, x: 80, y: 500, angle: 0, star: { color: 'coral', tier: 1 }, landed: true },
+          { id: 2, x: 340, y: 500, angle: 0, star: { color: 'coral', tier: 1 }, landed: true },
+          { id: 3, x: 210, y: 500, angle: 0, star: { color: 'gold', tier: 1 }, landed: true },
+          { id: 4, x: 80, y: 70, angle: 0, star: { color: 'coral', tier: 1 }, landed: false },
+        ],
+      },
+      painter,
+    )
+    expect(context.arc).toHaveBeenCalledWith(80, 500, 29, 0, Math.PI * 2)
+    expect(context.arc).toHaveBeenCalledWith(340, 500, 29, 0, Math.PI * 2)
+    expect(context.arc).not.toHaveBeenCalledWith(210, 500, 29, 0, Math.PI * 2)
+    expect(context.arc).not.toHaveBeenCalledWith(80, 70, 29, 0, Math.PI * 2)
+    expect(context.fillText).toHaveBeenCalledWith('1', 80, 476)
+  })
+
+  it('draws the second bubble accelerating towards the first and keeps a cleared target visible until impact', () => {
+    const context = createRecordingContext()
+    const painter = { drawGlow: vi.fn(), drawEntity: vi.fn(), drawComplete: vi.fn() }
+    const star = { color: 'coral', tier: 3 } as const
+    const state: BubbleStarSnapshot = {
+      ...snapshot(),
+      gameOver: true,
+      mergeAttractions: [
+        {
+          from: { x: 340, y: 500, angle: 0.5 },
+          to: { x: 80, y: 420, angle: 0 },
+          star,
+          mode: 'clear',
+          bornAt: 1_000,
+        },
+      ],
+    }
+    drawBubbleStarBoard(context, state, painter)
+    expect(painter.drawComplete).toHaveBeenCalledWith(context, 80, 420, star, 0)
+    expect(painter.drawComplete).toHaveBeenLastCalledWith(context, 340, 500, star, 0.5, 1, 1)
+
+    drawBubbleStarBoard(context, { ...state, now: 1_000 + MERGE_ATTRACTION_MS / 2 }, painter)
+    expect(painter.drawComplete).toHaveBeenLastCalledWith(
+      context,
+      275,
+      480,
+      star,
+      0.5,
+      1,
+      expect.any(Number),
+    )
+    painter.drawComplete.mockClear()
+    drawBubbleStarBoard(context, { ...state, now: 1_000 + MERGE_ATTRACTION_MS }, painter)
+    expect(painter.drawComplete).not.toHaveBeenCalled()
+  })
+
   it('paints every glow before every entity and completes the waiting star last', () => {
     const context = createRecordingContext()
     const calls: string[] = []
@@ -141,13 +209,17 @@ describe('drawBubbleStarBoard', () => {
       drawComplete: vi.fn(() => calls.push('complete')),
     }
 
-    drawBubbleStarBoard(context, {
-      ...snapshot(),
-      stars: [
-        { id: 1, x: 100, y: 200, angle: 0, star: { color: 'coral', tier: 1 } },
-        { id: 2, x: 160, y: 200, angle: 0, star: { color: 'mint', tier: 1 } },
-      ],
-    }, painter)
+    drawBubbleStarBoard(
+      context,
+      {
+        ...snapshot(),
+        stars: [
+          { id: 1, x: 100, y: 200, angle: 0, star: { color: 'coral', tier: 1 } },
+          { id: 2, x: 160, y: 200, angle: 0, star: { color: 'mint', tier: 1 } },
+        ],
+      },
+      painter,
+    )
 
     expect(calls).toEqual(['glow', 'glow', 'entity', 'entity', 'complete'])
   })
@@ -161,21 +233,39 @@ describe('drawBubbleStarBoard', () => {
       drawComplete: vi.fn(),
     }
 
-    drawBubbleStarBoard(context, {
-      ...snapshot(),
-      stars: [
-        { id: 1, x: 100, y: 200, angle: 0.1, star: { color: 'coral', tier: 1 } },
-        { id: 2, x: 160, y: 200, angle: 0.2, star: { color: 'mint', tier: 2 } },
-      ],
-    }, painter)
+    drawBubbleStarBoard(
+      context,
+      {
+        ...snapshot(),
+        stars: [
+          { id: 1, x: 100, y: 200, angle: 0.1, star: { color: 'coral', tier: 1 } },
+          { id: 2, x: 160, y: 200, angle: 0.2, star: { color: 'mint', tier: 2 } },
+        ],
+      },
+      painter,
+    )
 
     expect(painter.drawGlow).not.toHaveBeenCalled()
     expect(painter.drawEntity).not.toHaveBeenCalled()
     expect(painter.drawComplete).toHaveBeenNthCalledWith(
-      1, context, 100, 200, { color: 'coral', tier: 1 }, 0.1, 1, 1,
+      1,
+      context,
+      100,
+      200,
+      { color: 'coral', tier: 1 },
+      0.1,
+      1,
+      1,
     )
     expect(painter.drawComplete).toHaveBeenNthCalledWith(
-      2, context, 160, 200, { color: 'mint', tier: 2 }, 0.2, 1, 1,
+      2,
+      context,
+      160,
+      200,
+      { color: 'mint', tier: 2 },
+      0.2,
+      1,
+      1,
     )
     expect(painter.drawComplete).toHaveBeenCalledTimes(3)
   })
@@ -190,27 +280,35 @@ describe('drawBubbleStarBoard', () => {
       drawComplete: vi.fn(),
     }
 
-    drawBubbleStarBoard(context, {
-      ...snapshot(),
-      stars: [{
+    drawBubbleStarBoard(
+      context,
+      {
+        ...snapshot(),
+        stars: [
+          {
+            id: 1,
+            x: 100,
+            y: 200,
+            angle: 0.1,
+            star: { color: 'coral', tier: 1 },
+            sleeping: true,
+          },
+        ],
+      },
+      painter,
+    )
+
+    expect(painter.drawBoardStars).toHaveBeenCalledWith(context, [
+      {
         id: 1,
         x: 100,
         y: 200,
         angle: 0.1,
         star: { color: 'coral', tier: 1 },
         sleeping: true,
-      }],
-    }, painter)
-
-    expect(painter.drawBoardStars).toHaveBeenCalledWith(context, [{
-      id: 1,
-      x: 100,
-      y: 200,
-      angle: 0.1,
-      star: { color: 'coral', tier: 1 },
-      sleeping: true,
-      renderScale: 1,
-    }])
+        renderScale: 1,
+      },
+    ])
     expect(painter.drawGlow).not.toHaveBeenCalled()
     expect(painter.drawEntity).not.toHaveBeenCalled()
     expect(painter.drawComplete).toHaveBeenCalledOnce()
@@ -231,33 +329,39 @@ describe('drawBubbleStarBoard', () => {
     const state: BubbleStarSnapshot = {
       ...snapshot(),
       now: 1_100,
-      particles: [{
-        kind: 'highlight',
-        x: 10,
-        y: 220,
-        velocityX: 0,
-        velocityY: 0,
-        radius: 3,
-        color: '#fff',
-        bornAt: 1_000,
-      }],
-      rings: [{
-        kind: 'merge-ring',
-        x: 10,
-        y: 220,
-        color: '#57b8ff',
-        startRadius: 16,
-        endRadius: 58,
-        bornAt: 1_000,
-      }],
-      comboFeedback: [{
-        x: 10,
-        y: 220,
-        count: 2,
-        bonus: 10,
-        color: '#57b8ff',
-        bornAt: 1_000,
-      }],
+      particles: [
+        {
+          kind: 'highlight',
+          x: 10,
+          y: 220,
+          velocityX: 0,
+          velocityY: 0,
+          radius: 3,
+          color: '#fff',
+          bornAt: 1_000,
+        },
+      ],
+      rings: [
+        {
+          kind: 'merge-ring',
+          x: 10,
+          y: 220,
+          color: '#57b8ff',
+          startRadius: 16,
+          endRadius: 58,
+          bornAt: 1_000,
+        },
+      ],
+      comboFeedback: [
+        {
+          x: 10,
+          y: 220,
+          count: 2,
+          bonus: 10,
+          color: '#57b8ff',
+          bornAt: 1_000,
+        },
+      ],
     }
 
     drawBubbleStarBoard(context, state)
@@ -271,24 +375,28 @@ describe('drawBubbleStarBoard', () => {
     const context = createRecordingContext()
     const state: BubbleStarSnapshot = {
       ...snapshot(),
-      stars: [{
-        id: 99,
-        x: 200,
-        y: 220,
-        angle: 0.2,
-        star: { color: 'sky', tier: 2 },
-        scaleStartedAt: 900,
-      }],
-      particles: [{
-        kind: 'highlight',
-        x: 10,
-        y: 220,
-        velocityX: 0,
-        velocityY: 0,
-        radius: 3,
-        color: '#fff',
-        bornAt: 900,
-      }],
+      stars: [
+        {
+          id: 99,
+          x: 200,
+          y: 220,
+          angle: 0.2,
+          star: { color: 'sky', tier: 2 },
+          scaleStartedAt: 900,
+        },
+      ],
+      particles: [
+        {
+          kind: 'highlight',
+          x: 10,
+          y: 220,
+          velocityX: 0,
+          velocityY: 0,
+          radius: 3,
+          color: '#fff',
+          bornAt: 900,
+        },
+      ],
     }
     const original = structuredClone(state)
 

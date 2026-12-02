@@ -1,22 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import {
-  calculateBubbleStarUiLayout,
-  contains,
-  type Rect,
-} from './bubbleStarUiLayout'
+import { calculateBubbleStarUiLayout, contains, type Rect } from './bubbleStarUiLayout'
 import { BUBBLE_STAR_UI_DESIGN } from './bubbleStarUiDesign'
 
 const overlaps = (left: Rect, right: Rect): boolean =>
-  left.x < right.x + right.width
-  && left.x + left.width > right.x
-  && left.y < right.y + right.height
-  && left.y + left.height > right.y
+  left.x < right.x + right.width &&
+  left.x + left.width > right.x &&
+  left.y < right.y + right.height &&
+  left.y + left.height > right.y
 
 const fitsInside = (inner: Rect, outer: Rect): boolean =>
-  inner.x >= outer.x
-  && inner.x + inner.width <= outer.x + outer.width
-  && inner.y >= outer.y
-  && inner.y + inner.height <= outer.y + outer.height
+  inner.x >= outer.x &&
+  inner.x + inner.width <= outer.x + outer.width &&
+  inner.y >= outer.y &&
+  inner.y + inner.height <= outer.y + outer.height
 
 describe('calculateBubbleStarUiLayout', () => {
   it('matches the reference mobile structure at 390x844', () => {
@@ -32,25 +28,34 @@ describe('calculateBubbleStarUiLayout', () => {
     expect(layout.board.y).toBeGreaterThanOrEqual(layout.pipe.y + layout.pipe.height + 8)
     expect(layout.homeSettingsButton.x).toBeGreaterThanOrEqual(layout.homeCard.x)
     expect(layout.homeSettingsButton.y).toBeGreaterThanOrEqual(layout.homeCard.y)
-    expect(layout.homeSettingsButton.x + layout.homeSettingsButton.width)
-      .toBeLessThanOrEqual(layout.homeCard.x + layout.homeCard.width)
+    expect(layout.homeSettingsButton.x + layout.homeSettingsButton.width).toBeLessThanOrEqual(
+      layout.homeCard.x + layout.homeCard.width,
+    )
     expect(layout.settingsButton.width).toBeGreaterThanOrEqual(44)
     expect(layout.settingsButton.height).toBeGreaterThanOrEqual(44)
     expect(layout.utilityBar.x).toBe(layout.safeContent.x)
     expect(layout.utilityBar.width).toBe(layout.safeContent.width)
     expect(layout.utilityBar.height).toBe(44)
-    expect(layout.settingsButton.x + layout.settingsButton.width)
-      .toBe(layout.utilityBar.x + layout.utilityBar.width)
+    expect(layout.settingsButton.x + layout.settingsButton.width).toBe(
+      layout.utilityBar.x + layout.utilityBar.width,
+    )
     expect(layout.settingsButton.y).toBe(layout.utilityBar.y)
+    expect(layout.mergeItemButton.x).toBe(layout.utilityBar.x)
+    expect(layout.mergeItemButton.y).toBe(layout.settingsButton.y)
+    expect(layout.mergeItemButton.width).toBe(layout.settingsButton.width)
+    expect(overlaps(layout.mergeItemButton, layout.boardFrame)).toBe(false)
     expect(overlaps(layout.boardFrame, layout.utilityBar)).toBe(false)
     expect(layout.settingsDialog.height).toBe(224)
     expect(layout.previewToggle.y - (layout.soundToggle.y + layout.soundToggle.height)).toBe(10)
-    expect(contains(layout.settingsDialog, {
-      x: layout.closeButton.x,
-      y: layout.closeButton.y,
-    })).toBe(true)
-    expect(layout.previewToggle.y + layout.previewToggle.height)
-      .toBeLessThanOrEqual(layout.settingsDialog.y + layout.settingsDialog.height)
+    expect(
+      contains(layout.settingsDialog, {
+        x: layout.closeButton.x,
+        y: layout.closeButton.y,
+      }),
+    ).toBe(true)
+    expect(layout.previewToggle.y + layout.previewToggle.height).toBeLessThanOrEqual(
+      layout.settingsDialog.y + layout.settingsDialog.height,
+    )
   })
 
   it.each([
@@ -59,7 +64,9 @@ describe('calculateBubbleStarUiLayout', () => {
     [320, 480, 56],
   ])('uses compact game-over geometry at %sx%s', (width, height, topReserved) => {
     const layout = calculateBubbleStarUiLayout({
-      width, height, topReserved,
+      width,
+      height,
+      topReserved,
       safeInsets: { top: 0, right: 0, bottom: 0, left: 0 },
     })
     const scale = layout.dialog.width / BUBBLE_STAR_UI_DESIGN.layout.maxDialogWidth
@@ -86,10 +93,7 @@ describe('calculateBubbleStarUiLayout', () => {
     ['right edge', { x: 350, y: 52, width: 50, height: 40 }],
     ['bottom edge', { x: 296, y: 820, width: 80, height: 40 }],
     ['visible pipe height', { x: 296, y: 4, width: 80, height: 20 }],
-  ])('falls back to the safe top when the capsule crosses the %s', (
-    _label,
-    topRightReserved,
-  ) => {
+  ])('falls back to the safe top when the capsule crosses the %s', (_label, topRightReserved) => {
     const layout = calculateBubbleStarUiLayout({
       width: 390,
       height: 844,
@@ -114,13 +118,15 @@ describe('calculateBubbleStarUiLayout', () => {
     })
     expect(layout.pipe.x + layout.pipe.width / 2).toBeCloseTo(390 / 2)
     expect(layout.pipe.y).toBe(0)
-    expect(layout.pipe.y + layout.pipe.height)
-      .toBeCloseTo(topRightReserved.y + topRightReserved.height)
+    expect(layout.pipe.y + layout.pipe.height).toBeCloseTo(
+      topRightReserved.y + topRightReserved.height,
+    )
     expect(layout.swapButton.y).toBeGreaterThan(layout.pipe.y)
     expect(layout.swapButton.height).toBeGreaterThanOrEqual(44)
     expect(layout.swapButton.x).toBeLessThanOrEqual(layout.pipe.x)
-    expect(layout.swapButton.x + layout.swapButton.width)
-      .toBeGreaterThanOrEqual(layout.pipe.x + layout.pipe.width)
+    expect(layout.swapButton.x + layout.swapButton.width).toBeGreaterThanOrEqual(
+      layout.pipe.x + layout.pipe.width,
+    )
   })
 
   it.each([
@@ -129,7 +135,9 @@ describe('calculateBubbleStarUiLayout', () => {
     [0, 0, 0],
   ])('keeps every rectangle non-negative at %sx%s', (width, height, topReserved) => {
     const layout = calculateBubbleStarUiLayout({
-      width, height, topReserved,
+      width,
+      height,
+      topReserved,
       safeInsets: { top: 0, right: 0, bottom: 0, left: 0 },
     })
     for (const value of Object.values(layout)) {
@@ -140,24 +148,25 @@ describe('calculateBubbleStarUiLayout', () => {
 
   it('places two separate score cards inside the game-over dialog', () => {
     const layout = calculateBubbleStarUiLayout({
-      width: 390, height: 844, topReserved: 84,
+      width: 390,
+      height: 844,
+      topReserved: 84,
       safeInsets: { top: 47, right: 0, bottom: 34, left: 0 },
     })
-    expect(layout.gameOverScoreCard.x + layout.gameOverScoreCard.width)
-      .toBeLessThan(layout.gameOverHighScoreCard.x)
+    expect(layout.gameOverScoreCard.x + layout.gameOverScoreCard.width).toBeLessThan(
+      layout.gameOverHighScoreCard.x,
+    )
     expect(layout.gameOverScoreCard.y).toBe(layout.gameOverHighScoreCard.y)
   })
 
   it.each([
     [375, 667, 56],
     [320, 480, 56],
-  ])('keeps interactive regions accessible and separate at %sx%s', (
-    width,
-    height,
-    topReserved,
-  ) => {
+  ])('keeps interactive regions accessible and separate at %sx%s', (width, height, topReserved) => {
     const layout = calculateBubbleStarUiLayout({
-      width, height, topReserved,
+      width,
+      height,
+      topReserved,
       safeInsets: { top: 0, right: 0, bottom: 0, left: 0 },
     })
     const interactiveRegions = [

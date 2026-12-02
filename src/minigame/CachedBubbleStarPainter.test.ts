@@ -73,6 +73,7 @@ describe('CachedBubbleStarPainter', () => {
       particles: [],
       rings: [],
       comboFeedback: [],
+      items: { mergeCount: 0, mergeActive: false, selectedStarId: null },
       hasDanger: false,
       gameOver: false,
     }
@@ -85,18 +86,26 @@ describe('CachedBubbleStarPainter', () => {
 
     vi.mocked(sleepingLayer.context.drawImage!).mockClear()
     vi.mocked(main.context.drawImage!).mockClear()
-    drawBubbleStarBoard(main.context, {
-      ...state,
-      stars: state.stars.map(star => star.id === 3 ? { ...star, x: 220 } : star),
-    }, painter)
+    drawBubbleStarBoard(
+      main.context,
+      {
+        ...state,
+        stars: state.stars.map((star) => (star.id === 3 ? { ...star, x: 220 } : star)),
+      },
+      painter,
+    )
 
     expect(sleepingLayer.context.drawImage).not.toHaveBeenCalled()
     expect(main.context.drawImage).toHaveBeenCalledTimes(3)
 
-    drawBubbleStarBoard(main.context, {
-      ...state,
-      stars: state.stars.map(star => star.id === 1 ? { ...star, x: 81 } : star),
-    }, painter)
+    drawBubbleStarBoard(
+      main.context,
+      {
+        ...state,
+        stars: state.stars.map((star) => (star.id === 1 ? { ...star, x: 81 } : star)),
+      },
+      painter,
+    )
     expect(sleepingLayer.context.drawImage).toHaveBeenCalledTimes(2)
   })
 
@@ -181,17 +190,7 @@ describe('CachedBubbleStarPainter', () => {
 
     painter.drawGlow(main.context, 40, 50, { color: 'coral', tier: 1 })
 
-    expect(main.context.drawImage).toHaveBeenCalledWith(
-      atlas.canvas,
-      0,
-      0,
-      140,
-      140,
-      5,
-      15,
-      70,
-      70,
-    )
+    expect(main.context.drawImage).toHaveBeenCalledWith(atlas.canvas, 0, 0, 140, 140, 5, 15, 70, 70)
     expect(main.context.save).not.toHaveBeenCalled()
     expect(main.context.translate).not.toHaveBeenCalled()
     expect(main.context.scale).not.toHaveBeenCalled()
@@ -231,20 +230,18 @@ describe('CachedBubbleStarPainter', () => {
     expect(atlas.canvas).toMatchObject({ width: 1_380, height: 1_240 })
   })
 
-  it.each([
-    Number.NaN,
-    Number.POSITIVE_INFINITY,
-    0,
-    -2,
-  ])('clamps invalid DPR %s to one', pixelRatio => {
-    const atlas = createCanvasHarness()
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, 0, -2])(
+    'clamps invalid DPR %s to one',
+    (pixelRatio) => {
+      const atlas = createCanvasHarness()
 
-    const painter = new CachedBubbleStarPainter(atlas.canvas, pixelRatio)
+      const painter = new CachedBubbleStarPainter(atlas.canvas, pixelRatio)
 
-    expect(painter.isUsable()).toBe(true)
-    expect(atlas.canvas).toMatchObject({ width: 690, height: 620 })
-    expect(atlas.context.setTransform).toHaveBeenCalledWith(1, 0, 0, 1, 0, 0)
-  })
+      expect(painter.isUsable()).toBe(true)
+      expect(atlas.canvas).toMatchObject({ width: 690, height: 620 })
+      expect(atlas.context.setTransform).toHaveBeenCalledWith(1, 0, 0, 1, 0, 0)
+    },
+  )
 
   it('clamps DPR above three and treats it as the existing atlas ratio', () => {
     const atlas = createCanvasHarness()
@@ -295,16 +292,20 @@ describe('CachedBubbleStarPainter', () => {
   })
 
   it.each(['missing-draw-image', 'draw-image-throws'] as const)(
-    'disables cache and uses direct drawing when %s', failure => {
+    'disables cache and uses direct drawing when %s',
+    (failure) => {
       const atlas = createCanvasHarness()
       const main = createCanvasHarness()
       if (failure === 'missing-draw-image') main.context.drawImage = undefined
-      else vi.mocked(main.context.drawImage!).mockImplementationOnce(() => { throw new Error('draw failed') })
+      else
+        vi.mocked(main.context.drawImage!).mockImplementationOnce(() => {
+          throw new Error('draw failed')
+        })
       const painter = new CachedBubbleStarPainter(atlas.canvas, 3)
 
-      expect(() => painter.drawComplete(
-        main.context, 100, 100, { color: 'coral', tier: 1 }, 0.4,
-      )).not.toThrow()
+      expect(() =>
+        painter.drawComplete(main.context, 100, 100, { color: 'coral', tier: 1 }, 0.4),
+      ).not.toThrow()
 
       expect(main.context.createRadialGradient).toHaveBeenCalledTimes(2)
       expect(main.context.rotate).toHaveBeenCalledWith(0.4)
@@ -315,7 +316,9 @@ describe('CachedBubbleStarPainter', () => {
   it('restores main canvas state and keeps direct fallback permanent after drawImage throws', () => {
     const atlas = createCanvasHarness()
     const main = createCanvasHarness()
-    vi.mocked(main.context.drawImage!).mockImplementationOnce(() => { throw new Error('draw failed') })
+    vi.mocked(main.context.drawImage!).mockImplementationOnce(() => {
+      throw new Error('draw failed')
+    })
     const painter = new CachedBubbleStarPainter(atlas.canvas, 3)
 
     painter.drawGlow(main.context, 100, 100, { color: 'gold', tier: 3 }, 0.7, 0.8)

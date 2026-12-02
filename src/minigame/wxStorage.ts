@@ -7,6 +7,8 @@ export const createWxStorage = (
   getItem(key) {
     const value: unknown = wxApi.getStorageSync(key)
     if (value === undefined || value === null) return null
+    // Match Web Storage coercion for values written by older clients.
+    // oxlint-disable-next-line typescript/no-base-to-string
     return typeof value === 'string' ? value : String(value)
   },
   setItem(key, value) {

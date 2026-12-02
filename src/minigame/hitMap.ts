@@ -9,6 +9,7 @@ export type MiniGameHitAction =
   | { kind: 'swap' }
   | { kind: 'toggle-score' }
   | { kind: 'open-settings' }
+  | { kind: 'merge-item' }
   | { kind: 'close-settings' }
   | { kind: 'toggle-sound' }
   | { kind: 'toggle-preview' }
@@ -20,6 +21,7 @@ export const resolveMiniGameHit = (
   layout: MiniGameLayout,
   screen: MiniGameScreen,
   point: Point,
+  mergeItemAvailable = false,
 ): MiniGameHitAction => {
   if (screen === 'settings') {
     if (contains(layout.closeButton, point)) return { kind: 'close-settings' }
@@ -38,6 +40,7 @@ export const resolveMiniGameHit = (
   }
 
   if (contains(layout.settingsButton, point)) return { kind: 'open-settings' }
+  if (mergeItemAvailable && contains(layout.mergeItemButton, point)) return { kind: 'merge-item' }
   if (contains(layout.swapButton, point)) return { kind: 'swap' }
   if (contains(layout.score, point)) return { kind: 'toggle-score' }
   if (contains(layout.board, point)) return { kind: 'board' }

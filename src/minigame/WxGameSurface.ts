@@ -36,11 +36,11 @@ const IOS_PIXEL_RATIO_LIMIT = 2
 
 const pixelRatioLimitFor = (wxApi: WxApi): number => {
   try {
-    const platform = String(wxApi.getDeviceInfo().platform ?? '').trim().toLowerCase()
+    const platform = String(wxApi.getDeviceInfo().platform ?? '')
+      .trim()
+      .toLowerCase()
     if (!platform) return IOS_PIXEL_RATIO_LIMIT
-    return platform === 'ios'
-      ? IOS_PIXEL_RATIO_LIMIT
-      : DEFAULT_PIXEL_RATIO_LIMIT
+    return platform === 'ios' ? IOS_PIXEL_RATIO_LIMIT : DEFAULT_PIXEL_RATIO_LIMIT
   } catch {
     return IOS_PIXEL_RATIO_LIMIT
   }
@@ -211,20 +211,40 @@ export class WxGameSurface {
     const callbacks = this.touchCallbacks
     this.touchCallbacks = null
     if (!callbacks) return
-    try { this.wxApi.offTouchStart(callbacks.start) } catch { /* cleanup is best effort */ }
-    try { this.wxApi.offTouchMove(callbacks.move) } catch { /* cleanup is best effort */ }
-    try { this.wxApi.offTouchEnd(callbacks.end) } catch { /* cleanup is best effort */ }
-    try { this.wxApi.offTouchCancel(callbacks.cancel) } catch { /* cleanup is best effort */ }
+    try {
+      this.wxApi.offTouchStart(callbacks.start)
+    } catch {
+      /* cleanup is best effort */
+    }
+    try {
+      this.wxApi.offTouchMove(callbacks.move)
+    } catch {
+      /* cleanup is best effort */
+    }
+    try {
+      this.wxApi.offTouchEnd(callbacks.end)
+    } catch {
+      /* cleanup is best effort */
+    }
+    try {
+      this.wxApi.offTouchCancel(callbacks.cancel)
+    } catch {
+      /* cleanup is best effort */
+    }
   }
 
   private failStartup(): never {
     if (!this.modalShown) {
       this.modalShown = true
       try {
-        this.wxApi.showModal({
-          title: '无法启动游戏',
-          content: STARTUP_MESSAGE,
-          showCancel: false,
+        void Promise.resolve(
+          this.wxApi.showModal({
+            title: '无法启动游戏',
+            content: STARTUP_MESSAGE,
+            showCancel: false,
+          }),
+        ).catch(() => {
+          // The original startup error also covers asynchronous modal failures.
         })
       } catch {
         // The startup error remains actionable even when modal display fails.

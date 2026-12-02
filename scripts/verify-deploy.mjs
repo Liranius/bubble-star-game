@@ -41,9 +41,7 @@ function locationBody(source, signature) {
 }
 
 function topLevelYamlBlock(source, key) {
-  const match = source.match(
-    new RegExp(`^${key}:\\n(?:^[ \\t].*(?:\\n|$))*`, 'm'),
-  )
+  const match = source.match(new RegExp(`^${key}:\\n(?:^[ \\t].*(?:\\n|$))*`, 'm'))
   if (!match) throw new Error(`missing top-level YAML block: ${key}`)
   return match[0].trimEnd()
 }
@@ -53,47 +51,31 @@ function escapeRegExp(value) {
 }
 
 function workflowJob(source, name) {
-  const matches = [
-    ...source.matchAll(new RegExp(`^  ${escapeRegExp(name)}:\\s*$`, 'gm')),
-  ]
+  const matches = [...source.matchAll(new RegExp(`^  ${escapeRegExp(name)}:\\s*$`, 'gm'))]
   if (matches.length !== 1) {
     throw new Error(`workflow job must appear exactly once: ${name}`)
   }
   const start = matches[0].index
   const afterMarker = start + matches[0][0].length
   const next = source.slice(afterMarker).match(/^  [A-Za-z0-9_-]+:\s*$/m)
-  return source.slice(
-    start,
-    next?.index === undefined ? source.length : afterMarker + next.index,
-  )
+  return source.slice(start, next?.index === undefined ? source.length : afterMarker + next.index)
 }
 
 function yamlPropertyBlock(source, indentation, key) {
   const prefix = ' '.repeat(indentation)
-  const matches = [
-    ...source.matchAll(
-      new RegExp(`^${prefix}${escapeRegExp(key)}:.*$`, 'gm'),
-    ),
-  ]
+  const matches = [...source.matchAll(new RegExp(`^${prefix}${escapeRegExp(key)}:.*$`, 'gm'))]
   if (matches.length !== 1) {
     throw new Error(`YAML property must appear exactly once: ${key}`)
   }
   const start = matches[0].index
   const afterMarker = start + matches[0][0].length
-  const next = source
-    .slice(afterMarker)
-    .match(new RegExp(`^${prefix}[A-Za-z0-9_-]+:`, 'm'))
-  return source.slice(
-    start,
-    next?.index === undefined ? source.length : afterMarker + next.index,
-  )
+  const next = source.slice(afterMarker).match(new RegExp(`^${prefix}[A-Za-z0-9_-]+:`, 'm'))
+  return source.slice(start, next?.index === undefined ? source.length : afterMarker + next.index)
 }
 
 function namedWorkflowStep(source, name) {
   const matches = [
-    ...source.matchAll(
-      new RegExp(`^      - name: ${escapeRegExp(name)}\\s*$`, 'gm'),
-    ),
+    ...source.matchAll(new RegExp(`^      - name: ${escapeRegExp(name)}\\s*$`, 'gm')),
   ]
   if (matches.length !== 1) {
     throw new Error(`workflow step must appear exactly once: ${name}`)
@@ -101,10 +83,7 @@ function namedWorkflowStep(source, name) {
   const start = matches[0].index
   const afterMarker = start + matches[0][0].length
   const next = source.slice(afterMarker).match(/^      - /m)
-  return source.slice(
-    start,
-    next?.index === undefined ? source.length : afterMarker + next.index,
-  )
+  return source.slice(start, next?.index === undefined ? source.length : afterMarker + next.index)
 }
 
 const [nginx, bootstrap, deploy] = await Promise.all([
@@ -119,28 +98,12 @@ const requirements = [
   [nginx, 'location ^~ /bubble-star-game/assets/', 'immutable asset location'],
   [nginx, 'location /bubble-star-game/', 'SPA location'],
   [nginx, '/srv/example/your-game/current/web/', 'isolated static root'],
-  [
-    nginx,
-    'try_files $uri $uri/ /bubble-star-game/index.html;',
-    'SPA fallback',
-  ],
-  [
-    nginx,
-    'Cache-Control "public, max-age=31536000, immutable"',
-    'immutable asset caching',
-  ],
+  [nginx, 'try_files $uri $uri/ /bubble-star-game/index.html;', 'SPA fallback'],
+  [nginx, 'Cache-Control "public, max-age=31536000, immutable"', 'immutable asset caching'],
   [nginx, 'Cache-Control "no-cache"', 'SPA no-cache policy'],
   [nginx, 'X-Content-Type-Options "nosniff" always', 'nosniff header'],
-  [
-    nginx,
-    'Referrer-Policy "strict-origin-when-cross-origin" always',
-    'referrer policy',
-  ],
-  [
-    bootstrapExecutable,
-    'DEPLOY_USER must name an existing user',
-    'explicit deploy user',
-  ],
+  [nginx, 'Referrer-Policy "strict-origin-when-cross-origin" always', 'referrer policy'],
+  [bootstrapExecutable, 'DEPLOY_USER must name an existing user', 'explicit deploy user'],
   [bootstrapExecutable, 'nginx -t', 'Nginx validation'],
   [bootstrapExecutable, 'id -u', 'root UID validation'],
   [bootstrapExecutable, 'VERSION_ID', 'Debian version validation'],
@@ -149,21 +112,9 @@ const requirements = [
   [bootstrapExecutable, 'curl', 'HTTP probe dependency'],
   [bootstrapExecutable, 'coreutils', 'checksum dependency'],
   [bootstrapExecutable, '/srv/example/your-game/releases', 'release directory'],
-  [
-    bootstrapExecutable,
-    '/etc/nginx/snippets/example-game.conf',
-    'snippet install',
-  ],
-  [
-    bootstrapExecutable,
-    'include /etc/nginx/snippets/apps/*.conf;',
-    'wildcard reminder',
-  ],
-  [
-    bootstrapExecutable,
-    'trap cleanup_nginx_backup EXIT',
-    'Nginx backup cleanup trap',
-  ],
+  [bootstrapExecutable, '/etc/nginx/snippets/example-game.conf', 'snippet install'],
+  [bootstrapExecutable, 'include /etc/nginx/snippets/apps/*.conf;', 'wildcard reminder'],
+  [bootstrapExecutable, 'trap cleanup_nginx_backup EXIT', 'Nginx backup cleanup trap'],
   [bootstrapExecutable, 'local status=$?', 'cleanup status preservation'],
   [bootstrapExecutable, 'trap - EXIT', 'cleanup trap recursion guard'],
   [
@@ -173,36 +124,16 @@ const requirements = [
   ],
   [deployExecutable, ': "${DEPLOY_HOST:?', 'deploy host requirement'],
   [deployExecutable, ': "${DEPLOY_USER:?', 'deploy user requirement'],
-  [
-    deployExecutable,
-    ': "${DEPLOY_IDENTITY_FILE:?',
-    'SSH identity file requirement',
-  ],
-  [
-    deployExecutable,
-    ': "${DEPLOY_KNOWN_HOSTS_FILE:?',
-    'known-hosts file requirement',
-  ],
-  [
-    deployExecutable,
-    'validate_ssh_file "$DEPLOY_IDENTITY_FILE"',
-    'SSH identity file validation',
-  ],
-  [
-    deployExecutable,
-    'validate_ssh_file "$DEPLOY_KNOWN_HOSTS_FILE"',
-    'known-hosts file validation',
-  ],
-  [deployExecutable, 'stat -c \'%a\'', 'SSH file mode validation'],
+  [deployExecutable, ': "${DEPLOY_IDENTITY_FILE:?', 'SSH identity file requirement'],
+  [deployExecutable, ': "${DEPLOY_KNOWN_HOSTS_FILE:?', 'known-hosts file requirement'],
+  [deployExecutable, 'validate_ssh_file "$DEPLOY_IDENTITY_FILE"', 'SSH identity file validation'],
+  [deployExecutable, 'validate_ssh_file "$DEPLOY_KNOWN_HOSTS_FILE"', 'known-hosts file validation'],
+  [deployExecutable, "stat -c '%a'", 'SSH file mode validation'],
   [deployExecutable, '^[0-9a-f]{40}$', 'canonical release SHA'],
   [deployExecutable, 'BatchMode=yes', 'non-interactive SSH'],
   [deployExecutable, 'IdentitiesOnly=yes', 'explicit SSH identity'],
   [deployExecutable, 'StrictHostKeyChecking=yes', 'strict SSH host checking'],
-  [
-    deployExecutable,
-    '-i "$DEPLOY_IDENTITY_FILE"',
-    'explicit SSH identity option',
-  ],
+  [deployExecutable, '-i "$DEPLOY_IDENTITY_FILE"', 'explicit SSH identity option'],
   [deployExecutable, '-F /dev/null', 'isolated SSH configuration'],
   [
     deployExecutable,
@@ -214,11 +145,7 @@ const requirements = [
     '-o GlobalKnownHostsFile=/dev/null',
     'isolated global known-hosts configuration',
   ],
-  [
-    deployExecutable,
-    'infra/deploy/remote-apply.sh',
-    'remote activation upload',
-  ],
+  [deployExecutable, 'infra/deploy/remote-apply.sh', 'remote activation upload'],
   [deployExecutable, 'scripts/verify-release.mjs', 'release verification'],
   [deployExecutable, 'mktemp -d', 'unique remote upload directory'],
   [deployExecutable, 'trap cleanup EXIT', 'deployment cleanup trap'],
@@ -232,31 +159,19 @@ for (const [source, expected, label] of requirements) {
   requireText(source, expected, label)
 }
 
-for (const forbidden of [
-  'ssh-keyscan',
-  'StrictHostKeyChecking=no',
-  'systemctl',
-]) {
+for (const forbidden of ['ssh-keyscan', 'StrictHostKeyChecking=no', 'systemctl']) {
   if (`${deploy}\n${bootstrap}`.includes(forbidden)) {
     throw new Error(`forbidden deployment behavior: ${forbidden}`)
   }
 }
 
-for (const forbidden of [
-  'proxy_pass',
-  'upstream ',
-  'listen ',
-  'server {',
-]) {
+for (const forbidden of ['proxy_pass', 'upstream ', 'listen ', 'server {']) {
   if (nginx.includes(forbidden)) {
     throw new Error(`forbidden Nginx behavior: ${forbidden.trim()}`)
   }
 }
 
-const assetLocation = locationBody(
-  nginx,
-  'location ^~ /bubble-star-game/assets/',
-)
+const assetLocation = locationBody(nginx, 'location ^~ /bubble-star-game/assets/')
 const spaLocation = locationBody(nginx, 'location /bubble-star-game/')
 requireText(
   assetLocation,
@@ -282,40 +197,20 @@ if (!infraOnly) {
     [ciExecutable, 'cancel-in-progress: true', 'stale CI cancellation'],
     [ciExecutable, 'actions/checkout@v6', 'CI checkout action'],
     [ciExecutable, 'actions/setup-node@v6', 'CI Node setup action'],
-    [ciExecutable, 'node-version: 24.17.0', 'pinned Node version'],
+    [ciExecutable, 'node-version-file: .node-version', 'pinned Node version'],
     [ciExecutable, 'cache: npm', 'npm cache'],
     [ciExecutable, 'npm ci', 'frozen dependency install'],
     [ciExecutable, 'npm test', 'Vitest verification'],
-    [ciExecutable, 'npm run test:release', 'release test verification'],
-    [ciExecutable, 'npm run build', 'production build'],
+    [ciExecutable, 'npm run test:tools', 'release and mini game tool verification'],
+    [ciExecutable, 'npm run bundle:web', 'production build'],
     [ciExecutable, 'npm run verify:web-build', 'web build verification'],
     [ciExecutable, 'npm run verify:deploy', 'deployment verification'],
     [ciExecutable, 'bash -n infra/deploy/deploy.sh', 'deploy shell syntax'],
-    [
-      ciExecutable,
-      'bash -n infra/deploy/server-bootstrap.sh',
-      'bootstrap shell syntax',
-    ],
-    [
-      ciExecutable,
-      'bash -n infra/deploy/remote-apply.sh',
-      'remote shell syntax',
-    ],
-    [
-      ciExecutable,
-      'bash infra/deploy/remote-apply.test.sh',
-      'remote lifecycle test',
-    ],
-    [
-      ciExecutable,
-      "github.event_name == 'push'",
-      'push-only release gate',
-    ],
-    [
-      ciExecutable,
-      "github.ref == 'refs/heads/main'",
-      'main-only release gate',
-    ],
+    [ciExecutable, 'bash -n infra/deploy/server-bootstrap.sh', 'bootstrap shell syntax'],
+    [ciExecutable, 'bash -n infra/deploy/remote-apply.sh', 'remote shell syntax'],
+    [ciExecutable, 'bash infra/deploy/remote-apply.test.sh', 'remote lifecycle test'],
+    [ciExecutable, "github.event_name == 'push'", 'push-only release gate'],
+    [ciExecutable, "github.ref == 'refs/heads/main'", 'main-only release gate'],
     [
       ciExecutable,
       'github.event.repository.full_name == github.repository',
@@ -336,41 +231,21 @@ if (!infraOnly) {
     ],
     [ciExecutable, 'path: .artifacts/release', 'release artifact path'],
     [ciExecutable, 'retention-days: 7', 'bounded artifact retention'],
-    [
-      deployWorkflowExecutable,
-      'workflows: [CI]',
-      'CI workflow_run source',
-    ],
-    [
-      deployWorkflowExecutable,
-      'types: [completed]',
-      'completed workflow trigger',
-    ],
+    [deployWorkflowExecutable, 'workflows: [CI]', 'CI workflow_run source'],
+    [deployWorkflowExecutable, 'types: [completed]', 'completed workflow trigger'],
     [
       deployWorkflowExecutable,
       "github.event.workflow_run.conclusion == 'success'",
       'successful CI gate',
     ],
-    [
-      deployWorkflowExecutable,
-      "github.event.workflow_run.event == 'push'",
-      'push gate',
-    ],
-    [
-      deployWorkflowExecutable,
-      "github.event.workflow_run.head_branch == 'main'",
-      'main gate',
-    ],
+    [deployWorkflowExecutable, "github.event.workflow_run.event == 'push'", 'push gate'],
+    [deployWorkflowExecutable, "github.event.workflow_run.head_branch == 'main'", 'main gate'],
     [
       deployWorkflowExecutable,
       'github.event.workflow_run.head_repository.full_name == github.repository',
       'same repository gate',
     ],
-    [
-      deployWorkflowExecutable,
-      'group: production',
-      'production concurrency group',
-    ],
+    [deployWorkflowExecutable, 'group: production', 'production concurrency group'],
     [
       deployWorkflowExecutable,
       'cancel-in-progress: false',
@@ -382,34 +257,21 @@ if (!infraOnly) {
       'ref: ${{ github.event.workflow_run.head_sha }}',
       'verified commit checkout',
     ],
-    [
-      deployWorkflowExecutable,
-      'actions/download-artifact@v8',
-      'artifact download',
-    ],
+    [deployWorkflowExecutable, 'actions/download-artifact@v8', 'artifact download'],
     [
       deployWorkflowExecutable,
       'name: bubble-star-game-release-${{ github.event.workflow_run.head_sha }}',
       'exact downloaded artifact name',
     ],
-    [
-      deployWorkflowExecutable,
-      'run-id: ${{ github.event.workflow_run.id }}',
-      'exact CI run',
-    ],
-    [
-      deployWorkflowExecutable,
-      'github-token: ${{ github.token }}',
-      'artifact API token',
-    ],
+    [deployWorkflowExecutable, 'run-id: ${{ github.event.workflow_run.id }}', 'exact CI run'],
+    [deployWorkflowExecutable, 'github-token: ${{ github.token }}', 'artifact API token'],
   ]
   for (const [source, expected, label] of workflowRequirements) {
     requireText(source, expected, label)
   }
 
   if (
-    topLevelYamlBlock(ciExecutable, 'on') !==
-    'on:\n  push:\n    branches: [main]\n  pull_request:'
+    topLevelYamlBlock(ciExecutable, 'on') !== 'on:\n  push:\n    branches: [main]\n  pull_request:'
   ) {
     throw new Error('CI triggers must be exactly main push and pull_request')
   }
@@ -419,19 +281,14 @@ if (!infraOnly) {
   ) {
     throw new Error('deploy trigger must be only completed CI workflow_run')
   }
-  if (
-    topLevelYamlBlock(ciExecutable, 'permissions') !==
-    'permissions:\n  contents: read'
-  ) {
+  if (topLevelYamlBlock(ciExecutable, 'permissions') !== 'permissions:\n  contents: read') {
     throw new Error('CI permissions must be exactly contents: read')
   }
   if (
     topLevelYamlBlock(deployWorkflowExecutable, 'permissions') !==
     'permissions:\n  contents: read\n  actions: read'
   ) {
-    throw new Error(
-      'deploy permissions must be exactly contents: read and actions: read',
-    )
+    throw new Error('deploy permissions must be exactly contents: read and actions: read')
   }
   for (const [source, label] of [
     [ciExecutable, 'CI'],
@@ -453,10 +310,7 @@ if (!infraOnly) {
   ) {
     throw new Error('deploy concurrency must serialize without cancellation')
   }
-  const deployJob = workflowJob(
-    topLevelYamlBlock(deployWorkflowExecutable, 'jobs'),
-    'deploy',
-  )
+  const deployJob = workflowJob(topLevelYamlBlock(deployWorkflowExecutable, 'jobs'), 'deploy')
   const deployJobCondition = yamlPropertyBlock(deployJob, 4, 'if')
   for (const gate of [
     "github.event.workflow_run.conclusion == 'success'",
@@ -466,10 +320,7 @@ if (!infraOnly) {
   ]) {
     requireText(deployJobCondition, gate, `deploy job gate ${gate}`)
   }
-  for (const stepName of [
-    'Build verified release',
-    'Upload verified release',
-  ]) {
+  for (const stepName of ['Build verified release', 'Upload verified release']) {
     const releaseStep = namedWorkflowStep(ciExecutable, stepName)
     for (const gate of [
       "github.event_name == 'push'",
@@ -491,26 +342,13 @@ if (!infraOnly) {
     requireText(uploadStep, expected, `release upload contract ${expected}`)
   }
 
-  for (const secret of [
-    'DEPLOY_HOST',
-    'DEPLOY_USER',
-    'DEPLOY_SSH_KEY',
-    'DEPLOY_KNOWN_HOSTS',
-  ]) {
+  for (const secret of ['DEPLOY_HOST', 'DEPLOY_USER', 'DEPLOY_SSH_KEY', 'DEPLOY_KNOWN_HOSTS']) {
     if (!deployWorkflowExecutable.includes(`secrets.${secret}`)) {
       throw new Error(`deploy workflow is missing secret: ${secret}`)
     }
   }
-  const preflight = namedWorkflowStep(
-    deployWorkflowExecutable,
-    'Validate deployment secrets',
-  )
-  for (const secret of [
-    'DEPLOY_HOST',
-    'DEPLOY_USER',
-    'DEPLOY_SSH_KEY',
-    'DEPLOY_KNOWN_HOSTS',
-  ]) {
+  const preflight = namedWorkflowStep(deployWorkflowExecutable, 'Validate deployment secrets')
+  for (const secret of ['DEPLOY_HOST', 'DEPLOY_USER', 'DEPLOY_SSH_KEY', 'DEPLOY_KNOWN_HOSTS']) {
     requireText(
       preflight,
       `${secret}: \${{ secrets.${secret} }}`,
@@ -520,20 +358,14 @@ if (!infraOnly) {
   for (const expected of ['${!variable:-}', 'missing=1', 'exit "$missing"']) {
     requireText(preflight, expected, `preflight failure contract ${expected}`)
   }
-  const checkoutStep = namedWorkflowStep(
-    deployWorkflowExecutable,
-    'Check out verified commit',
-  )
+  const checkoutStep = namedWorkflowStep(deployWorkflowExecutable, 'Check out verified commit')
   for (const expected of [
     'actions/checkout@v6',
     'ref: ${{ github.event.workflow_run.head_sha }}',
   ]) {
     requireText(checkoutStep, expected, `verified checkout contract ${expected}`)
   }
-  const downloadStep = namedWorkflowStep(
-    deployWorkflowExecutable,
-    'Download verified release',
-  )
+  const downloadStep = namedWorkflowStep(deployWorkflowExecutable, 'Download verified release')
   for (const expected of [
     'actions/download-artifact@v8',
     'name: bubble-star-game-release-${{ github.event.workflow_run.head_sha }}',
@@ -542,10 +374,7 @@ if (!infraOnly) {
   ]) {
     requireText(downloadStep, expected, `artifact download contract ${expected}`)
   }
-  const sshSetup = namedWorkflowStep(
-    deployWorkflowExecutable,
-    'Configure SSH credentials',
-  )
+  const sshSetup = namedWorkflowStep(deployWorkflowExecutable, 'Configure SSH credentials')
   for (const expected of [
     'secrets.DEPLOY_SSH_KEY',
     'secrets.DEPLOY_KNOWN_HOSTS',
@@ -557,10 +386,7 @@ if (!infraOnly) {
   ]) {
     requireText(sshSetup, expected, `SSH setup contract ${expected}`)
   }
-  const deployStep = namedWorkflowStep(
-    deployWorkflowExecutable,
-    'Deploy verified release',
-  )
+  const deployStep = namedWorkflowStep(deployWorkflowExecutable, 'Deploy verified release')
   for (const expected of [
     'DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}',
     'DEPLOY_USER: ${{ secrets.DEPLOY_USER }}',
@@ -577,10 +403,7 @@ if (!infraOnly) {
       throw new Error(`deploy step may not receive raw secret: ${rawSecret}`)
     }
   }
-  const cleanupStep = namedWorkflowStep(
-    deployWorkflowExecutable,
-    'Remove SSH credentials',
-  )
+  const cleanupStep = namedWorkflowStep(deployWorkflowExecutable, 'Remove SSH credentials')
   for (const expected of [
     'if: always()',
     '$RUNNER_TEMP/bubble-star-game-deploy-key',

@@ -1,9 +1,24 @@
-import { getStarColor, type StarColor } from './starConfig'
+import { getStarColor, type StarColor, type StarKind } from './starConfig'
 
+export const MERGE_ATTRACTION_MS = 300
 export const EFFECT_LIFETIME_MS = 450
 export const SUCCESSOR_SCALE_LIFETIME_MS = 240
 export const COMBO_FEEDBACK_LIFETIME_MS = 700
 export const MAX_EFFECT_PARTICLES = 80
+
+interface BubblePose {
+  x: number
+  y: number
+  angle: number
+}
+
+export interface MergeAttraction {
+  from: BubblePose
+  to: BubblePose
+  star: StarKind
+  mode: 'merge' | 'clear'
+  bornAt: number
+}
 
 export interface EffectParticle {
   kind: 'star-shard' | 'highlight'
@@ -56,10 +71,7 @@ export const createComboFeedback = (
   bornAt,
 })
 
-export const getComboFeedbackProgress = (
-  feedback: ComboFeedback,
-  now: number,
-): number | null => {
+export const getComboFeedbackProgress = (feedback: ComboFeedback, now: number): number | null => {
   const age = now - feedback.bornAt
   if (age > COMBO_FEEDBACK_LIFETIME_MS) return null
   return Math.min(1, Math.max(0, age / COMBO_FEEDBACK_LIFETIME_MS))
