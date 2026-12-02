@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { CORE_SCHEMA, load } from 'js-yaml'
+import { CORE_SCHEMA, load, loadAll } from 'js-yaml'
 
 const repositoryRoot = new URL('../', import.meta.url)
 
@@ -353,7 +353,9 @@ test('test:minigame aggregates every mini-game source and Node tool test', async
 
 test('declares the YAML parser directly with locked version and integrity', async () => {
   const packageJson = JSON.parse(await readRepositoryFile('package.json'))
-  const lock = load(await readRepositoryFile('pnpm-lock.yaml'), { schema: CORE_SCHEMA })
+  const documents = loadAll(await readRepositoryFile('pnpm-lock.yaml'), { schema: CORE_SCHEMA })
+  const lock = documents.find((document) => document.importers?.['.']?.devDependencies)
+  assert.ok(lock, 'the lockfile must include the project dependencies')
   const parser = lock.importers['.'].devDependencies['js-yaml']
   assert.equal(packageJson.devDependencies['js-yaml'], '5.2.3')
   assert.deepEqual(parser, { specifier: '5.2.3', version: '5.2.3' })

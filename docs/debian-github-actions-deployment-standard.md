@@ -30,7 +30,7 @@
 | `<SERVICE_USER>`         | `my-app`           | **仅带后端 API 的项目**；无登录 shell 的运行账户             |
 | `<API_PORT>`             | `3010`             | **仅带后端 API 的项目**；只监听 `127.0.0.1`                  |
 | `<HEALTH_PATH>`          | `/api/health`      | **仅带后端 API 的项目**；匿名、无副作用、成功时返回 HTTP 200 |
-| `<PNPM_VERSION>`         | `11.1.3`           | CI 使用的固定 pnpm 版本                                      |
+| `<PNPM_VERSION>`         | `12.25.1`          | 从目标仓库 `package.json` 的 `packageManager` 读取           |
 | `<BUILD_NODE_VERSION>`   | `24.17.0`          | GitHub Actions 安装、构建和测试使用的固定 Node.js 版本       |
 | `<RUNTIME_NODE_VERSION>` | `24.17.0`          | **仅带后端 API 的项目**；服务器私有运行时版本                |
 | `<REPO>`                 | `owner/repository` | GitHub 仓库全名                                              |
