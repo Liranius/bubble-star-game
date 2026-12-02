@@ -37,7 +37,12 @@ async function metadataOrUndefined(path) {
 function resolveContained(root, relativePath) {
   const candidate = resolve(root, relativePath)
   const fromRoot = relative(root, candidate)
-  if (fromRoot === '' || fromRoot === '..' || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) {
+  if (
+    fromRoot === '' ||
+    fromRoot === '..' ||
+    fromRoot.startsWith(`..${sep}`) ||
+    isAbsolute(fromRoot)
+  ) {
     throw new Error(`mini-game output path escapes build root: ${relativePath}`)
   }
   return candidate
@@ -73,7 +78,7 @@ async function enumerateEntries(root, directory = root, prefix = '') {
     }
     paths.push({ relativePath, metadata })
     if (metadata.isDirectory()) {
-      paths.push(...await enumerateEntries(root, candidate, relativePath))
+      paths.push(...(await enumerateEntries(root, candidate, relativePath)))
     } else if (!metadata.isFile()) {
       throw new Error(`unsupported mini-game output entry: ${relativePath}`)
     }
@@ -96,9 +101,9 @@ async function readConfig(path, label) {
 
 function assertGameConfig(game) {
   if (
-    game.deviceOrientation !== 'portrait'
-    || game.showStatusBar !== false
-    || game.networkTimeout?.request !== 10_000
+    game.deviceOrientation !== 'portrait' ||
+    game.showStatusBar !== false ||
+    game.networkTimeout?.request !== 10_000
   ) {
     throw new Error('invalid game config: portrait settings are required')
   }
@@ -106,13 +111,13 @@ function assertGameConfig(game) {
 
 function assertProjectConfig(project, expectedAppid) {
   if (
-    project.compileType !== 'game'
-    || project.projectname !== 'bubble-star-game'
-    || project.miniprogramRoot !== './'
-    || project.libVersion !== 'latest'
-    || project.setting?.es6 !== true
-    || project.setting?.minified !== true
-    || project.setting?.uploadWithSourceMap !== false
+    project.compileType !== 'game' ||
+    project.projectname !== 'bubble-star-game' ||
+    project.miniprogramRoot !== './' ||
+    project.libVersion !== 'latest' ||
+    project.setting?.es6 !== true ||
+    project.setting?.minified !== true ||
+    project.setting?.uploadWithSourceMap !== false
   ) {
     throw new Error('invalid project config for a standalone mini-game')
   }
@@ -129,9 +134,9 @@ function assertNoModuleLoads(syntaxTree) {
       throw new Error('game.js contains module syntax or an external chunk loader')
     }
     if (
-      node.type === 'CallExpression'
-      && node.callee?.type === 'Identifier'
-      && node.callee.name === 'require'
+      node.type === 'CallExpression' &&
+      node.callee?.type === 'Identifier' &&
+      node.callee.name === 'require'
     ) {
       throw new Error('game.js contains module syntax or an external chunk loader')
     }
@@ -183,10 +188,12 @@ export async function verifyMiniGameBuild(
   }
 
   const entries = await enumerateEntries(root)
-  const entryPaths = entries.map(entry => entry.relativePath).sort()
-  const unexpected = entryPaths.filter(path => !REQUIRED_FILES.includes(path))
+  const entryPaths = entries.map((entry) => entry.relativePath).sort()
+  const unexpected = entryPaths.filter((path) => !REQUIRED_FILES.includes(path))
   if (unexpected.length > 0 || entryPaths.length !== REQUIRED_FILES.length) {
-    throw new Error(`unexpected mini-game output: ${unexpected.join(', ') || entryPaths.join(', ')}`)
+    throw new Error(
+      `unexpected mini-game output: ${unexpected.join(', ') || entryPaths.join(', ')}`,
+    )
   }
 
   const totalBytes = entries.reduce((total, entry) => total + entry.metadata.size, 0)
@@ -208,18 +215,15 @@ export async function verifyMiniGameBuild(
   }
 }
 
-if (
-  process.argv[1]
-  && import.meta.url === pathToFileURL(resolve(process.argv[1])).href
-) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const result = await verifyMiniGameBuild(process.argv[2] ?? 'dist/minigame', {
       expectedAppid: process.env.WECHAT_MINIGAME_APP_ID,
     })
-    const target = result.appid === 'touristappid'
-      ? 'touristappid'
-      : 'configured AppID'
-    console.log(`verified ${result.files.length} mini-game files (${result.totalBytes} bytes, ${target})`)
+    const target = result.appid === 'touristappid' ? 'touristappid' : 'configured AppID'
+    console.log(
+      `verified ${result.files.length} mini-game files (${result.totalBytes} bytes, ${target})`,
+    )
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     process.exitCode = 1

@@ -1,6 +1,6 @@
-export const TILT_ENTRY_RADIANS = 5 * Math.PI / 180
-export const TILT_EXIT_RADIANS = 3 * Math.PI / 180
-export const TILT_TARGET_RADIANS = 20 * Math.PI / 180
+export const TILT_ENTRY_RADIANS = (5 * Math.PI) / 180
+export const TILT_EXIT_RADIANS = (3 * Math.PI) / 180
+export const TILT_TARGET_RADIANS = (20 * Math.PI) / 180
 export const FUSION_CORRECTION_MS = 250
 export const FUSED_TILT_STALE_MS = 500
 export const GYROSCOPE_STALE_MS = 100
@@ -24,7 +24,7 @@ export interface FusedTiltResult {
 
 const gravityAngle = (sample: DeviceGravitySample): number | null => {
   const values = [sample.x, sample.y, sample.z]
-  if (!values.every(value => typeof value === 'number' && Number.isFinite(value))) return null
+  if (!values.every((value) => typeof value === 'number' && Number.isFinite(value))) return null
 
   const x = Number(sample.x)
   const y = Number(sample.y)
@@ -64,9 +64,9 @@ export class FusedTiltController {
     }
 
     if (
-      this.hasAcceleration
-      && this.lastAccelerationAt !== null
-      && at - this.lastAccelerationAt >= FUSED_TILT_STALE_MS
+      this.hasAcceleration &&
+      this.lastAccelerationAt !== null &&
+      at - this.lastAccelerationAt >= FUSED_TILT_STALE_MS
     ) {
       const changed = this.state !== 'upright'
       this.reset()
@@ -170,7 +170,7 @@ export class FusedTiltController {
 
   private predictTo(at: number): void {
     if (this.lastAdvancedAt !== null) {
-      this.fusedAngle += this.gyroRate * (at - this.lastAdvancedAt) / 1000
+      this.fusedAngle += (this.gyroRate * (at - this.lastAdvancedAt)) / 1000
     }
     this.lastAdvancedAt = at
   }
@@ -181,10 +181,11 @@ export class FusedTiltController {
 
   private expireGyroscope(at: number): void {
     if (
-      !this.hasGyroscope
-      || this.lastGyroscopeAt === null
-      || at - this.lastGyroscopeAt < GYROSCOPE_STALE_MS
-    ) return
+      !this.hasGyroscope ||
+      this.lastGyroscopeAt === null ||
+      at - this.lastGyroscopeAt < GYROSCOPE_STALE_MS
+    )
+      return
 
     const cutoff = this.lastGyroscopeAt + GYROSCOPE_STALE_MS
     if (this.lastAdvancedAt === null || cutoff > this.lastAdvancedAt) this.predictTo(cutoff)
@@ -196,8 +197,10 @@ export class FusedTiltController {
   private nextState(): TiltState {
     if (this.fusedAngle <= -TILT_ENTRY_RADIANS + ANGLE_EPSILON) return 'left'
     if (this.fusedAngle >= TILT_ENTRY_RADIANS - ANGLE_EPSILON) return 'right'
-    if (this.state === 'left' && this.fusedAngle <= -TILT_EXIT_RADIANS + ANGLE_EPSILON) return 'left'
-    if (this.state === 'right' && this.fusedAngle >= TILT_EXIT_RADIANS - ANGLE_EPSILON) return 'right'
+    if (this.state === 'left' && this.fusedAngle <= -TILT_EXIT_RADIANS + ANGLE_EPSILON)
+      return 'left'
+    if (this.state === 'right' && this.fusedAngle >= TILT_EXIT_RADIANS - ANGLE_EPSILON)
+      return 'right'
     return 'upright'
   }
 

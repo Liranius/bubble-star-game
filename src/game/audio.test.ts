@@ -156,7 +156,9 @@ describe('GameAudio', () => {
   it('best-effort stops a started oscillator when scheduling its stop throws', () => {
     const tone = installAudioContext()
     tone.stop
-      .mockImplementationOnce(() => { throw new Error('schedule failed') })
+      .mockImplementationOnce(() => {
+        throw new Error('schedule failed')
+      })
       .mockImplementationOnce(() => undefined)
     const audio = new GameAudio(false)
 
@@ -172,24 +174,54 @@ describe('GameAudio', () => {
   })
 
   it.each([
-    ['buffer creation', (tone: ReturnType<typeof installAudioContext>) => {
-      tone.createBuffer.mockImplementationOnce(() => { throw new Error('buffer failed') })
-    }, 0],
-    ['buffer assignment', (tone: ReturnType<typeof installAudioContext>) => {
-      Object.defineProperty(tone.bufferSource, 'buffer', {
-        configurable: true,
-        set: () => { throw new Error('assignment failed') },
-      })
-    }, 0],
-    ['PCM copy', (tone: ReturnType<typeof installAudioContext>) => {
-      tone.copyToChannel.mockImplementationOnce(() => { throw new Error('copy failed') })
-    }, 0],
-    ['connection', (tone: ReturnType<typeof installAudioContext>) => {
-      tone.bufferSource.connect.mockImplementationOnce(() => { throw new Error('connect failed') })
-    }, 0],
-    ['start', (tone: ReturnType<typeof installAudioContext>) => {
-      tone.bufferSource.start.mockImplementationOnce(() => { throw new Error('start failed') })
-    }, 1],
+    [
+      'buffer creation',
+      (tone: ReturnType<typeof installAudioContext>) => {
+        tone.createBuffer.mockImplementationOnce(() => {
+          throw new Error('buffer failed')
+        })
+      },
+      0,
+    ],
+    [
+      'buffer assignment',
+      (tone: ReturnType<typeof installAudioContext>) => {
+        Object.defineProperty(tone.bufferSource, 'buffer', {
+          configurable: true,
+          set: () => {
+            throw new Error('assignment failed')
+          },
+        })
+      },
+      0,
+    ],
+    [
+      'PCM copy',
+      (tone: ReturnType<typeof installAudioContext>) => {
+        tone.copyToChannel.mockImplementationOnce(() => {
+          throw new Error('copy failed')
+        })
+      },
+      0,
+    ],
+    [
+      'connection',
+      (tone: ReturnType<typeof installAudioContext>) => {
+        tone.bufferSource.connect.mockImplementationOnce(() => {
+          throw new Error('connect failed')
+        })
+      },
+      0,
+    ],
+    [
+      'start',
+      (tone: ReturnType<typeof installAudioContext>) => {
+        tone.bufferSource.start.mockImplementationOnce(() => {
+          throw new Error('start failed')
+        })
+      },
+      1,
+    ],
   ])('releases a game-over source when %s fails', (_name, fail, expectedStops) => {
     const tone = installAudioContext()
     fail(tone)

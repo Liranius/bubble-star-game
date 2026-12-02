@@ -3,17 +3,10 @@ import {
   type BubbleStarPainter,
   type BubbleStarRenderItem,
 } from '../game/BubbleStarPainter'
-import {
-  BUBBLE_STAR_DESIGN_HEIGHT,
-  BUBBLE_STAR_DESIGN_WIDTH,
-} from '../game/BubbleStarEngine'
+import { BUBBLE_STAR_DESIGN_HEIGHT, BUBBLE_STAR_DESIGN_WIDTH } from '../game/BubbleStarEngine'
 import type { Canvas2D } from '../game/canvas2d'
 import { STAR_COLORS, STAR_TIERS, type StarKind, type StarTier } from '../game/starConfig'
-import {
-  drawBubbleStarGlow,
-  drawBubbleStarGlyph,
-  drawBubbleStarShell,
-} from '../game/starDrawing'
+import { drawBubbleStarGlow, drawBubbleStarGlyph, drawBubbleStarShell } from '../game/starDrawing'
 
 export interface BubbleAtlasCanvas {
   width: number
@@ -202,14 +195,7 @@ export class CachedBubbleStarPainter implements BubbleStarPainter {
     this.drawCompleteStars(context, active)
   }
 
-  drawGlow(
-    context: Canvas2D,
-    x: number,
-    y: number,
-    star: StarKind,
-    alpha = 1,
-    scale = 1,
-  ): void {
+  drawGlow(context: Canvas2D, x: number, y: number, star: StarKind, alpha = 1, scale = 1): void {
     const entry = this.entries.get(cacheKey(star))
     if (entry && this.drawLayer(context, entry, 'glow', x, y, alpha, scale)) return
     directBubbleStarPainter.drawGlow(context, x, y, star, alpha, scale)
@@ -327,12 +313,14 @@ export class CachedBubbleStarPainter implements BubbleStarPainter {
     if (stars.length !== this.sleepingSignature.length) return false
     return stars.every((star, index) => {
       const cached = this.sleepingSignature[index]
-      return cached.id === star.id
-        && cached.x === star.x
-        && cached.y === star.y
-        && cached.angle === star.angle
-        && cached.color === star.star.color
-        && cached.tier === star.star.tier
+      return (
+        cached.id === star.id &&
+        cached.x === star.x &&
+        cached.y === star.y &&
+        cached.angle === star.angle &&
+        cached.color === star.star.color &&
+        cached.tier === star.star.tier
+      )
     })
   }
 
@@ -342,7 +330,7 @@ export class CachedBubbleStarPainter implements BubbleStarPainter {
     try {
       context.clearRect(0, 0, BUBBLE_STAR_DESIGN_WIDTH, BUBBLE_STAR_DESIGN_HEIGHT)
       this.drawCompleteStars(context, stars)
-      this.sleepingSignature = stars.map(star => ({
+      this.sleepingSignature = stars.map((star) => ({
         id: star.id,
         x: star.x,
         y: star.y,
@@ -359,20 +347,9 @@ export class CachedBubbleStarPainter implements BubbleStarPainter {
     }
   }
 
-  private drawCompleteStars(
-    context: Canvas2D,
-    stars: readonly BubbleStarRenderItem[],
-  ): void {
+  private drawCompleteStars(context: Canvas2D, stars: readonly BubbleStarRenderItem[]): void {
     for (const star of stars) {
-      this.drawComplete(
-        context,
-        star.x,
-        star.y,
-        star.star,
-        star.angle,
-        1,
-        star.renderScale,
-      )
+      this.drawComplete(context, star.x, star.y, star.star, star.angle, 1, star.renderScale)
     }
   }
 }

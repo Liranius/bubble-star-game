@@ -9,7 +9,7 @@ import { BASE_GRAVITY } from './tiltGravity'
 const { Bodies, Composite, Engine, Events, Sleeping, World } = Matter
 const PHYSICS_STEP_MS = 1000 / 60
 const HOST_FRAMES_TO_SETTLE = 360
-const TILT_RADIANS = 15 * Math.PI / 180
+const TILT_RADIANS = (15 * Math.PI) / 180
 const TIER_ONE_RADIUS = 24
 
 const material = {
@@ -26,9 +26,7 @@ const createSleepingStack = (mirrored = false) => {
   const floor = Bodies.rectangle(210, 652, 420, 24, { isStatic: true })
   const leftWall = Bodies.rectangle(-12, 320, 24, 1280, { isStatic: true })
   const rightWall = Bodies.rectangle(432, 320, 24, 1280, { isStatic: true })
-  World.add(engine.world, mirrored
-    ? [floor, rightWall, leftWall]
-    : [floor, leftWall, rightWall])
+  World.add(engine.world, mirrored ? [floor, rightWall, leftWall] : [floor, leftWall, rightWall])
   const bodies = Array.from({ length: 60 }, (_, index) => {
     const row = Math.floor(index / 6)
     const column = index % 6
@@ -69,9 +67,11 @@ const productionMatterEngine = (bubbleEngine: BubbleStarEngine): Matter.Engine =
   (bubbleEngine as unknown as { engine: Matter.Engine }).engine
 
 const productionSpawn = (bubbleEngine: BubbleStarEngine) =>
-  (bubbleEngine as unknown as {
-    spawnStar(star: StarKind, x: number, y: number, bornAt: number): Matter.Body
-  }).spawnStar.bind(bubbleEngine)
+  (
+    bubbleEngine as unknown as {
+      spawnStar(star: StarKind, x: number, y: number, bornAt: number): Matter.Body
+    }
+  ).spawnStar.bind(bubbleEngine)
 
 const tiltedCentroidDisplacement = (angle: number) => {
   const { engine, bodies } = createSleepingStack(angle > 0)
@@ -97,14 +97,16 @@ const tiltedProductionStack = (angle: number) => {
   bubbleEngine.start(0)
   const matterEngine = (bubbleEngine as unknown as { engine: Matter.Engine }).engine
   Events.off(matterEngine, 'collisionStart')
-  const spawnStar = (bubbleEngine as unknown as {
-    spawnStar(
-      star: { color: 'coral'; tier: 1 },
-      x: number,
-      y: number,
-      bornAt: number,
-    ): Matter.Body
-  }).spawnStar.bind(bubbleEngine)
+  const spawnStar = (
+    bubbleEngine as unknown as {
+      spawnStar(
+        star: { color: 'coral'; tier: 1 },
+        x: number,
+        y: number,
+        bornAt: number,
+      ): Matter.Body
+    }
+  ).spawnStar.bind(bubbleEngine)
   const mirrored = angle > 0
   const bodies = Array.from({ length: 60 }, (_, index) => {
     const row = Math.floor(index / 6)
@@ -124,7 +126,7 @@ const tiltedProductionStack = (angle: number) => {
   }
   const result = {
     displacement: centroid(bodies) - before,
-    awake: bodies.filter(body => !body.isSleeping).length,
+    awake: bodies.filter((body) => !body.isSleeping).length,
     overlap: maximumNominalOverlap(bodies),
   }
   bubbleEngine.destroy()
@@ -177,8 +179,8 @@ describe('BubbleStarEngine sleeping with real Matter bodies', () => {
     const contacts = Composite.allBodies(matterEngine.world)
 
     expect(contacts).toHaveLength(4)
-    expect(contacts.every(body => body.friction === 0.24)).toBe(true)
-    expect(contacts.every(body => body.frictionStatic === 0.2)).toBe(true)
+    expect(contacts.every((body) => body.friction === 0.24)).toBe(true)
+    expect(contacts.every((body) => body.frictionStatic === 0.2)).toBe(true)
     bubbleEngine.destroy()
   })
 
@@ -195,9 +197,9 @@ describe('BubbleStarEngine sleeping with real Matter bodies', () => {
     expect(bubbleEngine.dropAt(210, 1_000)).toBe(true)
 
     const matterEngine = (bubbleEngine as unknown as { engine: Matter.Engine }).engine
-    const star = Composite.allBodies(matterEngine.world).find(body => (
-      (body.plugin as { game?: { kind?: string } }).game?.kind === 'star'
-    ))
+    const star = Composite.allBodies(matterEngine.world).find(
+      (body) => (body.plugin as { game?: { kind?: string } }).game?.kind === 'star',
+    )
     expect(star).toBeDefined()
 
     for (let frame = 1; frame <= 30; frame += 1) {
@@ -222,9 +224,9 @@ describe('BubbleStarEngine sleeping with real Matter bodies', () => {
     bubbleEngine.start(0)
     expect(bubbleEngine.dropAt(210, 1_000)).toBe(true)
     const matterEngine = (bubbleEngine as unknown as { engine: Matter.Engine }).engine
-    const star = Composite.allBodies(matterEngine.world).find(body => (
-      (body.plugin as { game?: { kind?: string } }).game?.kind === 'star'
-    ))
+    const star = Composite.allBodies(matterEngine.world).find(
+      (body) => (body.plugin as { game?: { kind?: string } }).game?.kind === 'star',
+    )
     expect(star).toBeDefined()
 
     Sleeping.set(star!, true)
@@ -252,7 +254,7 @@ describe('BubbleStarEngine sleeping with real Matter bodies', () => {
       expect(Number.isFinite(body.velocity.x)).toBe(true)
       expect(Number.isFinite(body.velocity.y)).toBe(true)
     }
-    expect(bodies.some(body => body.isSleeping)).toBe(true)
+    expect(bodies.some((body) => body.isSleeping)).toBe(true)
     expect(maximumNominalOverlap(bodies)).toBeLessThanOrEqual(2)
   })
 

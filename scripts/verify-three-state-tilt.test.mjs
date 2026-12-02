@@ -2,10 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import {
-  assessTiltReport,
-  parseTiltReport,
-} from './verify-three-state-tilt.mjs'
+import { assessTiltReport, parseTiltReport } from './verify-three-state-tilt.mjs'
 
 const passingReport = {
   transitions: ['left', 'upright', 'right', 'upright'],
@@ -45,11 +42,11 @@ test('reports each unsafe direction, overlap, timing, and gravity result', () =>
 })
 
 test('fails with a clear diagnostic when no CDP endpoint is available', () => {
-  const result = spawnSync(process.execPath, [
-    fileURLToPath(new URL('./verify-three-state-tilt.mjs', import.meta.url)),
-    '--port',
-    '1',
-  ], { encoding: 'utf8', timeout: 10_000 })
+  const result = spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL('./verify-three-state-tilt.mjs', import.meta.url)), '--port', '1'],
+    { encoding: 'utf8', timeout: 10_000 },
+  )
 
   assert.notEqual(result.status, 0)
   assert.match(result.stderr, /Chrome DevTools endpoint.*127\.0\.0\.1:1/i)

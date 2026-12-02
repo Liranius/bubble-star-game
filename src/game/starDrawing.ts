@@ -9,11 +9,11 @@ export interface Point {
 export const buildStarPoints = (outerRadius: number): readonly Point[] =>
   Array.from({ length: 10 }, (_, index) => {
     const radius = index % 2 === 0 ? outerRadius : outerRadius * 0.48
-    const angle = -Math.PI / 2 + index * Math.PI / 5
+    const angle = -Math.PI / 2 + (index * Math.PI) / 5
     return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius }
   })
 
-const STAR_RADIUS_RATIOS = [0, 0.55, 0.63, 0.70] as const
+const STAR_RADIUS_RATIOS = [0, 0.55, 0.63, 0.7] as const
 const BUBBLE_FILM_OPACITY_SCALES = [0, 0.85, 0.74, 0.59] as const
 
 const withAlpha = (hex: string, alpha: number): string => {
@@ -21,11 +21,7 @@ const withAlpha = (hex: string, alpha: number): string => {
   return `rgba(${value >> 16}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`
 }
 
-const fillBubbleGlow = (
-  context: Canvas2D,
-  radius: number,
-  alpha: number,
-): void => {
+const fillBubbleGlow = (context: Canvas2D, radius: number, alpha: number): void => {
   if (!context.createRadialGradient) return
 
   const glowRadius = radius * 1.12
@@ -84,7 +80,7 @@ const traceStar = (context: Canvas2D, outerRadius: number): void => {
   const [first, ...rest] = buildStarPoints(outerRadius)
   context.beginPath()
   context.moveTo(first.x, first.y)
-  rest.forEach(point => context.lineTo(point.x, point.y))
+  rest.forEach((point) => context.lineTo(point.x, point.y))
   context.closePath()
 }
 
@@ -146,10 +142,10 @@ export const drawBubbleStarShell = (
 
   context.beginPath()
   context.arc(0, 0, radius * 0.8, Math.PI * 0.05, Math.PI * 0.38)
-  context.strokeStyle = withAlpha(color.highlight, 0.20)
+  context.strokeStyle = withAlpha(color.highlight, 0.2)
   context.lineWidth = Math.max(2, radius * 0.065)
   context.shadowColor = withAlpha(color.fill, 0.18)
-  context.shadowBlur = radius * 0.10
+  context.shadowBlur = radius * 0.1
   context.stroke()
   context.restore()
 

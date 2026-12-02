@@ -1,8 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  BubbleStarEngine,
-  type BubbleStarEngineEvents,
-} from '../game/BubbleStarEngine'
+import { BubbleStarEngine, type BubbleStarEngineEvents } from '../game/BubbleStarEngine'
 import { calculateMiniGameLayout } from './layout'
 import { startMiniGame } from './startMiniGame'
 import type { WxApi } from './wxApi'
@@ -52,9 +49,7 @@ const createWxHarness = () => {
   const canvas = { width: 0, height: 0, getContext: vi.fn(() => context) }
   const atlasCanvas = { width: 0, height: 0, getContext: vi.fn(() => atlasContext) }
   const raw = {
-    createCanvas: vi.fn()
-      .mockReturnValueOnce(canvas)
-      .mockReturnValueOnce(atlasCanvas),
+    createCanvas: vi.fn().mockReturnValueOnce(canvas).mockReturnValueOnce(atlasCanvas),
     getWindowInfo: vi.fn(() => ({
       windowWidth: 390,
       windowHeight: 844,
@@ -184,11 +179,11 @@ describe('startMiniGame', () => {
     expect(raw.onAccelerometerChange).toHaveBeenCalledOnce()
     const firstEngine = startEngine.mock.instances[0] as BubbleStarEngine
     raw.onAccelerometerChange.mock.calls[0][0]({
-      x: Math.sin(13 * Math.PI / 180),
-      y: -Math.cos(13 * Math.PI / 180),
+      x: Math.sin((13 * Math.PI) / 180),
+      y: -Math.cos((13 * Math.PI) / 180),
       z: 0,
     })
-    expect(setGravityTilt).toHaveBeenNthCalledWith(1, 15 * Math.PI / 180, 123)
+    expect(setGravityTilt).toHaveBeenNthCalledWith(1, (15 * Math.PI) / 180, 123)
     expect(setGravityTilt.mock.contexts[0]).toBe(firstEngine)
     now = 1_123
     raw.onAccelerometerChange.mock.calls[0][0]({ x: 0, y: -1, z: 0 })
@@ -202,11 +197,11 @@ describe('startMiniGame', () => {
     expect(raw.startAccelerometer).toHaveBeenCalledOnce()
     now = 456
     raw.onAccelerometerChange.mock.calls[0][0]({
-      x: -Math.sin(13 * Math.PI / 180),
-      y: -Math.cos(13 * Math.PI / 180),
+      x: -Math.sin((13 * Math.PI) / 180),
+      y: -Math.cos((13 * Math.PI) / 180),
       z: 0,
     })
-    expect(setGravityTilt).toHaveBeenNthCalledWith(3, -15 * Math.PI / 180, 456)
+    expect(setGravityTilt).toHaveBeenNthCalledWith(3, (-15 * Math.PI) / 180, 456)
     expect(setGravityTilt.mock.contexts[2]).toBe(secondEngine)
 
     resetGravityTilt.mockClear()
@@ -219,11 +214,11 @@ describe('startMiniGame', () => {
     expect(raw.startAccelerometer).toHaveBeenCalledOnce()
     now = 789
     raw.onAccelerometerChange.mock.calls[0][0]({
-      x: Math.sin(13 * Math.PI / 180),
-      y: -Math.cos(13 * Math.PI / 180),
+      x: Math.sin((13 * Math.PI) / 180),
+      y: -Math.cos((13 * Math.PI) / 180),
       z: 0,
     })
-    expect(setGravityTilt).toHaveBeenNthCalledWith(4, 15 * Math.PI / 180, 789)
+    expect(setGravityTilt).toHaveBeenNthCalledWith(4, (15 * Math.PI) / 180, 789)
     expect(setGravityTilt.mock.contexts[3]).toBe(secondEngine)
     handle.destroy()
   })

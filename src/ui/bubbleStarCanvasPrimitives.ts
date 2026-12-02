@@ -17,11 +17,7 @@ const addStops = (
   return gradient
 }
 
-const roundedPath = (
-  context: Canvas2D,
-  rect: CanvasRect,
-  radius: number,
-): void => {
+const roundedPath = (context: Canvas2D, rect: CanvasRect, radius: number): void => {
   const safeRadius = Math.max(0, Math.min(radius, rect.width / 2, rect.height / 2))
   const right = rect.x + rect.width
   const bottom = rect.y + rect.height
@@ -48,11 +44,7 @@ const roundedPath = (
   context.closePath()
 }
 
-export const clipRoundedRect = (
-  context: Canvas2D,
-  rect: CanvasRect,
-  radius: number,
-): void => {
+export const clipRoundedRect = (context: Canvas2D, rect: CanvasRect, radius: number): void => {
   roundedPath(context, rect, radius)
   context.clip()
 }
@@ -86,18 +78,19 @@ export const drawRaisedButton = (
   shadowOffsetY = 4,
   stroke?: string,
 ): void => {
-  fillRoundedPanel(context, {
-    ...rect,
-    y: rect.y + shadowOffsetY,
-  }, radius, shadow)
+  fillRoundedPanel(
+    context,
+    {
+      ...rect,
+      y: rect.y + shadowOffsetY,
+    },
+    radius,
+    shadow,
+  )
   fillRoundedPanel(context, rect, radius, fill, stroke)
 }
 
-const farthestCornerRadius = (
-  rect: CanvasRect,
-  centerX: number,
-  centerY: number,
-): number => {
+const farthestCornerRadius = (rect: CanvasRect, centerX: number, centerY: number): number => {
   const left = rect.x
   const top = rect.y
   const right = rect.x + rect.width
@@ -110,10 +103,7 @@ const farthestCornerRadius = (
   )
 }
 
-export const drawPageBackground = (
-  context: Canvas2D,
-  rect: CanvasRect,
-): void => {
+export const drawPageBackground = (context: Canvas2D, rect: CanvasRect): void => {
   context.save()
   context.fillStyle = BUBBLE_STAR_UI_DESIGN.colors.cream
   context.fillRect(rect.x, rect.y, rect.width, rect.height)
@@ -152,23 +142,17 @@ const pipeGradient = (
   offsets: readonly [number, number, number, number, number, number],
 ): string | object => {
   if (!context.createLinearGradient) return colors[1]
-  return addStops(
-    context.createLinearGradient(rect.x, rect.y, rect.x + rect.width, rect.y),
-    [
-      [offsets[0], colors[0]],
-      [offsets[1], colors[0]],
-      [offsets[2], colors[1]],
-      [offsets[3], colors[1]],
-      [offsets[4], colors[2]],
-      [offsets[5], colors[2]],
-    ],
-  )
+  return addStops(context.createLinearGradient(rect.x, rect.y, rect.x + rect.width, rect.y), [
+    [offsets[0], colors[0]],
+    [offsets[1], colors[0]],
+    [offsets[2], colors[1]],
+    [offsets[3], colors[1]],
+    [offsets[4], colors[2]],
+    [offsets[5], colors[2]],
+  ])
 }
 
-export const drawPipe = (
-  context: Canvas2D,
-  rect: CanvasRect,
-): void => {
+export const drawPipe = (context: Canvas2D, rect: CanvasRect): void => {
   const scale = Math.max(0, Math.min(rect.width / 124, rect.height / 35))
   const pipeWidth = 124 * scale
   const x = rect.x + (rect.width - pipeWidth) / 2
@@ -218,11 +202,7 @@ export const drawPipe = (
   context.restore()
 }
 
-export const drawGearIcon = (
-  context: Canvas2D,
-  rect: CanvasRect,
-  color: string,
-): void => {
+export const drawGearIcon = (context: Canvas2D, rect: CanvasRect, color: string): void => {
   const geometry = BUBBLE_STAR_UI_DESIGN.settingsIcon
   const scaleX = rect.width / geometry.viewBoxSize
   const scaleY = rect.height / geometry.viewBoxSize
@@ -247,14 +227,8 @@ export const drawGearIcon = (
   context.restore()
 }
 
-export const drawCheckbox = (
-  context: Canvas2D,
-  rect: CanvasRect,
-  enabled: boolean,
-): void => {
-  const color = enabled
-    ? BUBBLE_STAR_UI_DESIGN.colors.primary
-    : BUBBLE_STAR_UI_DESIGN.colors.ink
+export const drawCheckbox = (context: Canvas2D, rect: CanvasRect, enabled: boolean): void => {
+  const color = enabled ? BUBBLE_STAR_UI_DESIGN.colors.primary : BUBBLE_STAR_UI_DESIGN.colors.ink
   fillRoundedPanel(
     context,
     rect,

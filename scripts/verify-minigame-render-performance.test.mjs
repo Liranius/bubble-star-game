@@ -145,10 +145,14 @@ test('restores CPU throttling and closes the socket after browser evaluation fai
   }
 
   await assert.rejects(
-    runBrowserBenchmark(
-      { port: 9222, pageUrl: 'http://127.0.0.1:5174/' },
-      async () => ({ client, socket: { close: () => { closed = true } } }),
-    ),
+    runBrowserBenchmark({ port: 9222, pageUrl: 'http://127.0.0.1:5174/' }, async () => ({
+      client,
+      socket: {
+        close: () => {
+          closed = true
+        },
+      },
+    })),
     /benchmark exploded/,
   )
 

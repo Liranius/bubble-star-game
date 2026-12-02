@@ -14,20 +14,14 @@ const SETTINGS = [
   { key: 'showNext', label: '展示下一个' },
 ] as const
 
-export function SettingsDialog({
-  settings,
-  focusEnabled,
-  onChange,
-  onClose,
-}: SettingsDialogProps) {
+export function SettingsDialog({ settings, focusEnabled, onChange, onClose }: SettingsDialogProps) {
   const dialogRef = useRef<HTMLElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const inputRefs = useRef<Array<HTMLInputElement | null>>([])
 
   useEffect(() => {
-    const previousFocus = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
 
     return () => previousFocus?.focus()
   }, [])
@@ -77,7 +71,9 @@ export function SettingsDialog({
           <SettingsIcon />
           <h2 id="settings-title">设置</h2>
           <button ref={closeButtonRef} type="button" aria-label="关闭设置" onClick={onClose}>
-            <span className="settings-dialog__close-face" aria-hidden="true">×</span>
+            <span className="settings-dialog__close-face" aria-hidden="true">
+              ×
+            </span>
           </button>
         </header>
         <div className="settings-dialog__options">
@@ -89,10 +85,12 @@ export function SettingsDialog({
                 }}
                 type="checkbox"
                 checked={settings[key]}
-                onChange={(event) => onChange({
-                  ...settings,
-                  [key]: event.currentTarget.checked,
-                })}
+                onChange={(event) =>
+                  onChange({
+                    ...settings,
+                    [key]: event.currentTarget.checked,
+                  })
+                }
               />
               <span className="settings-option__check" aria-hidden="true" />
               <span>{label}</span>

@@ -3,17 +3,19 @@ import { BUBBLE_STAR_UI_DESIGN, SETTINGS_ICON_PATH } from './bubbleStarUiDesign'
 
 describe('BUBBLE_STAR_UI_DESIGN', () => {
   it('preserves the current PWA palette and geometry', () => {
-    expect(BUBBLE_STAR_UI_DESIGN.colors).toEqual(expect.objectContaining({
-      cream: '#eef3ff',
-      paper: '#fbfcff',
-      ink: '#28335f',
-      primary: '#7161d9',
-      primaryDark: '#5747bd',
-      warmYellow: '#ffd166',
-      softBlue: '#7dd3fc',
-      gameOverOverlay: 'rgba(49, 87, 44, 0.72)',
-      modalOverlay: 'rgba(40, 51, 95, 0.76)',
-    }))
+    expect(BUBBLE_STAR_UI_DESIGN.colors).toEqual(
+      expect.objectContaining({
+        cream: '#eef3ff',
+        paper: '#fbfcff',
+        ink: '#28335f',
+        primary: '#7161d9',
+        primaryDark: '#5747bd',
+        warmYellow: '#ffd166',
+        softBlue: '#7dd3fc',
+        gameOverOverlay: 'rgba(49, 87, 44, 0.72)',
+        modalOverlay: 'rgba(40, 51, 95, 0.76)',
+      }),
+    )
     expect(BUBBLE_STAR_UI_DESIGN.control.minimumHitSize).toBe(44)
     expect(BUBBLE_STAR_UI_DESIGN.game.designWidth).toBe(420)
     expect(BUBBLE_STAR_UI_DESIGN.game.designHeight).toBe(640)
@@ -66,11 +68,13 @@ describe('BUBBLE_STAR_UI_DESIGN', () => {
         transparentStop: 0.34,
       },
     ])
-    expect(BUBBLE_STAR_UI_DESIGN.colors).toEqual(expect.objectContaining({
-      whiteBorder: 'rgba(255, 255, 255, 0.75)',
-      starBorder: 'rgba(255, 255, 255, 0.90)',
-      subtleBorder: 'rgba(40, 51, 95, 0.10)',
-    }))
+    expect(BUBBLE_STAR_UI_DESIGN.colors).toEqual(
+      expect.objectContaining({
+        whiteBorder: 'rgba(255, 255, 255, 0.75)',
+        starBorder: 'rgba(255, 255, 255, 0.90)',
+        subtleBorder: 'rgba(40, 51, 95, 0.10)',
+      }),
+    )
     expect(design.shadow).toEqual({
       light: 'rgba(40, 51, 95, 0.12)',
       raised: 'rgba(40, 51, 95, 0.14)',

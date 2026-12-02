@@ -31,10 +31,12 @@ describe('WeChat mini-game composition root', () => {
 
     const injected = startMiniGameMock.mock.calls[0][0]
     expect(Object.getPrototypeOf(injected)).toBe(wxApi)
-    expect(injected).toEqual(expect.objectContaining({
-      requestAnimationFrame: expect.any(Function),
-      cancelAnimationFrame: expect.any(Function),
-    }))
+    expect(injected).toEqual(
+      expect.objectContaining({
+        requestAnimationFrame: expect.any(Function),
+        cancelAnimationFrame: expect.any(Function),
+      }),
+    )
     expect(log).toHaveBeenCalledWith('WeChat Mini Game startup failed', error)
   })
 

@@ -22,10 +22,7 @@ const REQUIRED_HTML_LINKS = [
   ['manifest', '/bubble-star-game/manifest.webmanifest'],
   ['apple-touch-icon', '/bubble-star-game/apple-touch-icon-180x180.png'],
 ]
-const REQUIRED_ICON_LINKS = [
-  '/bubble-star-game/favicon.ico',
-  '/bubble-star-game/pwa-icon.svg',
-]
+const REQUIRED_ICON_LINKS = ['/bubble-star-game/favicon.ico', '/bubble-star-game/pwa-icon.svg']
 const EXPECTED_MANIFEST = {
   id: '/bubble-star-game/',
   name: '气泡星星',
@@ -66,10 +63,10 @@ function decodeSafely(value, original) {
 
 function assertSafePathSyntax(value, original) {
   if (
-    value.includes('\\')
-    || value.includes('\0')
-    || /(?:^|\/)[a-z]:/i.test(value)
-    || value.split('/').some(segment => segment === '.' || segment === '..')
+    value.includes('\\') ||
+    value.includes('\0') ||
+    /(?:^|\/)[a-z]:/i.test(value) ||
+    value.split('/').some((segment) => segment === '.' || segment === '..')
   ) {
     unsafeAssetReference(original)
   }
@@ -85,10 +82,8 @@ function parseAssetReference(value) {
   if (url.origin !== DEPLOYMENT_BASE.origin) return undefined
 
   const rawPath = value.split(/[?#]/, 1)[0]
-  const targetsAssets = (
-    rawPath.includes('/bubble-star-game/assets')
-    || url.pathname.startsWith(ASSET_PREFIX)
-  )
+  const targetsAssets =
+    rawPath.includes('/bubble-star-game/assets') || url.pathname.startsWith(ASSET_PREFIX)
   if (!targetsAssets) return undefined
 
   if (ENCODED_SEPARATOR_OR_NUL.test(rawPath)) {
@@ -122,21 +117,14 @@ function parseManifestIconReference(value) {
   } catch {
     unsafeAssetReference(value)
   }
-  if (
-    url.origin !== MANIFEST_BASE.origin
-    || !url.pathname.startsWith(DEPLOYMENT_PREFIX)
-  ) {
-    throw new Error(
-      `manifest icon must stay within ${DEPLOYMENT_PREFIX}: ${JSON.stringify(value)}`,
-    )
+  if (url.origin !== MANIFEST_BASE.origin || !url.pathname.startsWith(DEPLOYMENT_PREFIX)) {
+    throw new Error(`manifest icon must stay within ${DEPLOYMENT_PREFIX}: ${JSON.stringify(value)}`)
   }
 
   const pathname = decodeSafely(url.pathname, value)
   assertSafePathSyntax(pathname, value)
   if (!pathname.startsWith(DEPLOYMENT_PREFIX)) {
-    throw new Error(
-      `manifest icon must stay within ${DEPLOYMENT_PREFIX}: ${JSON.stringify(value)}`,
-    )
+    throw new Error(`manifest icon must stay within ${DEPLOYMENT_PREFIX}: ${JSON.stringify(value)}`)
   }
   const relative = pathname.slice(DEPLOYMENT_PREFIX.length)
   if (relative === '' || relative.startsWith('/')) {
@@ -157,13 +145,11 @@ function attributeValue(tag, name) {
 }
 
 function linkReferences(html) {
-  return [...html.matchAll(/<link\b[^>]*>/gi)].map(match => ({
-    relationships: (
+  return [...html.matchAll(/<link\b[^>]*>/gi)].map((match) => ({
+    relationships:
       attributeValue(match[0], 'rel')
         ?.split(/\s+/)
-        .map(value => value.toLowerCase())
-      ?? []
-    ),
+        .map((value) => value.toLowerCase()) ?? [],
     href: attributeValue(match[0], 'href'),
   }))
 }
@@ -174,7 +160,7 @@ function findTagEnd(html, start) {
     const character = html[index]
     if (quote !== undefined) {
       if (character === quote) quote = undefined
-    } else if (character === '"' || character === '\'') {
+    } else if (character === '"' || character === "'") {
       quote = character
     } else if (character === '>') {
       return index
@@ -212,9 +198,7 @@ function findTemplateClosing(html, lowerHtml, start) {
 
     const end = findTagEnd(html, tagStart + 1)
     if (end === -1) return -1
-    const nameMatch = html
-      .slice(tagStart + 1, end)
-      .match(/^\s*(\/?)\s*([a-z][\w-]*)/i)
+    const nameMatch = html.slice(tagStart + 1, end).match(/^\s*(\/?)\s*([a-z][\w-]*)/i)
     if (!nameMatch) {
       index = end + 1
       continue
@@ -273,18 +257,13 @@ function activeHtmlTags(html) {
     const closingTag = nameMatch[1] === '/'
     const name = nameMatch[2].toLowerCase()
     if (!closingTag && name === 'plaintext') break
-    const inactive = !closingTag && (
-      name === 'template'
-      || INACTIVE_HTML_ELEMENTS.has(name)
-    )
+    const inactive = !closingTag && (name === 'template' || INACTIVE_HTML_ELEMENTS.has(name))
     if (!closingTag && !inactive) active += tag
-    if (
-      !closingTag
-      && (name === 'script' || name === 'style' || inactive)
-    ) {
-      const closingStart = name === 'template'
-        ? findTemplateClosing(html, lowerHtml, end + 1)
-        : findRawTextClosing(lowerHtml, name, end + 1)
+    if (!closingTag && (name === 'script' || name === 'style' || inactive)) {
+      const closingStart =
+        name === 'template'
+          ? findTemplateClosing(html, lowerHtml, end + 1)
+          : findRawTextClosing(lowerHtml, name, end + 1)
       if (closingStart === -1) break
       const closingEnd = findTagEnd(html, closingStart + name.length + 2)
       if (closingEnd === -1) break
@@ -306,8 +285,8 @@ function executableStyleReferences(html) {
     const relationship = attributeValue(match[0], 'rel')
     const href = attributeValue(match[0], 'href')
     if (
-      href !== undefined
-      && relationship?.split(/\s+/).some(value => value.toLowerCase() === 'stylesheet')
+      href !== undefined &&
+      relationship?.split(/\s+/).some((value) => value.toLowerCase() === 'stylesheet')
     ) {
       references.push(href)
     }
@@ -326,15 +305,9 @@ function htmlAssetReferences(html) {
   return references
 }
 
-async function assertRegularFile(
-  root,
-  relative,
-  message = `missing PWA file: ${relative}`,
-) {
+async function assertRegularFile(root, relative, message = `missing PWA file: ${relative}`) {
   const normalizedRoot = resolve(root)
-  const rootPrefix = normalizedRoot.endsWith(sep)
-    ? normalizedRoot
-    : `${normalizedRoot}${sep}`
+  const rootPrefix = normalizedRoot.endsWith(sep) ? normalizedRoot : `${normalizedRoot}${sep}`
   const candidate = resolve(normalizedRoot, relative)
   if (candidate === normalizedRoot || !candidate.startsWith(rootPrefix)) {
     throw new Error(`PWA file resolves outside web build root: ${relative}`)
@@ -356,15 +329,13 @@ async function readJson(candidate) {
 function assertRequiredHtmlLinks(html) {
   const links = linkReferences(html)
   for (const [relationship, href] of REQUIRED_HTML_LINKS) {
-    if (!links.some(link => (
-      link.href === href && link.relationships.includes(relationship)
-    ))) {
+    if (!links.some((link) => link.href === href && link.relationships.includes(relationship))) {
       throw new Error(`${relationship} link must use ${href}`)
     }
   }
-  const icons = links.filter(link => link.relationships.includes('icon'))
+  const icons = links.filter((link) => link.relationships.includes('icon'))
   for (const href of REQUIRED_ICON_LINKS) {
-    if (!icons.some(icon => icon.href === href)) {
+    if (!icons.some((icon) => icon.href === href)) {
       throw new Error(`icon links must include ${href}`)
     }
   }
@@ -399,16 +370,15 @@ function validateManifest(manifest) {
     iconSignatures.push([icon.sizes, icon.purpose, icon.type])
   }
 
-  const hasExactRequiredIcons = (
-    iconSignatures.length === REQUIRED_MANIFEST_ICONS.length
-    && REQUIRED_MANIFEST_ICONS.every(([sizes, purpose]) => (
-      iconSignatures.filter(signature => (
-        signature[0] === sizes
-        && signature[1] === purpose
-        && signature[2] === 'image/png'
-      )).length === 1
-    ))
-  )
+  const hasExactRequiredIcons =
+    iconSignatures.length === REQUIRED_MANIFEST_ICONS.length &&
+    REQUIRED_MANIFEST_ICONS.every(
+      ([sizes, purpose]) =>
+        iconSignatures.filter(
+          (signature) =>
+            signature[0] === sizes && signature[1] === purpose && signature[2] === 'image/png',
+        ).length === 1,
+    )
   if (!hasExactRequiredIcons) {
     throw new Error('invalid manifest icons')
   }
@@ -444,9 +414,7 @@ function canStartRegularExpression(source, start) {
       } else if (source[index] === '(') {
         depth -= 1
         if (depth === 0) {
-          const keyword = source
-            .slice(0, index)
-            .match(/([a-z_$][\w$]*)\s*$/i)?.[1]
+          const keyword = source.slice(0, index).match(/([a-z_$][\w$]*)\s*$/i)?.[1]
           if (REGEX_CONTROL_STATEMENTS.has(keyword)) return true
           break
         }
@@ -516,43 +484,34 @@ function findPrecacheArrayStart(serviceWorker) {
       continue
     }
     if (
-      serviceWorker[index] === '"'
-      || serviceWorker[index] === '\''
-      || serviceWorker[index] === '`'
+      serviceWorker[index] === '"' ||
+      serviceWorker[index] === "'" ||
+      serviceWorker[index] === '`'
     ) {
       index = skipQuotedJavaScript(serviceWorker, index)
       continue
     }
-    if (
-      serviceWorker[index] === '/'
-      && canStartRegularExpression(serviceWorker, index)
-    ) {
+    if (serviceWorker[index] === '/' && canStartRegularExpression(serviceWorker, index)) {
       index = skipRegularExpression(serviceWorker, index)
       continue
     }
 
     const previous = serviceWorker[index - 1] ?? ''
     if (
-      !identifierCharacter.test(previous)
-      && serviceWorker.startsWith('self.__WB_MANIFEST', index)
+      !identifierCharacter.test(previous) &&
+      serviceWorker.startsWith('self.__WB_MANIFEST', index)
     ) {
-      let next = skipJavaScriptWhitespace(
-        serviceWorker,
-        index + 'self.__WB_MANIFEST'.length,
-      )
+      let next = skipJavaScriptWhitespace(serviceWorker, index + 'self.__WB_MANIFEST'.length)
       if (serviceWorker[next] === '=') {
         next = skipJavaScriptWhitespace(serviceWorker, next + 1)
         if (serviceWorker[next] === '[') return next
       }
     }
     if (
-      !identifierCharacter.test(previous)
-      && serviceWorker.startsWith('precacheAndRoute', index)
+      !identifierCharacter.test(previous) &&
+      serviceWorker.startsWith('precacheAndRoute', index)
     ) {
-      let next = skipJavaScriptWhitespace(
-        serviceWorker,
-        index + 'precacheAndRoute'.length,
-      )
+      let next = skipJavaScriptWhitespace(serviceWorker, index + 'precacheAndRoute'.length)
       if (serviceWorker[next] === '(') {
         next = skipJavaScriptWhitespace(serviceWorker, next + 1)
         if (serviceWorker[next] === '[') return next
@@ -579,7 +538,7 @@ function precacheManifestSource(serviceWorker) {
       index = closing === -1 ? serviceWorker.length : closing + 1
       continue
     }
-    if (character === '"' || character === '\'' || character === '`') {
+    if (character === '"' || character === "'" || character === '`') {
       index = skipQuotedJavaScript(serviceWorker, index) - 1
     } else if (character === '[') {
       depth += 1
@@ -604,11 +563,7 @@ function withoutJavaScriptComments(source) {
       index = closing === -1 ? source.length : closing + 2
       continue
     }
-    if (
-      source[index] === '"'
-      || source[index] === '\''
-      || source[index] === '`'
-    ) {
+    if (source[index] === '"' || source[index] === "'" || source[index] === '`') {
       const end = skipQuotedJavaScript(source, index)
       active += source.slice(index, end)
       index = end
@@ -628,7 +583,7 @@ function splitTopLevel(source) {
   let parenthesisDepth = 0
   for (let index = 0; index < source.length; index += 1) {
     const character = source[index]
-    if (character === '"' || character === '\'' || character === '`') {
+    if (character === '"' || character === "'" || character === '`') {
       index = skipQuotedJavaScript(source, index) - 1
     } else if (character === '[') {
       squareDepth += 1
@@ -643,10 +598,10 @@ function splitTopLevel(source) {
     } else if (character === ')') {
       parenthesisDepth -= 1
     } else if (
-      character === ','
-      && squareDepth === 0
-      && objectDepth === 0
-      && parenthesisDepth === 0
+      character === ',' &&
+      squareDepth === 0 &&
+      objectDepth === 0 &&
+      parenthesisDepth === 0
     ) {
       segments.push(source.slice(start, index).trim())
       start = index + 1
@@ -666,7 +621,7 @@ function referenceLiteralValue(value) {
       return undefined
     }
   }
-  if (literal.startsWith('\'') && literal.endsWith('\'')) {
+  if (literal.startsWith("'") && literal.endsWith("'")) {
     return literal.slice(1, -1)
   }
   return undefined
@@ -685,10 +640,10 @@ function precacheReferences(precacheManifest) {
     }
     if (!entry.startsWith('{') || !entry.endsWith('}')) continue
     const properties = splitTopLevel(entry.slice(1, -1))
-    if (properties.some(property => property.startsWith('...'))) {
+    if (properties.some((property) => property.startsWith('...'))) {
       throw new Error('ambiguous service worker precache entry: object spread')
     }
-    if (properties.some(property => property.startsWith('['))) {
+    if (properties.some((property) => property.startsWith('['))) {
       throw new Error('ambiguous service worker precache entry: computed property')
     }
     const urlProperties = []
@@ -727,24 +682,23 @@ export async function verifyWebBuild(rootInput = 'dist') {
     } catch {
       unsafeAssetReference(reference)
     }
-    if (
-      url.origin === DEPLOYMENT_BASE.origin
-      && parseAssetReference(reference) === undefined
-    ) {
+    if (url.origin === DEPLOYMENT_BASE.origin && parseAssetReference(reference) === undefined) {
       throw new Error(
         `same-origin executable and stylesheet references must use the production asset prefix: ${JSON.stringify(reference)}`,
       )
     }
   }
-  const matches = [...new Map(
-    htmlAssetReferences(activeHtml)
-      .map(reference => parseAssetReference(reference))
-      .filter(Boolean)
-      .map(pathname => [pathname, pathname]),
-  ).values()]
+  const matches = [
+    ...new Map(
+      htmlAssetReferences(activeHtml)
+        .map((reference) => parseAssetReference(reference))
+        .filter(Boolean)
+        .map((pathname) => [pathname, pathname]),
+    ).values(),
+  ]
 
-  const hasJavaScript = matches.some(pathname => /\.m?js$/i.test(pathname))
-  const hasCss = matches.some(pathname => /\.css$/i.test(pathname))
+  const hasJavaScript = matches.some((pathname) => /\.m?js$/i.test(pathname))
+  const hasCss = matches.some((pathname) => /\.css$/i.test(pathname))
   if (!hasJavaScript || !hasCss) {
     throw new Error(
       'built HTML must reference both JavaScript and CSS under /bubble-star-game/assets/',
@@ -779,7 +733,7 @@ export async function verifyWebBuild(rootInput = 'dist') {
   const serviceWorkerReferences = precacheReferences(precacheManifest)
   const requiredPrecacheReferences = new Set([
     'index.html',
-    ...matches.map(pathname => pathname.slice(DEPLOYMENT_PREFIX.length)),
+    ...matches.map((pathname) => pathname.slice(DEPLOYMENT_PREFIX.length)),
     ...manifestIcons,
     'favicon.ico',
     'pwa-icon.svg',
@@ -794,10 +748,7 @@ export async function verifyWebBuild(rootInput = 'dist') {
   return matches.length
 }
 
-if (
-  process.argv[1]
-  && import.meta.url === pathToFileURL(resolve(process.argv[1])).href
-) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const count = await verifyWebBuild(process.argv[2])
   console.log(`verified ${count} deployed asset references`)
 }

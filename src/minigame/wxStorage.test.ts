@@ -8,7 +8,7 @@ describe('createWxStorage', () => {
   it('round-trips string storage and converts missing values to null', () => {
     const values = new Map<string, unknown>()
     const storage = createWxStorage({
-      getStorageSync: key => values.get(key),
+      getStorageSync: (key) => values.get(key),
       setStorageSync: (key, value) => values.set(key, value),
     } as WxStorageApi)
 
@@ -23,7 +23,7 @@ describe('createWxStorage', () => {
       ['legacy-score', 120],
     ])
     const storage = createWxStorage({
-      getStorageSync: key => {
+      getStorageSync: (key) => {
         if (key === 'broken') throw new Error('read failed')
         return values.get(key)
       },

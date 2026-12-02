@@ -39,10 +39,12 @@ const createRecordingContext = () => {
     setTransform: vi.fn(),
     stroke: vi.fn(),
     translate: vi.fn(),
-    createLinearGradient: vi.fn()
+    createLinearGradient: vi
+      .fn()
       .mockReturnValueOnce(linearGradients[0])
       .mockReturnValueOnce(linearGradients[1]),
-    createRadialGradient: vi.fn()
+    createRadialGradient: vi
+      .fn()
       .mockReturnValueOnce(radialGradients[0])
       .mockReturnValueOnce(radialGradients[1]),
     fillStyle: '',
@@ -85,14 +87,7 @@ describe('bubble star Canvas primitives', () => {
   it('draws an offset layer before the raised button face', () => {
     const { context } = createRecordingContext()
 
-    drawRaisedButton(
-      context,
-      { x: 10, y: 20, width: 80, height: 40 },
-      12,
-      '#7161d9',
-      '#5747bd',
-      6,
-    )
+    drawRaisedButton(context, { x: 10, y: 20, width: 80, height: 40 }, 12, '#7161d9', '#5747bd', 6)
 
     expect(vi.mocked(context.moveTo).mock.calls[0]).toEqual([22, 26])
     expect(vi.mocked(context.moveTo).mock.calls[1]).toEqual([22, 20])
@@ -213,8 +208,9 @@ describe('bubble star Canvas primitives', () => {
     drawCheckbox(checked, { x: 0, y: 0, width: 26, height: 26 }, true)
     drawCheckbox(unchecked, { x: 0, y: 0, width: 26, height: 26 }, false)
 
-    expect(vi.mocked(checked.lineTo).mock.calls.length)
-      .toBe(vi.mocked(unchecked.lineTo).mock.calls.length + 2)
+    expect(vi.mocked(checked.lineTo).mock.calls.length).toBe(
+      vi.mocked(unchecked.lineTo).mock.calls.length + 2,
+    )
     expect(checked.stroke).toHaveBeenCalledTimes(2)
     expect(unchecked.stroke).toHaveBeenCalledTimes(1)
   })

@@ -25,7 +25,7 @@ const createWxMock = (platform = 'ios') => {
   return { raw, wxApi: raw as unknown as WxApi }
 }
 
-const radians = (degrees: number) => degrees * Math.PI / 180
+const radians = (degrees: number) => (degrees * Math.PI) / 180
 
 describe('WxTiltInput', () => {
   afterEach(() => vi.useRealTimers())
@@ -104,7 +104,7 @@ describe('WxTiltInput', () => {
 
   it('falls back to device motion exactly once after accelerometer startup failure', () => {
     const { raw, wxApi } = createWxMock()
-    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
+    raw.startAccelerometer.mockImplementationOnce((options) => options.fail())
     const onTilt = vi.fn()
     const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => 100)
 
@@ -119,7 +119,7 @@ describe('WxTiltInput', () => {
 
   it('normalizes Android degree-valued device motion before applying thresholds', () => {
     const { raw, wxApi } = createWxMock('android')
-    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
+    raw.startAccelerometer.mockImplementationOnce((options) => options.fail())
     const onTilt = vi.fn()
     const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => 100)
 
@@ -131,7 +131,7 @@ describe('WxTiltInput', () => {
 
   it('maps Android device-motion host directions to physical tilt directions', () => {
     const { raw, wxApi } = createWxMock('android')
-    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
+    raw.startAccelerometer.mockImplementationOnce((options) => options.fail())
     const onTilt = vi.fn()
     const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => 100)
 
@@ -149,8 +149,8 @@ describe('WxTiltInput', () => {
 
   it('cleans both failed sources and resets once without failing game startup', () => {
     const { raw, wxApi } = createWxMock()
-    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
-    raw.startDeviceMotionListening.mockImplementationOnce(options => options.fail())
+    raw.startAccelerometer.mockImplementationOnce((options) => options.fail())
+    raw.startDeviceMotionListening.mockImplementationOnce((options) => options.fail())
     const onReset = vi.fn()
     const input = new WxTiltInput(wxApi, vi.fn(), onReset)
     expect(() => input.setEnabled(true)).not.toThrow()
@@ -175,7 +175,7 @@ describe('WxTiltInput', () => {
 
   it('ignores invalid fallback device-motion samples and resets exactly once when disabled', () => {
     const { raw, wxApi } = createWxMock()
-    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
+    raw.startAccelerometer.mockImplementationOnce((options) => options.fail())
     const onTilt = vi.fn()
     const onReset = vi.fn()
     const input = new WxTiltInput(wxApi, onTilt, onReset)
@@ -244,7 +244,7 @@ describe('WxTiltInput', () => {
 
   it('keeps the fallback subscription across a temporary disable', () => {
     const { raw, wxApi } = createWxMock()
-    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
+    raw.startAccelerometer.mockImplementationOnce((options) => options.fail())
     const onTilt = vi.fn()
     const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => 300)
 
@@ -284,7 +284,7 @@ describe('WxTiltInput', () => {
 
   it('removes the exact fallback listener only when destroyed', () => {
     const { raw, wxApi } = createWxMock()
-    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
+    raw.startAccelerometer.mockImplementationOnce((options) => options.fail())
     const input = new WxTiltInput(wxApi, vi.fn(), vi.fn())
 
     input.setEnabled(true)
@@ -334,7 +334,7 @@ describe('WxTiltInput', () => {
 
   it('cleans up and resets once when fallback startup throws synchronously', () => {
     const { raw, wxApi } = createWxMock()
-    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
+    raw.startAccelerometer.mockImplementationOnce((options) => options.fail())
     raw.startDeviceMotionListening.mockImplementationOnce(() => {
       throw new Error('denied')
     })
@@ -354,7 +354,7 @@ describe('WxTiltInput', () => {
 
   it('cleans the exact fallback listener when registration throws after capture', () => {
     const { raw, wxApi } = createWxMock()
-    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
+    raw.startAccelerometer.mockImplementationOnce((options) => options.fail())
     raw.onDeviceMotionChange.mockImplementationOnce(() => {
       throw new Error('registration interrupted')
     })
@@ -388,7 +388,7 @@ describe('WxTiltInput', () => {
 
   it('best-effort fallback cleanup remains idempotent when listener removal and stop throw', () => {
     const { raw, wxApi } = createWxMock()
-    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
+    raw.startAccelerometer.mockImplementationOnce((options) => options.fail())
     raw.offDeviceMotionChange.mockImplementationOnce(() => {
       throw new Error('listener already gone')
     })
@@ -476,7 +476,7 @@ describe('WxTiltInput', () => {
     const onReset = vi.fn()
     const input = new WxTiltInput(wxApi, onTilt, onReset, () => 100)
 
-    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
+    raw.startAccelerometer.mockImplementationOnce((options) => options.fail())
     input.setEnabled(true)
     const failure = raw.startDeviceMotionListening.mock.calls[0][0].fail
     input.setEnabled(false)
@@ -509,7 +509,7 @@ describe('WxTiltInput', () => {
     const onTilt = vi.fn()
     const input = new WxTiltInput(wxApi, onTilt, vi.fn(), () => now)
 
-    raw.startAccelerometer.mockImplementationOnce(options => options.fail())
+    raw.startAccelerometer.mockImplementationOnce((options) => options.fail())
     input.setEnabled(true)
     const sample = raw.onDeviceMotionChange.mock.calls[0][0]
     sample({ gamma: radians(-13) })

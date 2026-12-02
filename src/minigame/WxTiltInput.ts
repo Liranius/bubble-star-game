@@ -1,7 +1,4 @@
-import {
-  GravityAngleFilter,
-  ThreeStateTiltMapper,
-} from './threeStateTilt'
+import { GravityAngleFilter, ThreeStateTiltMapper } from './threeStateTilt'
 import type { WxApi } from './wxApi'
 
 export class WxTiltInput {
@@ -14,7 +11,8 @@ export class WxTiltInput {
   private accelerometerListening = false
   private fallbackStarted = false
   private deviceMotionListener: ((sample: { gamma?: number | null }) => void) | null = null
-  private accelerationListener: ((sample: { x: number; y: number; z: number }) => void) | null = null
+  private accelerationListener: ((sample: { x: number; y: number; z: number }) => void) | null =
+    null
   private readonly mapper = new ThreeStateTiltMapper()
   private readonly gravityFilter = new GravityAngleFilter()
   private readonly deviceMotionAngleScale: number
@@ -38,7 +36,9 @@ export class WxTiltInput {
   ) {
     let platform = ''
     try {
-      platform = String(wxApi.getDeviceInfo().platform ?? '').trim().toLowerCase()
+      platform = String(wxApi.getDeviceInfo().platform ?? '')
+        .trim()
+        .toLowerCase()
     } catch {
       // Unknown hosts retain the unit documented by the WeChat API.
     }
@@ -105,11 +105,12 @@ export class WxTiltInput {
 
   private handleDeviceMotion(sample: { gamma?: number | null }, generation: number): void {
     if (
-      generation !== this.enableGeneration
-      || !this.enabled
-      || this.destroyed
-      || !this.deviceMotionListening
-    ) return
+      generation !== this.enableGeneration ||
+      !this.enabled ||
+      this.destroyed ||
+      !this.deviceMotionListening
+    )
+      return
     if (typeof sample.gamma !== 'number' || !Number.isFinite(sample.gamma)) return
     const angle = sample.gamma * this.deviceMotionAngleScale
     this.emitAngle(angle, this.now())
@@ -120,17 +121,21 @@ export class WxTiltInput {
     generation: number,
   ): void {
     if (
-      generation !== this.enableGeneration
-      || !this.enabled
-      || this.destroyed
-      || !this.accelerometerListening
-    ) return
+      generation !== this.enableGeneration ||
+      !this.enabled ||
+      this.destroyed ||
+      !this.accelerometerListening
+    )
+      return
     const at = this.now()
-    const angle = this.gravityFilter.push({
-      x: sample.x,
-      y: -sample.y,
-      z: sample.z,
-    }, at)
+    const angle = this.gravityFilter.push(
+      {
+        x: sample.x,
+        y: -sample.y,
+        z: sample.z,
+      },
+      at,
+    )
     if (angle !== null) this.emitAngle(angle, at)
   }
 
@@ -140,20 +145,17 @@ export class WxTiltInput {
   }
 
   private startFallback(generation: number): void {
-    if (
-      generation !== this.enableGeneration
-      || this.destroyed
-      || this.fallbackStarted
-    ) return
+    if (generation !== this.enableGeneration || this.destroyed || this.fallbackStarted) return
 
     this.fallbackStarted = true
     this.stopAccelerometer(() => {
       if (
-        generation !== this.enableGeneration
-        || !this.enabled
-        || this.destroyed
-        || !this.fallbackStarted
-      ) return
+        generation !== this.enableGeneration ||
+        !this.enabled ||
+        this.destroyed ||
+        !this.fallbackStarted
+      )
+        return
       this.startDeviceMotionFallback(generation)
     })
   }
@@ -204,15 +206,22 @@ export class WxTiltInput {
     this.deviceMotionListening = false
     this.deviceMotionListener = null
     try {
-      if (listener !== null) this.wxApi.offDeviceMotionChange(
-        listener as unknown as Parameters<WxApi['offDeviceMotionChange']>[0],
-      )
-    } catch { /* best effort */ }
-    this.trackStop(settle => this.wxApi.stopDeviceMotionListening({
-      success: settle,
-      fail: settle,
-      complete: settle,
-    }) as unknown as void | PromiseLike<unknown>, afterStopped)
+      if (listener !== null)
+        this.wxApi.offDeviceMotionChange(
+          listener as unknown as Parameters<WxApi['offDeviceMotionChange']>[0],
+        )
+    } catch {
+      /* best effort */
+    }
+    this.trackStop(
+      (settle) =>
+        this.wxApi.stopDeviceMotionListening({
+          success: settle,
+          fail: settle,
+          complete: settle,
+        }) as unknown as void | PromiseLike<unknown>,
+      afterStopped,
+    )
   }
 
   private stopAccelerometer(afterStopped?: () => void): void {
@@ -224,15 +233,22 @@ export class WxTiltInput {
     this.accelerometerListening = false
     this.accelerationListener = null
     try {
-      if (listener !== null) this.wxApi.offAccelerometerChange(
-        listener as unknown as Parameters<WxApi['offAccelerometerChange']>[0],
-      )
-    } catch { /* best effort */ }
-    this.trackStop(settle => this.wxApi.stopAccelerometer({
-      success: settle,
-      fail: settle,
-      complete: settle,
-    }) as unknown as void | PromiseLike<unknown>, afterStopped)
+      if (listener !== null)
+        this.wxApi.offAccelerometerChange(
+          listener as unknown as Parameters<WxApi['offAccelerometerChange']>[0],
+        )
+    } catch {
+      /* best effort */
+    }
+    this.trackStop(
+      (settle) =>
+        this.wxApi.stopAccelerometer({
+          success: settle,
+          fail: settle,
+          complete: settle,
+        }) as unknown as void | PromiseLike<unknown>,
+      afterStopped,
+    )
   }
 
   private trackStop(

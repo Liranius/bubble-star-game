@@ -1,14 +1,6 @@
-import {
-  calculateBubbleStarUiLayout,
-  type BubbleStarUiLayout,
-} from '../ui/bubbleStarUiLayout'
+import { calculateBubbleStarUiLayout, type BubbleStarUiLayout } from '../ui/bubbleStarUiLayout'
 
-export {
-  contains,
-  toBoardPoint,
-  type Point,
-  type Rect,
-} from '../ui/bubbleStarUiLayout'
+export { contains, toBoardPoint, type Point, type Rect } from '../ui/bubbleStarUiLayout'
 
 export interface MiniGameLayoutInput {
   width: number
@@ -30,22 +22,18 @@ export interface MiniGameLayoutInput {
 
 export type MiniGameLayout = BubbleStarUiLayout
 
-export const calculateMiniGameLayout = (
-  input: MiniGameLayoutInput,
-): MiniGameLayout => {
+export const calculateMiniGameLayout = (input: MiniGameLayoutInput): MiniGameLayout => {
   const menuWidth = input.menuButton.right - input.menuButton.left
   const menuHeight = input.menuButton.bottom - input.menuButton.top
-  const topRightReserved = Number.isFinite(menuWidth)
-    && Number.isFinite(menuHeight)
-    && menuWidth > 0
-    && menuHeight > 0
-    ? {
-        x: input.menuButton.left,
-        y: input.menuButton.top,
-        width: menuWidth,
-        height: menuHeight,
-      }
-    : undefined
+  const topRightReserved =
+    Number.isFinite(menuWidth) && Number.isFinite(menuHeight) && menuWidth > 0 && menuHeight > 0
+      ? {
+          x: input.menuButton.left,
+          y: input.menuButton.top,
+          width: menuWidth,
+          height: menuHeight,
+        }
+      : undefined
 
   return calculateBubbleStarUiLayout({
     width: input.width,

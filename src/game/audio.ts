@@ -59,7 +59,11 @@ export class GameAudio {
     } catch {
       if (active) {
         if (startAttempted) {
-          try { active.source.stop() } catch { /* teardown is best effort */ }
+          try {
+            active.source.stop()
+          } catch {
+            /* teardown is best effort */
+          }
         }
         this.release(active)
       }
@@ -160,7 +164,11 @@ export class GameAudio {
     } catch {
       if (active) {
         if (started) {
-          try { active.source.stop() } catch { /* teardown is best effort */ }
+          try {
+            active.source.stop()
+          } catch {
+            /* teardown is best effort */
+          }
         }
         this.release(active)
       }

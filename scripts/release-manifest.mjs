@@ -1,12 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
-import {
-  lstat,
-  open,
-  readdir,
-  rename,
-  rm,
-} from 'node:fs/promises'
+import { lstat, open, readdir, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -25,10 +19,10 @@ export function validateCommitSha(value) {
 function assertSafeRelativePath(value) {
   const segments = value.split('/')
   if (
-    value.length === 0
-    || value.startsWith('/')
-    || value.includes('\\')
-    || segments.some(segment => segment === '' || segment === '.' || segment === '..')
+    value.length === 0 ||
+    value.startsWith('/') ||
+    value.includes('\\') ||
+    segments.some((segment) => segment === '' || segment === '.' || segment === '..')
   ) {
     throw new Error(`manifest path is not a safe relative path: ${value}`)
   }
@@ -63,14 +57,14 @@ function bigintLstat(filePath) {
 
 function sameFile(left, right) {
   if (
-    typeof left.dev !== 'bigint'
-    || typeof left.ino !== 'bigint'
-    || typeof right.dev !== 'bigint'
-    || typeof right.ino !== 'bigint'
-    || left.dev === 0n
-    || left.ino === 0n
-    || right.dev === 0n
-    || right.ino === 0n
+    typeof left.dev !== 'bigint' ||
+    typeof left.ino !== 'bigint' ||
+    typeof right.dev !== 'bigint' ||
+    typeof right.ino !== 'bigint' ||
+    left.dev === 0n ||
+    left.ino === 0n ||
+    right.dev === 0n ||
+    right.ino === 0n
   ) {
     return false
   }
@@ -80,9 +74,9 @@ function sameFile(left, right) {
 async function assertOwnedTempAtPath(temporaryPath, ownedMetadata) {
   const sourceMetadata = await bigintLstat(temporaryPath)
   if (
-    sourceMetadata.isSymbolicLink()
-    || !sourceMetadata.isFile()
-    || !sameFile(ownedMetadata, sourceMetadata)
+    sourceMetadata.isSymbolicLink() ||
+    !sourceMetadata.isFile() ||
+    !sameFile(ownedMetadata, sourceMetadata)
   ) {
     throw new Error('release manifest temp identity changed before rename')
   }
@@ -105,11 +99,7 @@ async function renameOwnedTemp(temporaryPath, manifestPath, ownedMetadata) {
 
 function errorAfterCleanup(primaryError, cleanupError, cleanupMessage) {
   if (primaryError && cleanupError) {
-    return new AggregateError(
-      [primaryError, cleanupError],
-      cleanupMessage,
-      { cause: primaryError },
-    )
+    return new AggregateError([primaryError, cleanupError], cleanupMessage, { cause: primaryError })
   }
   if (primaryError) return primaryError
   if (cleanupError) return new Error(cleanupMessage, { cause: cleanupError })
@@ -117,7 +107,7 @@ function errorAfterCleanup(primaryError, cleanupError, cleanupMessage) {
 }
 
 async function readRegularFile(filePath, unsafeMessage, initialMetadata) {
-  const before = initialMetadata ?? await bigintLstat(filePath)
+  const before = initialMetadata ?? (await bigintLstat(filePath))
   if (before.isSymbolicLink() || !before.isFile()) {
     throw new Error(unsafeMessage)
   }
@@ -138,11 +128,11 @@ async function readRegularFile(filePath, unsafeMessage, initialMetadata) {
     const opened = await handle.stat({ bigint: true })
     const afterOpen = await bigintLstat(filePath)
     if (
-      !opened.isFile()
-      || afterOpen.isSymbolicLink()
-      || !afterOpen.isFile()
-      || !sameFile(before, opened)
-      || !sameFile(opened, afterOpen)
+      !opened.isFile() ||
+      afterOpen.isSymbolicLink() ||
+      !afterOpen.isFile() ||
+      !sameFile(before, opened) ||
+      !sameFile(opened, afterOpen)
     ) {
       throw new Error(unsafeMessage)
     }
@@ -178,13 +168,11 @@ async function validateReleaseRoot(root) {
     })
   }
   if (
-    rootMetadata.isSymbolicLink()
-    || !rootMetadata.isDirectory()
-    || !sameFile(rootMetadata, rootMetadata)
+    rootMetadata.isSymbolicLink() ||
+    !rootMetadata.isDirectory() ||
+    !sameFile(rootMetadata, rootMetadata)
   ) {
-    throw new Error(
-      'release root must be a non-symbolic-link directory with a stable identity',
-    )
+    throw new Error('release root must be a non-symbolic-link directory with a stable identity')
   }
 
   const parent = path.dirname(normalizedRoot)
@@ -192,15 +180,14 @@ async function validateReleaseRoot(root) {
   try {
     parentMetadata = await bigintLstat(parent)
   } catch (error) {
-    throw new Error(
-      'failed to inspect release root parent for atomic manifest rename',
-      { cause: error },
-    )
+    throw new Error('failed to inspect release root parent for atomic manifest rename', {
+      cause: error,
+    })
   }
   if (
-    parentMetadata.isSymbolicLink()
-    || !parentMetadata.isDirectory()
-    || !sameFile(parentMetadata, parentMetadata)
+    parentMetadata.isSymbolicLink() ||
+    !parentMetadata.isDirectory() ||
+    !sameFile(parentMetadata, parentMetadata)
   ) {
     throw new Error(
       'release root parent must be a non-symbolic-link directory with a stable identity',
@@ -209,12 +196,8 @@ async function validateReleaseRoot(root) {
   if (sameFile(rootMetadata, parentMetadata)) {
     throw new Error('filesystem root cannot be a release root')
   }
-  if (
-    rootMetadata.dev !== parentMetadata.dev
-  ) {
-    throw new Error(
-      'atomic release manifest rename requires root and parent on the same device',
-    )
+  if (rootMetadata.dev !== parentMetadata.dev) {
+    throw new Error('atomic release manifest rename requires root and parent on the same device')
   }
   return {
     root: normalizedRoot,
@@ -226,18 +209,11 @@ async function validateReleaseRoot(root) {
 
 function assertAllowedRootEntries(entries) {
   for (const entry of entries) {
-    if (
-      entry.name !== MANIFEST_NAME
-      && entry.name.toLowerCase() === MANIFEST_NAME
-    ) {
-      throw new Error(
-        `release contains a case-insensitive release manifest alias: ${entry.name}`,
-      )
+    if (entry.name !== MANIFEST_NAME && entry.name.toLowerCase() === MANIFEST_NAME) {
+      throw new Error(`release contains a case-insensitive release manifest alias: ${entry.name}`)
     }
     if (MANIFEST_TEMP_PATTERN.test(entry.name)) {
-      throw new Error(
-        `release contains a reserved release manifest temporary file: ${entry.name}`,
-      )
+      throw new Error(`release contains a reserved release manifest temporary file: ${entry.name}`)
     }
   }
 }
@@ -256,7 +232,7 @@ async function listFiles(root, relative = '') {
       throw new Error(`release may not contain symbolic links: ${next}`)
     }
     if (metadata.isDirectory()) {
-      files.push(...await listFiles(root, next))
+      files.push(...(await listFiles(root, next)))
     } else if (metadata.isFile()) {
       assertSafeRelativePath(next)
       const { contents } = await readRegularFile(
@@ -288,12 +264,10 @@ export async function writeReleaseManifest(root, commitSha) {
   }
   const confirmedContext = await validateReleaseRoot(normalizedRoot)
   if (
-    !sameFile(initialContext.rootMetadata, confirmedContext.rootMetadata)
-    || !sameFile(initialContext.parentMetadata, confirmedContext.parentMetadata)
+    !sameFile(initialContext.rootMetadata, confirmedContext.rootMetadata) ||
+    !sameFile(initialContext.parentMetadata, confirmedContext.parentMetadata)
   ) {
-    throw new Error(
-      'atomic release manifest rename requires stable root and parent identities',
-    )
+    throw new Error('atomic release manifest rename requires stable root and parent identities')
   }
   const temporaryPath = path.join(
     confirmedContext.parent,
@@ -306,10 +280,7 @@ export async function writeReleaseManifest(root, commitSha) {
     temporaryHandle = await open(temporaryPath, 'wx')
     ownsTemporaryPath = true
   } catch (error) {
-    throw new Error(
-      'failed to create release manifest temp in root parent',
-      { cause: error },
-    )
+    throw new Error('failed to create release manifest temp in root parent', { cause: error })
   }
 
   const failures = []
@@ -325,13 +296,11 @@ export async function writeReleaseManifest(root, commitSha) {
     renamed = true
     const destinationMetadata = await bigintLstat(manifestPath)
     if (
-      destinationMetadata.isSymbolicLink()
-      || !destinationMetadata.isFile()
-      || !sameFile(ownedMetadata, destinationMetadata)
+      destinationMetadata.isSymbolicLink() ||
+      !destinationMetadata.isFile() ||
+      !sameFile(ownedMetadata, destinationMetadata)
     ) {
-      throw new Error(
-        'release manifest destination does not match owned temp',
-      )
+      throw new Error('release manifest destination does not match owned temp')
     }
   } catch (error) {
     failures.push(error)
@@ -346,9 +315,9 @@ export async function writeReleaseManifest(root, commitSha) {
     try {
       const currentMetadata = await bigintLstat(temporaryPath)
       if (
-        !currentMetadata.isSymbolicLink()
-        && currentMetadata.isFile()
-        && sameFile(ownedMetadata, currentMetadata)
+        !currentMetadata.isSymbolicLink() &&
+        currentMetadata.isFile() &&
+        sameFile(ownedMetadata, currentMetadata)
       ) {
         await rm(temporaryPath, { force: true })
       }
@@ -358,11 +327,9 @@ export async function writeReleaseManifest(root, commitSha) {
   }
   if (failures.length === 1) throw failures[0]
   if (failures.length > 1) {
-    throw new AggregateError(
-      failures,
-      'release manifest write failed and cleanup also failed',
-      { cause: failures[0] },
-    )
+    throw new AggregateError(failures, 'release manifest write failed and cleanup also failed', {
+      cause: failures[0],
+    })
   }
   return manifest
 }
@@ -371,9 +338,7 @@ export async function verifyRelease(root, expectedSha) {
   const normalizedRoot = path.resolve(root)
   await validateReleaseRoot(normalizedRoot)
   const expected = validateCommitSha(expectedSha)
-  assertAllowedRootEntries(
-    await readdir(normalizedRoot, { withFileTypes: true }),
-  )
+  assertAllowedRootEntries(await readdir(normalizedRoot, { withFileTypes: true }))
   const manifestPath = path.join(normalizedRoot, MANIFEST_NAME)
   const { contents } = await readRegularFile(
     manifestPath,
@@ -381,18 +346,18 @@ export async function verifyRelease(root, expectedSha) {
   )
   const manifest = JSON.parse(contents.toString('utf8'))
   if (
-    manifest.schemaVersion !== 1
-    || manifest.commitSha !== expected
-    || !Array.isArray(manifest.files)
+    manifest.schemaVersion !== 1 ||
+    manifest.commitSha !== expected ||
+    !Array.isArray(manifest.files)
   ) {
     throw new Error('release manifest metadata mismatch')
   }
   for (const record of manifest.files) {
     assertSafeRelativePath(record.path)
     if (
-      !Number.isSafeInteger(record.size)
-      || record.size < 0
-      || !/^[0-9a-f]{64}$/.test(record.sha256)
+      !Number.isSafeInteger(record.size) ||
+      record.size < 0 ||
+      !/^[0-9a-f]{64}$/.test(record.sha256)
     ) {
       throw new Error(`invalid manifest record: ${record.path}`)
     }
@@ -405,7 +370,7 @@ export async function verifyRelease(root, expectedSha) {
   if (JSON.stringify(actual) !== JSON.stringify(manifest)) {
     throw new Error('release manifest mismatch')
   }
-  const paths = new Set(actual.files.map(record => record.path))
+  const paths = new Set(actual.files.map((record) => record.path))
   if (!paths.has('web/index.html') || !paths.has('tools/verify-release.mjs')) {
     throw new Error('release layout is incomplete')
   }

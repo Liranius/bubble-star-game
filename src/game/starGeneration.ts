@@ -1,8 +1,4 @@
-import {
-  randomStarKind,
-  type StarColor,
-  type StarKind,
-} from './starConfig'
+import { randomStarKind, type StarColor, type StarKind } from './starConfig'
 
 export interface GenerationState {
   consecutiveMisses: number
@@ -24,19 +20,13 @@ export interface GenerationResult {
   protectedGeneration: boolean
 }
 
-const protectedStar = (
-  board: readonly StarKind[],
-  randoms: GenerationRandoms,
-): StarKind => {
+const protectedStar = (board: readonly StarKind[], randoms: GenerationRandoms): StarKind => {
   const useBoardColor = randoms.pityRandom() < 0.7
   if (!useBoardColor || board.length === 0) {
     return randomStarKind(randoms.colorRandom, randoms.tierRandom)
   }
 
-  const colorIndex = Math.min(
-    board.length - 1,
-    Math.floor(randoms.colorRandom() * board.length),
-  )
+  const colorIndex = Math.min(board.length - 1, Math.floor(randoms.colorRandom() * board.length))
   const color: StarColor = board[colorIndex].color
   const { tier } = randomStarKind(() => 0, randoms.tierRandom)
   return { color, tier }
@@ -55,13 +45,14 @@ export const generateNextStar = (
   const star = protectedGeneration
     ? protectedStar(board, randoms)
     : randomStarKind(randoms.colorRandom, randoms.tierRandom)
-  const matches = board.some(item => item.color === star.color && item.tier === star.tier)
+  const matches = board.some((item) => item.color === star.color && item.tier === star.tier)
 
   return {
     star,
     protectedGeneration,
-    state: protectedGeneration || matches
-      ? { consecutiveMisses: 0 }
-      : { consecutiveMisses: state.consecutiveMisses + 1 },
+    state:
+      protectedGeneration || matches
+        ? { consecutiveMisses: 0 }
+        : { consecutiveMisses: state.consecutiveMisses + 1 },
   }
 }
