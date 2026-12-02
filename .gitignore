@@ -22,7 +22,13 @@ Thumbs.db
 
 # Local visual brainstorming sessions
 *.local
-.superpowers/
+.superpowers/*
+!.superpowers/sdd/
+.superpowers/sdd/*
+# These six version-controlled reports participate in Markdown checks.
+!.superpowers/sdd/final-fix-report.md
+!.superpowers/sdd/final-minors-report.md
+!.superpowers/sdd/task-[4-7]-report.md
 .worktrees/
 
 # Test artifacts

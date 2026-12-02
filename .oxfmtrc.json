@@ -4,5 +4,11 @@
   "singleQuote": true,
   "semi": false,
   "sortPackageJson": false,
-  "ignorePatterns": ["pnpm-lock.yaml"]
+  "ignorePatterns": ["pnpm-lock.yaml"],
+  "overrides": [
+    {
+      "files": ["**/*.md"],
+      "options": { "embeddedLanguageFormatting": "off" }
+    }
+  ]
 }

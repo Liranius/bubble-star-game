@@ -38,11 +38,11 @@ mouth. The pipe must not resize when the next star tier changes.
 
 Preview diameters derive from the gameplay tier configuration:
 
-| Tier | Game radius | Preview diameter | Resting exposure | Visible height |
-| --- | ---: | ---: | ---: | ---: |
-| Small | 24px | 48px | 2/3 | 32px |
-| Medium | 38px | 76px | 2/3 | 50.667px |
-| Large | 54px | 108px | 1/2 | 54px |
+| Tier   | Game radius | Preview diameter | Resting exposure | Visible height |
+| ------ | ----------: | ---------------: | ---------------: | -------------: |
+| Small  |        24px |             48px |              2/3 |           32px |
+| Medium |        38px |             76px |              2/3 |       50.667px |
+| Large  |        54px |            108px |              1/2 |           54px |
 
 `PipePreview` must compute or define its diameter mapping from
 `getStarTier(tier).radius * 2` so preview and gameplay values cannot drift

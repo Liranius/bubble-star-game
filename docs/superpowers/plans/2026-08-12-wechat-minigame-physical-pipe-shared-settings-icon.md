@@ -41,6 +41,7 @@
 ### Task 1: Execute the canonical SVG settings path on Canvas
 
 **Files:**
+
 - Create: `src/ui/settingsIconCanvasPath.ts`
 - Create: `src/ui/settingsIconCanvasPath.test.ts`
 - Modify: `src/ui/bubbleStarUiDesign.ts`
@@ -49,6 +50,7 @@
 - Modify: `src/ui/bubbleStarCanvasPrimitives.test.ts`
 
 **Interfaces:**
+
 - Consumes: `SETTINGS_ICON_PATH: string`, `Canvas2D`, `CanvasRect`.
 - Produces: `traceSettingsIconPath(context: Canvas2D, rect: CanvasRect): void` and shared center-circle tokens.
 - Removes: `GEAR_OUTLINE`.
@@ -161,6 +163,7 @@ git commit -m "fix: share settings icon path across platforms"
 ### Task 2: Extend the pipe visual to the physical screen top
 
 **Files:**
+
 - Modify: `src/ui/bubbleStarUiLayout.ts`
 - Modify: `src/ui/bubbleStarUiLayout.test.ts`
 - Modify: `src/minigame/layout.test.ts`
@@ -170,6 +173,7 @@ git commit -m "fix: share settings icon path across platforms"
 - Modify: `src/minigame/MiniGameRenderer.test.ts`
 
 **Interfaces:**
+
 - Consumes: `pipeVisibleHeight = 35`, `pipeStemHeight = 22`, `pipeMouthHeight = 19`, capsule bottom, and `minimumHitSize = 44`.
 - Produces: a full visual `pipe` from `y=0` to the mouth bottom and a separate mouth-local `swapButton`.
 
@@ -284,9 +288,11 @@ git commit -m "fix: draw mini game pipe from physical top"
 ### Task 3: Document true-device acceptance and run release gates
 
 **Files:**
+
 - Modify: `docs/wechat-minigame-ui-parity-acceptance.md`
 
 **Interfaces:**
+
 - Consumes: the approved design and existing build scripts.
 - Produces: automated verification evidence plus unchecked true-device observations.
 

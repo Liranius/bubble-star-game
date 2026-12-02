@@ -27,10 +27,12 @@
 ### Task 1: Derive true preview dimensions and tier-specific exposure
 
 **Files:**
+
 - Modify: `src/components/PipePreview.tsx`
 - Modify: `src/components/PipePreview.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `getStarTier(tier: StarTier): StarTierConfig`
 - Preserves: `PIPE_PREVIEW_DIAMETERS: Record<StarTier, number>`
 - Produces internally: `PIPE_PREVIEW_OFFSETS: Record<StarTier, number>`
@@ -143,11 +145,13 @@ git commit -m "fix: match pipe bubbles to gameplay size"
 ### Task 2: Make the fixed pipe opaque and reserve the larger preview
 
 **Files:**
+
 - Modify: `src/styles.css`
 - Modify: `src/styles.test.ts`
 - Modify: `tests/styles.test.ts`
 
 **Interfaces:**
+
 - Consumes: `--preview-ball-size` and `--preview-ball-offset` from `PipePreview`
 - Produces geometry:
   - pipe and mouth width `124px`
@@ -319,10 +323,12 @@ git commit -m "fix: occlude true-size pipe bubbles"
 ### Task 3: Full regression and mobile browser acceptance
 
 **Files:**
+
 - Modify only if verification exposes a scoped defect.
 - Put CDP scripts, screenshots, profiles, and JSON under ignored `.superpowers/`.
 
 **Interfaces:**
+
 - Verifies the Task 1 CSS variables and Task 2 geometry in a real browser.
 - Preserves tracked source when no defect is found.
 

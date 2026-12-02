@@ -25,12 +25,14 @@
 ### Task 1: Add the shared visual contract and UI view model
 
 **Files:**
+
 - Create: `src/ui/bubbleStarUiDesign.ts`
 - Create: `src/ui/bubbleStarUiDesign.test.ts`
 - Create: `src/ui/bubbleStarUiView.ts`
 - Create: `src/ui/bubbleStarUiView.test.ts`
 
 **Interfaces:**
+
 - Produces: `BUBBLE_STAR_UI_DESIGN`, `SETTINGS_ICON_PATH`, `GEAR_OUTLINE`, `BubbleStarUiView`, `BubbleStarUiViewInput`, and `createBubbleStarUiView(input)`.
 - Consumes: existing `GameSettings`, `StarKind`, and `BubbleStarSnapshot` types.
 
@@ -226,6 +228,7 @@ git commit -m "feat: add shared bubble star UI contract"
 ### Task 2: Replace mini-game-only geometry with the shared responsive layout
 
 **Files:**
+
 - Create: `src/ui/bubbleStarUiLayout.ts`
 - Create: `src/ui/bubbleStarUiLayout.test.ts`
 - Modify: `src/minigame/layout.ts`
@@ -235,6 +238,7 @@ git commit -m "feat: add shared bubble star UI contract"
 - Modify fixture layouts in: `src/minigame/MiniGameApp.test.ts`, `src/minigame/MiniGameRenderer.test.ts`
 
 **Interfaces:**
+
 - Produces: `Rect`, `Point`, `BubbleStarUiLayoutInput`, `BubbleStarUiLayout`, `calculateBubbleStarUiLayout`, `contains`, and `toBoardPoint`.
 - `BubbleStarUiLayout` keeps existing flat fields and adds `boardFrame`, `homeSettingsButton`, `gameOverScoreCard`, and `gameOverHighScoreCard` so migration does not disturb engine code unnecessarily.
 - `calculateMiniGameLayout(input)` remains public and adapts WeChat safe-area/menu geometry into `calculateBubbleStarUiLayout`.
@@ -363,6 +367,7 @@ git commit -m "refactor: share responsive UI layout"
 ### Task 3: Add portable Canvas visual primitives
 
 **Files:**
+
 - Modify: `src/game/canvas2d.ts`
 - Create: `src/ui/bubbleStarCanvasPrimitives.ts`
 - Create: `src/ui/bubbleStarCanvasPrimitives.test.ts`
@@ -373,6 +378,7 @@ git commit -m "refactor: share responsive UI layout"
 - Modify: `src/minigame/WxGameSurface.test.ts`
 
 **Interfaces:**
+
 - Produces: `CanvasGradient2D`, optional gradient/shadow capabilities on `Canvas2D`, `fillRoundedPanel`, `drawRaisedButton`, `drawGearIcon`, `drawPipe`, `drawCheckbox`, and `drawPageBackground`.
 - All primitives accept `Canvas2D`, geometry, and explicit state; they do not read DOM or `wx`.
 
@@ -457,6 +463,7 @@ Before committing, confirm `git diff --cached --name-only` contains only Canvas 
 ### Task 4: Rebuild the mini-game visual renderer against the PWA contract
 
 **Files:**
+
 - Modify: `src/minigame/MiniGameRenderer.ts`
 - Modify: `src/minigame/MiniGameRenderer.test.ts`
 - Modify: `src/minigame/MiniGameApp.ts`
@@ -464,6 +471,7 @@ Before committing, confirm `git diff --cached --name-only` contains only Canvas 
 - Modify: `src/minigame/WxGameSurface.test.ts`
 
 **Interfaces:**
+
 - `MiniGameViewState` becomes an alias of `BubbleStarUiViewInput & { layout: MiniGameLayout }`; `MiniGameView` becomes an alias of `BubbleStarUiView & { layout: MiniGameLayout }`.
 - `MiniGameApp` publishes `now` every frame and records `nextRevealStartedAt` only for initial/generated next-star changes.
 - `MiniGameRenderer` uses shared tokens, layout, and primitives for all outer UI; board content still uses `drawBubbleStarBoard`.
@@ -549,6 +557,7 @@ git commit -m "feat: align mini game UI with PWA"
 ### Task 5: Make the PWA consume the same visual contract without changing its behavior
 
 **Files:**
+
 - Create: `src/ui/bubbleStarCssVariables.ts`
 - Create: `src/ui/bubbleStarCssVariables.test.ts`
 - Modify: `src/App.tsx`
@@ -560,6 +569,7 @@ git commit -m "feat: align mini game UI with PWA"
 - Modify: `tests/styles.test.ts`
 
 **Interfaces:**
+
 - Produces: `bubbleStarCssVariables: Record<`--bubble-star-${string}`, string>` and the canonical `SETTINGS_ICON_PATH` DOM rendering.
 - `App` builds one `BubbleStarUiView` and passes its derived fields to existing semantic components.
 
@@ -639,10 +649,12 @@ git commit -m "refactor: share PWA visual tokens"
 ### Task 6: Add parity acceptance coverage and verify both release targets
 
 **Files:**
+
 - Create: `docs/wechat-minigame-ui-parity-acceptance.md`
 - Modify: `README.md`
 
 **Interfaces:**
+
 - Produces: a reproducible screenshot/manual acceptance matrix for `390 × 844` and `375 × 667`.
 - No production API changes.
 
@@ -650,13 +662,13 @@ git commit -m "refactor: share PWA visual tokens"
 
 Document these rows for both reference sizes:
 
-| State | Required comparison |
-|---|---|
-| Home | radial background, raised card, eyebrow, title, record, in-card gear, raised start button |
-| Playing | score, green pipe, next star, yellow gear, white framed `420:640` board |
-| Settings | modal overlay, yellow border, gear header, close button, two square checks |
-| Game over | green overlay, yellow border, two score cards, full-width restart button |
-| Short screen | no overlap, positive board size, minimum hit areas |
+| State        | Required comparison                                                                       |
+| ------------ | ----------------------------------------------------------------------------------------- |
+| Home         | radial background, raised card, eyebrow, title, record, in-card gear, raised start button |
+| Playing      | score, green pipe, next star, yellow gear, white framed `420:640` board                   |
+| Settings     | modal overlay, yellow border, gear header, close button, two square checks                |
+| Game over    | green overlay, yellow border, two score cards, full-width restart button                  |
+| Short screen | no overlap, positive board size, minimum hit areas                                        |
 
 State that the only accepted differences are platform top reserve, minor system-font glyph metrics, and missing Canvas backdrop blur. Include exact local commands `npm run dev`, `npm run build:minigame`, and `npm run verify:minigame-build`, plus WeChat Developer Tools import steps for `dist/minigame`.
 

@@ -40,6 +40,7 @@
 ### Task 1: Split Bubble Drawing Behind a Painter Port
 
 **Files:**
+
 - Modify: `src/game/canvas2d.ts:1-57`
 - Modify: `src/game/starDrawing.ts:1-226`
 - Modify: `src/game/starDrawing.test.ts:1-185`
@@ -48,6 +49,7 @@
 - Modify: `src/game/BubbleStarBoardRenderer.test.ts`
 
 **Interfaces:**
+
 - Produces: `drawBubbleStarShell(context, x, y, star, alpha?, scale?): void`.
 - Produces: `drawBubbleStarGlyph(context, x, y, star, angle, alpha?, scale?): void`.
 - Preserves: `drawBubbleStarGlow`, `drawBubbleStarEntity`, and `drawBubbleStar` signatures.
@@ -237,10 +239,12 @@ git commit -m "refactor: add bubble painter boundary"
 ### Task 2: DPR-Aware Mini Game Bubble Atlas
 
 **Files:**
+
 - Create: `src/minigame/CachedBubbleStarPainter.ts`
 - Create: `src/minigame/CachedBubbleStarPainter.test.ts`
 
 **Interfaces:**
+
 - Consumes: `BubbleStarPainter`, direct painter, shell, glyph, glow, `STAR_COLORS`, and `STAR_TIERS` from Task 1.
 - Produces: `interface BubbleAtlasCanvas { width: number; height: number; getContext('2d'): Canvas2D | null }`.
 - Produces: `CachedBubbleStarPainter implements BubbleStarPainter` with `rebuild(pixelRatio: number): boolean` and `isUsable(): boolean`.
@@ -399,6 +403,7 @@ git commit -m "feat: cache minigame bubble appearance"
 ### Task 3: Wire the Cached Painter into the Mini Game Host
 
 **Files:**
+
 - Modify: `src/minigame/MiniGameRenderer.ts:1-323`
 - Modify: `src/minigame/MiniGameRenderer.test.ts`
 - Modify: `src/minigame/WxGameSurface.ts:1-187`
@@ -406,6 +411,7 @@ git commit -m "feat: cache minigame bubble appearance"
 - Modify: `src/minigame/startMiniGame.test.ts` canvas harness only
 
 **Interfaces:**
+
 - Consumes: `BubbleStarPainter` and `directBubbleStarPainter` from Task 1.
 - Consumes: `CachedBubbleStarPainter` from Task 2.
 - Preserves: `MiniGameRenderer.render(context, view)` and `WxGameSurface.render(view)` public signatures.
@@ -527,11 +533,13 @@ git commit -m "feat: use cached bubbles in minigame renderer"
 ### Task 4: Matter Sleeping and State-Change Waking
 
 **Files:**
+
 - Modify: `src/game/BubbleStarEngine.ts:32, 116-470`
 - Modify: `src/game/BubbleStarEngine.test.ts:9-570`
 - Create: `src/game/BubbleStarSleepingMatter.test.ts`
 
 **Interfaces:**
+
 - Preserves: `BubbleStarEnginePort` public API.
 - Adds internally: `type GravityTiltState = -1 | 0 | 1`, `gravityTiltState`, `lastGravityTiltAt`, and `wakeActiveStars()`.
 - Consumes: Matter `Sleeping.set(body, false)`.
@@ -691,11 +699,13 @@ git commit -m "perf: sleep stable bubble bodies"
 ### Task 5: Repeatable Browser A/B Performance Gate
 
 **Files:**
+
 - Create: `scripts/verify-minigame-render-performance.mjs`
 - Create: `scripts/verify-minigame-render-performance.test.mjs`
 - Modify: `package.json:5-29`
 
 **Interfaces:**
+
 - Produces: `parsePerformanceReport(text)` and `assessPerformanceReport(report)`.
 - Produces CLI: `node scripts/verify-minigame-render-performance.mjs --port 9222 --url http://127.0.0.1:5174/`.
 - Report shape: `{ directMs, cachedMs, improvement, cachedMainRadialGradients, bubbles, pixelRatio, cpuRate }`.
@@ -859,10 +869,12 @@ git commit -m "test: add minigame render performance gate"
 ### Task 6: Full Regression and Device Acceptance Handoff
 
 **Files:**
+
 - Verify: every file changed in Tasks 1-5
 - Do not create: upload artifacts, credentials, or committed benchmark screenshots
 
 **Interfaces:**
+
 - Produces: a verified implementation ready for review and a precise WeChat device check.
 
 - [ ] **Step 1: Run all Mini Game tests, including Node tools**

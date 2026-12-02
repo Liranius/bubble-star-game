@@ -60,6 +60,7 @@
 ### Task 1: Difficulty configuration and persistent settings
 
 **Files:**
+
 - Create: `src/game/difficultyConfig.ts`
 - Create: `src/game/difficultyConfig.test.ts`
 - Modify: `src/game/scoreStorage.ts:1-31`
@@ -68,6 +69,7 @@
 - Create: `src/game/soundSettings.test.ts`
 
 **Interfaces:**
+
 - Produces: `DifficultyId`, `DifficultyConfig`, `DIFFICULTIES`, `DIFFICULTY_CYCLE`, `RANKING_TIE_ORDER`, `nextDifficulty(id)`.
 - Produces: `HighScores`, `EMPTY_HIGH_SCORES`, `readHighScores(storage?)`, `writeHighScores(scores, storage?)`, `recordHighScore(scores, difficulty, score)`.
 - Produces: `readMuted(storage?)` and `writeMuted(muted, storage?)`.
@@ -324,6 +326,7 @@ git commit -m "feat: add difficulty and settings storage"
 ### Task 2: Home and local leaderboard
 
 **Files:**
+
 - Modify: `src/components/IntroScreen.tsx:1-18`
 - Modify: `src/components/IntroScreen.test.tsx:1-17`
 - Create: `src/components/LeaderboardScreen.tsx`
@@ -332,6 +335,7 @@ git commit -m "feat: add difficulty and settings storage"
 - Modify: `src/App.test.tsx:1-184`
 
 **Interfaces:**
+
 - Consumes: `DifficultyId`, `DIFFICULTIES`, `nextDifficulty`, `RANKING_TIE_ORDER`, `HighScores`, `readHighScores`, `readMuted`, `writeMuted`.
 - Produces: `IntroScreenProps { difficulty, muted, starting, onCycleDifficulty, onToggleMuted, onOpenLeaderboard, onStart }`.
 - Produces: `LeaderboardScreenProps { highScores, onBack }`.
@@ -432,12 +436,14 @@ git commit -m "feat: add difficulty home and local leaderboard"
 ### Task 3: Configuration-driven controller and casual swap
 
 **Files:**
+
 - Modify: `src/game/BubbleStarGame.ts:30-458`
 - Modify: `src/game/BubbleStarGame.test.ts:1-644`
 - Modify: `src/components/GameCanvas.tsx:1-51`
 - Modify: `src/components/GameCanvas.test.tsx:1-152`
 
 **Interfaces:**
+
 - Consumes: `DifficultyId` and `DIFFICULTIES`.
 - `BubbleStarGameOptions` adds `difficulty: DifficultyId`.
 - Produces: `BubbleStarGame.swapCurrentAndNext(): boolean`.
@@ -538,6 +544,7 @@ git commit -m "feat: configure gameplay difficulty and swapping"
 ### Task 4: Difficulty-aware HUD, SVG controls, and home navigation
 
 **Files:**
+
 - Create: `src/components/SoundIcon.tsx`
 - Modify: `src/components/GameHUD.tsx:1-71`
 - Modify: `src/components/GameHUD.test.tsx:1-33`
@@ -548,6 +555,7 @@ git commit -m "feat: configure gameplay difficulty and swapping"
 - Modify: `src/App.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `DifficultyId`, `DIFFICULTIES`, `GameCanvasHandle`.
 - `GameHUDProps` adds `difficulty`, `onSwap`, and `onRequestHome`; Task 5 adds the sensor status after defining its type.
 - Produces: `SoundIconProps { muted: boolean }`.
@@ -629,6 +637,7 @@ git commit -m "feat: add game navigation and compact controls"
 ### Task 5: Device-motion shake and physical rearrangement
 
 **Files:**
+
 - Create: `src/hooks/useDeviceShake.ts`
 - Create: `src/hooks/useDeviceShake.test.tsx`
 - Modify: `src/game/BubbleStarGame.ts`
@@ -639,6 +648,7 @@ git commit -m "feat: add game navigation and compact controls"
 - Modify: `src/App.test.tsx`
 
 **Interfaces:**
+
 - Produces: `MotionPermissionStatus = 'idle' | 'granted' | 'denied' | 'unsupported'`.
 - Produces: `ShakeDirection = -1 | 1`, `ShakeCommand { direction, strength }`.
 - Produces: `requestDeviceMotionPermission(): Promise<MotionPermissionStatus>`.
@@ -746,6 +756,7 @@ git commit -m "feat: add casual device shake physics"
 ### Task 6: Per-drop combo scoring, feedback, and sound
 
 **Files:**
+
 - Create: `src/game/comboScoring.ts`
 - Create: `src/game/comboScoring.test.ts`
 - Modify: `src/game/effects.ts:1-67`
@@ -756,6 +767,7 @@ git commit -m "feat: add casual device shake physics"
 - Modify: `src/game/BubbleStarGame.test.ts`
 
 **Interfaces:**
+
 - Produces: `ComboScore { count, base, bonus, total }` and `scoreCombo(base, count)`.
 - Produces: `ComboFeedback { x, y, count, bonus, color, bornAt }`, `COMBO_FEEDBACK_LIFETIME_MS = 700`, and `getComboFeedbackProgress(feedback, now): number | null`.
 - Produces: `GameAudio.playCombo(count): void`.
@@ -849,11 +861,13 @@ git commit -m "feat: add per-drop combo rewards"
 ### Task 7: Responsive polish, roadmap status, and release verification
 
 **Files:**
+
 - Modify: `src/styles.css:64-463`
 - Modify: `tests/styles.test.ts:1-57`
 - Modify: `docs/ROADMAP.md`
 
 **Interfaces:**
+
 - Consumes: all component class names established in Tasks 2–6.
 - Produces: phone one-screen CSS, desktop adaptive layout, compact preview badge, and documented roadmap completion.
 

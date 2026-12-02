@@ -24,11 +24,13 @@
 ### Task 1: Fixed-step Matter scheduling
 
 **Files:**
+
 - Modify: `src/game/BubbleStarEngine.ts`
 - Modify: `src/game/BubbleStarEngine.test.ts`
 - Modify: `src/game/tiltGravityMatter.test.ts`
 
 **Interfaces:**
+
 - Consumes: `step(realNow: number)` host-frame timestamps.
 - Produces: internal `PHYSICS_STEP_MS = 1000 / 60`, `MAX_PHYSICS_SUBSTEPS = 2`, and a per-engine accumulator; public engine interfaces remain unchanged.
 
@@ -111,10 +113,12 @@ git commit -m "fix: stabilize dense bubble physics"
 ### Task 2: Coalesce mini-game full-screen renders
 
 **Files:**
+
 - Modify: `src/minigame/MiniGameApp.ts`
 - Modify: `src/minigame/MiniGameApp.test.ts`
 
 **Interfaces:**
+
 - Consumes: synchronous `BubbleStarEngineEvents` and the existing `requestFrame` callback.
 - Produces: one full `render(view)` per animation frame for game-driven changes; `getView()` continues to expose state synchronously.
 
