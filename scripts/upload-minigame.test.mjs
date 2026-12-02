@@ -696,7 +696,7 @@ test('manual upload binds the build and protected upload to the same run', async
   assert.equal(save.with['retention-days'], 1)
   assert.equal(build.outputs.artifact_id, '${{ steps.' + save.id + '.outputs.artifact-id }}')
 
-  const [install, requireId, download, configure, invoke] = upload.steps.slice(-5)
+  const [install, requireId, download, verify, configure, invoke] = upload.steps.slice(-6)
   assert.equal(
     install.run,
     'pnpm --config.node-linker=hoisted install --frozen-lockfile --ignore-scripts',
@@ -710,12 +710,19 @@ test('manual upload binds the build and protected upload to the same run', async
     'merge-multiple': true,
     'digest-mismatch': 'error',
   })
-  assert.equal(configure.env.WECHAT_MINIGAME_APP_ID, '${{ secrets.WECHAT_MINIGAME_APP_ID }}')
-  assert.deepEqual(configure.run.trim().split('\n').slice(-3), [
-    'env -u WECHAT_MINIGAME_APP_ID node scripts/verify-minigame-build.mjs dist/minigame',
-    'pnpm run write:minigame-config',
-    'pnpm run verify:minigame-build',
+  assert.equal(verify.env, undefined)
+  assert.deepEqual(verify.run.trim().split('\n'), [
+    'node scripts/verify-minigame-build.mjs dist/minigame',
+    'node scripts/verify-wechat-compiler.mjs dist/minigame',
   ])
+  assert.equal(configure.env.WECHAT_MINIGAME_APP_ID, '${{ secrets.WECHAT_MINIGAME_APP_ID }}')
+  assert.deepEqual(configure.run.trim().split('\n').slice(-2), [
+    'node scripts/write-minigame-config.mjs dist/minigame',
+    'node scripts/verify-minigame-build.mjs dist/minigame',
+  ])
+  for (const step of upload.steps.slice(upload.steps.indexOf(install) + 1)) {
+    assert.doesNotMatch(step.run ?? '', /\bpnpm\b/)
+  }
   for (const step of upload.steps) {
     assert.equal(step['continue-on-error'], undefined)
     assert.equal(step.if, undefined)
@@ -727,7 +734,7 @@ test('manual upload binds the build and protected upload to the same run', async
 
 test('upload step removes its temporary key on success and SDK failure; invalid builds stop earlier', async () => {
   const { jobs } = await manualWorkflow()
-  const [configure, invoke] = jobs.upload.steps.slice(-2)
+  const [verify, configure, invoke] = jobs.upload.steps.slice(-3)
   const bash =
     process.platform === 'win32'
       ? join(
@@ -788,7 +795,7 @@ test('upload step removes its temporary key on success and SDK failure; invalid 
     const artifact = join(root, 'dist', 'minigame')
     await writeValidProject(artifact, 'touristappid')
     await writeFile(join(artifact, 'unexpected.txt'), 'unexpected')
-    const rejected = runStep(configure.run + '\n' + invoke.run)
+    const rejected = runStep([verify.run, configure.run, invoke.run].join('\n'))
     assert.notEqual(rejected.status, 0)
     assert.match(rejected.stderr, /unexpected mini-game output/)
     assert.doesNotMatch(rejected.stdout, /mock SDK invoked/)

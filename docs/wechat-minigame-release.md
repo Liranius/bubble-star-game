@@ -62,7 +62,7 @@ pnpm run verify:minigame-build
 
 构建任务使用游客 AppID。任务间只传递已校验的 `dist/minigame`，保留一天。上传任务在新运行器上安装锁定依赖，按本次构建返回的 ID 下载产物，严格校验摘要，再校验游客产物、写入并复核目标 AppID。
 
-本地复查微信编译阶段时，在干净的项目副本运行 `pnpm --config.node-linker=hoisted install --frozen-lockfile --ignore-scripts`，再依次运行 `pnpm run build:minigame` 和 `node scripts/verify-wechat-compiler.mjs dist/minigame`。这与 CI 上传使用同一依赖布局，编译校验使用游客账号信息，无需发布凭据。
+本地复查微信编译阶段时，先在干净的项目副本用常规冻结安装运行 `pnpm run build:minigame`，再执行 `pnpm --config.node-linker=hoisted install --frozen-lockfile --ignore-scripts` 和 `node scripts/verify-wechat-compiler.mjs dist/minigame`。安装上传依赖后，直接用 Node 执行配置、校验和上传脚本；此时调用普通 `pnpm run` 会触发依赖检查并恢复默认布局。编译校验使用游客账号信息，无需发布凭据。
 
 仅最后的上传步骤读取私钥，在仓库外的 `$RUNNER_TEMP` 生成随机临时文件，权限为 `0600`。SDK 只收到文件路径。步骤在成功、失败或收到终止信号时清理临时文件。轮换时更新环境级 Secret。本机私钥存放在仅当前用户可读的仓库外目录，由本地 `WECHAT_MINIGAME_PRIVATE_KEY_PATH` 指向该文件。
 
