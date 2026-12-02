@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Optional X.Y.Z version (blank increments the last successful patch)
+        description: Optional X.Y.Z (blank starts at 1.0.1, then increments only the last successful patch)
         required: false
         type: string
       description:
