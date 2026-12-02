@@ -32,14 +32,7 @@ describe('IntroScreen', () => {
   })
 
   it('exposes the starting state', () => {
-    render(
-      <IntroScreen
-        highScore={0}
-        starting
-        onOpenSettings={vi.fn()}
-        onStart={vi.fn()}
-      />,
-    )
+    render(<IntroScreen highScore={0} starting onOpenSettings={vi.fn()} onStart={vi.fn()} />)
 
     expect(screen.getByRole('button', { name: '正在准备…' })).toBeDisabled()
   })

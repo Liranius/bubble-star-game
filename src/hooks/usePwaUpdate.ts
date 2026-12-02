@@ -28,9 +28,7 @@ export function usePwaUpdate(): PwaUpdateState {
 
     let cleanup: () => void = () => undefined
     const updateRequest = new Promise<void>((resolve, reject) => {
-      const serviceWorker = typeof navigator === 'undefined'
-        ? undefined
-        : navigator.serviceWorker
+      const serviceWorker = typeof navigator === 'undefined' ? undefined : navigator.serviceWorker
       if (!serviceWorker) {
         reject(new Error('Service Worker container unavailable'))
         return

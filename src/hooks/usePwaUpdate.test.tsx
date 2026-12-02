@@ -90,12 +90,10 @@ describe('usePwaUpdate', () => {
     })
 
     expect(sw.updateServiceWorker).toHaveBeenCalledWith(true)
-    expect(addEventListener).toHaveBeenCalledWith(
-      'controllerchange',
-      expect.any(Function),
+    expect(addEventListener).toHaveBeenCalledWith('controllerchange', expect.any(Function))
+    expect(addEventListener.mock.invocationCallOrder[0]).toBeLessThan(
+      sw.updateServiceWorker.mock.invocationCallOrder[0],
     )
-    expect(addEventListener.mock.invocationCallOrder[0])
-      .toBeLessThan(sw.updateServiceWorker.mock.invocationCallOrder[0])
     expect(resolved).toBe(false)
 
     await act(async () => {
@@ -132,10 +130,7 @@ describe('usePwaUpdate', () => {
     })
 
     expect(result.current.updateAvailable).toBe(false)
-    expect(consoleError).toHaveBeenCalledWith(
-      'PWA update failed',
-      expect.any(Error),
-    )
+    expect(consoleError).toHaveBeenCalledWith('PWA update failed', expect.any(Error))
     expect(removeEventListener).toHaveBeenCalledOnce()
     expect(clearTimeout).toHaveBeenCalledOnce()
     expect(vi.getTimerCount()).toBe(0)
@@ -172,10 +167,7 @@ describe('usePwaUpdate', () => {
     await act(() => result.current.applyUpdate())
 
     expect(result.current.updateAvailable).toBe(false)
-    expect(consoleError).toHaveBeenCalledWith(
-      'PWA update failed',
-      expect.any(Error),
-    )
+    expect(consoleError).toHaveBeenCalledWith('PWA update failed', expect.any(Error))
     expect(sw.updateServiceWorker).not.toHaveBeenCalled()
   })
 

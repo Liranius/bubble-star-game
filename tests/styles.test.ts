@@ -21,16 +21,15 @@ const findBlock = (source: string, header: RegExp): string => {
   throw new Error(`Unclosed CSS block matching ${header}`)
 }
 
-const rule = (selector: string, source = styles): string => findBlock(
-  source,
-  new RegExp(`(?:^|\\n)\\s*${escapeRegExp(selector)}\\s*\\{`),
-)
+const rule = (selector: string, source = styles): string =>
+  findBlock(source, new RegExp(`(?:^|\\n)\\s*${escapeRegExp(selector)}\\s*\\{`))
 
 const compact = (value: string): string => value.replace(/\s+/g, ' ').trim()
 
-const fallbackBlocks = (): string[] => [
-  ...styles.matchAll(/@supports\s+not\s*\(\s*width\s*:\s*1cqw\s*\)\s*\{/g),
-].map((match) => findBlock(styles.slice(match.index), /^@supports/))
+const fallbackBlocks = (): string[] =>
+  [...styles.matchAll(/@supports\s+not\s*\(\s*width\s*:\s*1cqw\s*\)\s*\{/g)].map((match) =>
+    findBlock(styles.slice(match.index), /^@supports/),
+  )
 
 describe('container-query unit fallback', () => {
   it('binds both fallback rule blocks to the measured game-card width', () => {
@@ -39,10 +38,12 @@ describe('container-query unit fallback', () => {
     const phone = compact(rule('.game-card', fallbacks[1]))
 
     expect(fallbacks).toHaveLength(2)
-    expect(desktop)
-      .toContain('width: min(100%, var(--game-card-fallback-width, var(--bubble-star-game-max-width)))')
-    expect(phone)
-      .toContain('width: min(100%, var(--game-card-fallback-width, var(--bubble-star-game-max-width)))')
+    expect(desktop).toContain(
+      'width: min(100%, var(--game-card-fallback-width, var(--bubble-star-game-max-width)))',
+    )
+    expect(phone).toContain(
+      'width: min(100%, var(--game-card-fallback-width, var(--bubble-star-game-max-width)))',
+    )
     expect(fallbacks.join('\n')).not.toMatch(/\d+(?:\.\d+)?(?:d?vh)/)
     expect(fallbacks.join('\n')).not.toContain('max-block-size')
   })
@@ -54,8 +55,9 @@ describe('pipe preview styling', () => {
     const mouth = compact(rule('.pipe-preview__mouth'))
 
     expect(stem).toContain('top: 0')
-    expect(stem)
-      .toContain('height: calc(var(--pipe-mouth-top) + var(--bubble-star-pipe-stem-extension))')
+    expect(stem).toContain(
+      'height: calc(var(--pipe-mouth-top) + var(--bubble-star-pipe-stem-extension))',
+    )
     expect(stem).toContain('width: var(--bubble-star-pipe-stem-width)')
     expect(mouth).toContain('top: var(--pipe-mouth-top)')
     expect(mouth).toContain('width: var(--bubble-star-pipe-width)')
@@ -70,13 +72,15 @@ describe('pipe preview styling', () => {
     expect(ball).toContain('top: calc(var(--pipe-mouth-bottom) - var(--preview-ball-offset))')
     expect(ball).toContain('width: var(--preview-ball-size)')
     expect(ball).toContain('height: var(--preview-ball-size)')
-    expect(revealing)
-      .toContain('animation: pipe-preview-reveal var(--bubble-star-pipe-reveal-ms) linear both')
+    expect(revealing).toContain(
+      'animation: pipe-preview-reveal var(--bubble-star-pipe-reveal-ms) linear both',
+    )
   })
 
   it('hides the ball while keeping the empty pipe', () => {
-    expect(compact(rule('.pipe-preview--empty .pipe-preview__ball')))
-      .toContain('visibility: hidden')
+    expect(compact(rule('.pipe-preview--empty .pipe-preview__ball'))).toContain(
+      'visibility: hidden',
+    )
   })
 })
 
@@ -93,15 +97,18 @@ describe('responsive interface polish', () => {
   it('keeps one compact settings action and 20px SVG on phones', () => {
     const compactPhone = findBlock(styles, /@media\s*\(\s*max-width\s*:\s*420px\s*\)/)
 
-    expect(compact(rule('.settings-button svg', compactPhone)))
-      .toContain('width: var(--bubble-star-icon-size)')
-    expect(compact(rule('.settings-button svg', compactPhone)))
-      .toContain('height: var(--bubble-star-icon-size)')
+    expect(compact(rule('.settings-button svg', compactPhone))).toContain(
+      'width: var(--bubble-star-icon-size)',
+    )
+    expect(compact(rule('.settings-button svg', compactPhone))).toContain(
+      'height: var(--bubble-star-icon-size)',
+    )
   })
 
   it('styles native setting checkboxes without removing focus visibility', () => {
-    expect(rule('.settings-option input:focus-visible + .settings-option__check'))
-      .toContain('outline')
+    expect(rule('.settings-option input:focus-visible + .settings-option__check')).toContain(
+      'outline',
+    )
     expect(rule('.settings-option__check')).toContain('border')
   })
 
@@ -127,7 +134,6 @@ describe('responsive interface polish', () => {
     expect(playing).toContain('overflow: hidden')
     expect(playing).toContain('--hud-height: calc(var(--safe-top) + var(--bubble-star-hud-height))')
     expect(gameSlot).toContain('container-type: size')
-    expect(mobilePlaying)
-      .toContain('padding-bottom: max(8px, env(safe-area-inset-bottom))')
+    expect(mobilePlaying).toContain('padding-bottom: max(8px, env(safe-area-inset-bottom))')
   })
 })

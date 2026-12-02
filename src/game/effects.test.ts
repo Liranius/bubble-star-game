@@ -17,17 +17,18 @@ describe('bubble star effects', () => {
 
     expect(merge.ring.kind).toBe('merge-ring')
     expect(clear.ring.kind).toBe('clear-ring')
-    expect(merge.particles.every(particle => particle.kind === 'star-shard')).toBe(true)
-    expect(clear.particles.filter(particle => particle.kind === 'star-shard').length)
-      .toBeGreaterThan(merge.particles.length)
+    expect(merge.particles.every((particle) => particle.kind === 'star-shard')).toBe(true)
+    expect(
+      clear.particles.filter((particle) => particle.kind === 'star-shard').length,
+    ).toBeGreaterThan(merge.particles.length)
   })
 
   it('uses explicit white highlight particles for clears', () => {
     const clear = createCollisionEffect('clear', 120, 220, 'coral', 1_000)
-    const highlights = clear.particles.filter(particle => particle.kind === 'highlight')
+    const highlights = clear.particles.filter((particle) => particle.kind === 'highlight')
 
     expect(highlights.length).toBeGreaterThan(0)
-    expect(highlights.every(particle => particle.color === '#ffffff')).toBe(true)
+    expect(highlights.every((particle) => particle.color === '#ffffff')).toBe(true)
   })
 
   it('makes the clear burst ring larger than the merge diffusion ring', () => {

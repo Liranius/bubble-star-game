@@ -24,7 +24,9 @@ const createHarness = () => {
     layout: firstLayout,
     resize: vi.fn(),
   }
-  surface.resize.mockImplementation(() => { surface.layout = resizedLayout })
+  surface.resize.mockImplementation(() => {
+    surface.layout = resizedLayout
+  })
   const app = { setHidden: vi.fn(), resize: vi.fn() }
   return { app, firstLayout, resizedLayout, surface, wxApi }
 }

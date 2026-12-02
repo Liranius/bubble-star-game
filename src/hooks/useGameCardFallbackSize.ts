@@ -42,9 +42,10 @@ export const useGameCardFallbackSize = ({
   cardRef,
 }: UseGameCardFallbackSizeOptions): void => {
   useLayoutEffect(() => {
-    const supportsContainerUnits = typeof CSS !== 'undefined'
-      && typeof CSS.supports === 'function'
-      && CSS.supports('width', '1cqw')
+    const supportsContainerUnits =
+      typeof CSS !== 'undefined' &&
+      typeof CSS.supports === 'function' &&
+      CSS.supports('width', '1cqw')
     if (!enabled || supportsContainerUnits) return
 
     const slot = slotRef.current
@@ -55,16 +56,18 @@ export const useGameCardFallbackSize = ({
       const slotRect = slot.getBoundingClientRect()
       const slotStyle = window.getComputedStyle(slot)
       const cardStyle = window.getComputedStyle(card)
-      const slotWidth = slotRect.width
-        - pixels(slotStyle.borderLeftWidth)
-        - pixels(slotStyle.borderRightWidth)
-        - pixels(slotStyle.paddingLeft)
-        - pixels(slotStyle.paddingRight)
-      const slotHeight = slotRect.height
-        - pixels(slotStyle.borderTopWidth)
-        - pixels(slotStyle.borderBottomWidth)
-        - pixels(slotStyle.paddingTop)
-        - pixels(slotStyle.paddingBottom)
+      const slotWidth =
+        slotRect.width -
+        pixels(slotStyle.borderLeftWidth) -
+        pixels(slotStyle.borderRightWidth) -
+        pixels(slotStyle.paddingLeft) -
+        pixels(slotStyle.paddingRight)
+      const slotHeight =
+        slotRect.height -
+        pixels(slotStyle.borderTopWidth) -
+        pixels(slotStyle.borderBottomWidth) -
+        pixels(slotStyle.paddingTop) -
+        pixels(slotStyle.paddingBottom)
       const width = calculateGameCardFallbackWidth({
         slotWidth,
         slotHeight,

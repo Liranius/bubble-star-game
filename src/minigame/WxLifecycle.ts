@@ -58,15 +58,27 @@ export class WxLifecycle {
   private unregister(): void {
     if (this.hideRegistered) {
       this.hideRegistered = false
-      try { this.wxApi.offHide(this.handleHide) } catch { /* best effort */ }
+      try {
+        this.wxApi.offHide(this.handleHide)
+      } catch {
+        /* best effort */
+      }
     }
     if (this.showRegistered) {
       this.showRegistered = false
-      try { this.wxApi.offShow(this.handleShow) } catch { /* best effort */ }
+      try {
+        this.wxApi.offShow(this.handleShow)
+      } catch {
+        /* best effort */
+      }
     }
     if (this.resizeRegistered) {
       this.resizeRegistered = false
-      try { this.wxApi.offWindowResize?.(this.handleResize) } catch { /* best effort */ }
+      try {
+        this.wxApi.offWindowResize?.(this.handleResize)
+      } catch {
+        /* best effort */
+      }
     }
   }
 

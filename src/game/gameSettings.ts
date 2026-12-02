@@ -55,16 +55,16 @@ export const readGameSettings = (storage?: KeyValueStorage): GameSettings => {
   }
 }
 
-export const writeGameSettings = (
-  settings: GameSettings,
-  storage?: KeyValueStorage,
-): boolean => {
+export const writeGameSettings = (settings: GameSettings, storage?: KeyValueStorage): boolean => {
   if (!storage || !validSettings(settings)) return false
   try {
-    storage.setItem(GAME_SETTINGS_KEY, JSON.stringify({
-      soundEnabled: settings.soundEnabled,
-      showNext: settings.showNext,
-    }))
+    storage.setItem(
+      GAME_SETTINGS_KEY,
+      JSON.stringify({
+        soundEnabled: settings.soundEnabled,
+        showNext: settings.showNext,
+      }),
+    )
     return true
   } catch {
     return false

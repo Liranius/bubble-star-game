@@ -96,10 +96,7 @@ describe('GameCanvas', () => {
     expect(first.onNextStar).not.toHaveBeenCalled()
     expect(first.onGameOver).not.toHaveBeenCalled()
     expect(next.onScore).toHaveBeenCalledWith(7)
-    expect(next.onNextStar).toHaveBeenCalledWith(
-      { color: 'sky', tier: 2 },
-      'generated',
-    )
+    expect(next.onNextStar).toHaveBeenCalledWith({ color: 'sky', tier: 2 }, 'generated')
     expect(next.onGameOver).toHaveBeenCalledOnce()
   })
 
@@ -173,9 +170,7 @@ describe('GameCanvas', () => {
     )
     const options = constructor.mock.calls[0][1] as BubbleStarGameOptions
 
-    view.rerender(
-      <GameCanvas {...props({ ...sharedCallbacks, beforeFirstDrop: nextDrop })} />,
-    )
+    view.rerender(<GameCanvas {...props({ ...sharedCallbacks, beforeFirstDrop: nextDrop })} />)
     await options.beforeFirstDrop?.()
 
     expect(constructor).toHaveBeenCalledOnce()

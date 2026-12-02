@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  STAR_COLORS, STAR_TIERS, getStarName, randomStarKind,
-} from './starConfig'
+import { STAR_COLORS, STAR_TIERS, getStarName, randomStarKind } from './starConfig'
 
 describe('starConfig', () => {
   it('defines five colors and three fixed tiers', () => {
@@ -16,14 +14,35 @@ describe('starConfig', () => {
   })
 
   it.each([
-    [0, 'coral'], [0.199999, 'coral'], [0.2, 'gold'], [0.4, 'mint'],
-    [0.6, 'sky'], [0.8, 'grape'], [0.999999, 'grape'],
+    [0, 'coral'],
+    [0.199999, 'coral'],
+    [0.2, 'gold'],
+    [0.4, 'mint'],
+    [0.6, 'sky'],
+    [0.8, 'grape'],
+    [0.999999, 'grape'],
   ] as const)('maps color random %s to %s', (value, color) => {
-    expect(randomStarKind(() => value, () => 0).color).toBe(color)
+    expect(
+      randomStarKind(
+        () => value,
+        () => 0,
+      ).color,
+    ).toBe(color)
   })
 
-  it.each([[0, 1], [0.599999, 1], [0.6, 2], [0.899999, 2], [0.9, 3], [0.999999, 3]] as const)(
-    'maps tier random %s to tier %s',
-    (value, tier) => expect(randomStarKind(() => 0, () => value).tier).toBe(tier),
+  it.each([
+    [0, 1],
+    [0.599999, 1],
+    [0.6, 2],
+    [0.899999, 2],
+    [0.9, 3],
+    [0.999999, 3],
+  ] as const)('maps tier random %s to tier %s', (value, tier) =>
+    expect(
+      randomStarKind(
+        () => 0,
+        () => value,
+      ).tier,
+    ).toBe(tier),
   )
 })

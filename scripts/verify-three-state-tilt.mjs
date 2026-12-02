@@ -48,7 +48,7 @@ class CdpClient {
     this.socket = socket
     this.nextId = 1
     this.pending = new Map()
-    socket.addEventListener('message', event => {
+    socket.addEventListener('message', (event) => {
       const message = JSON.parse(event.data)
       if (!message.id) return
       const pending = this.pending.get(message.id)
@@ -81,7 +81,7 @@ const connect = async (port) => {
       `Chrome DevTools endpoint is unavailable at 127.0.0.1:${port}: ${error.message}`,
     )
   }
-  const page = pages.find(candidate => candidate.type === 'page')
+  const page = pages.find((candidate) => candidate.type === 'page')
   if (!page?.webSocketDebuggerUrl) throw new Error('Chrome DevTools endpoint has no page target')
 
   const socket = new WebSocket(page.webSocketDebuggerUrl)
@@ -99,7 +99,7 @@ const waitForPage = async (client) => {
       returnByValue: true,
     })
     if (result.result?.value === 'complete') return
-    await new Promise(resolvePromise => setTimeout(resolvePromise, 100))
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 100))
   }
   throw new Error('Timed out waiting for the Vite page to load')
 }
@@ -257,7 +257,9 @@ export const runBrowserVerification = async ({ port, pageUrl }) => {
       returnByValue: true,
     })
     if (evaluated.exceptionDetails) {
-      throw new Error(evaluated.exceptionDetails.exception?.description ?? evaluated.exceptionDetails.text)
+      throw new Error(
+        evaluated.exceptionDetails.exception?.description ?? evaluated.exceptionDetails.text,
+      )
     }
     const report = evaluated.result.value
     const failures = assessTiltReport(report)
@@ -277,8 +279,9 @@ export const runBrowserVerification = async ({ port, pageUrl }) => {
   }
 }
 
-const isMain = process.argv[1]
-  && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()
+const isMain =
+  process.argv[1] &&
+  resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()
 
 if (isMain) {
   try {

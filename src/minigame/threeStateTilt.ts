@@ -1,6 +1,6 @@
-export const MINIGAME_TILT_ENTRY_RADIANS = 12 * Math.PI / 180
-export const MINIGAME_TILT_EXIT_RADIANS = 8 * Math.PI / 180
-export const MINIGAME_TILT_TARGET_RADIANS = 15 * Math.PI / 180
+export const MINIGAME_TILT_ENTRY_RADIANS = (12 * Math.PI) / 180
+export const MINIGAME_TILT_EXIT_RADIANS = (8 * Math.PI) / 180
+export const MINIGAME_TILT_TARGET_RADIANS = (15 * Math.PI) / 180
 export const GRAVITY_FILTER_TIME_CONSTANT_MS = 120
 
 const MIN_VECTOR_LENGTH = 1e-6
@@ -35,9 +35,10 @@ export class ThreeStateTiltMapper {
     if (angleRadians <= -MINIGAME_TILT_ENTRY_RADIANS) next = 'left'
     else if (angleRadians >= MINIGAME_TILT_ENTRY_RADIANS) next = 'right'
     else if (
-      angleRadians >= -MINIGAME_TILT_EXIT_RADIANS
-      && angleRadians <= MINIGAME_TILT_EXIT_RADIANS
-    ) next = 'upright'
+      angleRadians >= -MINIGAME_TILT_EXIT_RADIANS &&
+      angleRadians <= MINIGAME_TILT_EXIT_RADIANS
+    )
+      next = 'upright'
     const changed = next !== this.state
     this.state = next
     return this.result(changed)
@@ -60,9 +61,11 @@ export class GravityAngleFilter {
 
   push(sample: GravitySample, at: number): number | null {
     const values = [sample.x, sample.y, sample.z]
-    if (!Number.isFinite(at) || !values.every(value => (
-      typeof value === 'number' && Number.isFinite(value)
-    ))) return null
+    if (
+      !Number.isFinite(at) ||
+      !values.every((value) => typeof value === 'number' && Number.isFinite(value))
+    )
+      return null
     const x = Number(sample.x)
     const y = Number(sample.y)
     const z = Number(sample.z)

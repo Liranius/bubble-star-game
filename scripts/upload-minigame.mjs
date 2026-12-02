@@ -30,7 +30,7 @@ function installUploadConsoleBoundary() {
         return typeof target === 'function' ? target.apply(this, args) : undefined
       }
       const get = () => proxy
-      const set = value => {
+      const set = (value) => {
         gate.outsideTarget = value
       }
       gate.get = get
@@ -57,14 +57,15 @@ function installUploadConsoleBoundary() {
       const currentDescriptor = Object.getOwnPropertyDescriptor(console, method)
       if (currentDescriptor?.get !== gate.get || currentDescriptor?.set !== gate.set) continue
       const descriptor = gate.originalDescriptor
-      const restoredDescriptor = descriptor && 'value' in descriptor
-        ? { ...descriptor, value: gate.outsideTarget }
-        : {
-            configurable: descriptor?.configurable ?? true,
-            enumerable: descriptor?.enumerable ?? true,
-            writable: true,
-            value: gate.outsideTarget,
-          }
+      const restoredDescriptor =
+        descriptor && 'value' in descriptor
+          ? { ...descriptor, value: gate.outsideTarget }
+          : {
+              configurable: descriptor?.configurable ?? true,
+              enumerable: descriptor?.enumerable ?? true,
+              writable: true,
+              value: gate.outsideTarget,
+            }
       Object.defineProperty(console, method, restoredDescriptor)
     }
     uploadConsoleGates = undefined
@@ -89,11 +90,9 @@ function safeProgressMessage(update) {
     return undefined
   }
   const percent = text.match(/(?:^|[^0-9])((?:100|[0-9]{1,2})(?:\.[0-9]+)?%)(?![0-9])/)?.[1]
-  const files = SAFE_PROGRESS_FILES.filter(file => text.includes(file))
+  const files = SAFE_PROGRESS_FILES.filter((file) => text.includes(file))
   const details = [...(percent ? [percent] : []), ...files]
-  return details.length > 0
-    ? `WeChat Mini Game upload progress: ${details.join(', ')}`
-    : undefined
+  return details.length > 0 ? `WeChat Mini Game upload progress: ${details.join(', ')}` : undefined
 }
 
 function writeSafeProgress(logger, update) {
@@ -201,26 +200,25 @@ export async function uploadMiniGame({ ci, env, projectPath, logger = console })
     throw new SafeUploadError('WeChat Mini Game project initialization failed')
   }
   try {
-    return await withControlledUploadLogs(() => ci.upload({
-      project,
-      version: options.version,
-      desc: options.description,
-      robot: options.robot,
-      setting: {
-        es6: true,
-        minify: true,
-      },
-      onProgressUpdate: update => writeSafeProgress(logger, update),
-    }))
+    return await withControlledUploadLogs(() =>
+      ci.upload({
+        project,
+        version: options.version,
+        desc: options.description,
+        robot: options.robot,
+        setting: {
+          es6: true,
+          minify: true,
+        },
+        onProgressUpdate: (update) => writeSafeProgress(logger, update),
+      }),
+    )
   } catch {
     throw new SafeUploadError('WeChat Mini Game upload failed')
   }
 }
 
-if (
-  process.argv[1]
-  && import.meta.url === pathToFileURL(resolve(process.argv[1])).href
-) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     validateUploadOptions(process.env)
     const importedCi = await import('miniprogram-ci')
@@ -232,7 +230,9 @@ if (
     })
     console.log('uploaded WeChat Mini Game development build')
   } catch (error) {
-    console.error(error instanceof SafeUploadError ? error.message : 'WeChat Mini Game upload failed')
+    console.error(
+      error instanceof SafeUploadError ? error.message : 'WeChat Mini Game upload failed',
+    )
     process.exitCode = 1
   }
 }

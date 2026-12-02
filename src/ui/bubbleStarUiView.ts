@@ -24,9 +24,7 @@ export type BubbleStarUiView = BubbleStarUiViewInput & {
   displayedScore: number
 }
 
-export const createBubbleStarUiView = (
-  input: BubbleStarUiViewInput,
-): BubbleStarUiView => ({
+export const createBubbleStarUiView = (input: BubbleStarUiViewInput): BubbleStarUiView => ({
   ...input,
   displayedScore: input.scoreDisplayMode === 'high' ? input.highScore : input.score,
 })

@@ -2,9 +2,8 @@ import type { KeyValueStorage } from '../platform/keyValueStorage'
 
 export const HIGH_SCORE_KEY = 'bubble-star:high-score:v3'
 
-const validScore = (value: unknown): value is number => (
+const validScore = (value: unknown): value is number =>
   Number.isSafeInteger(value) && Number(value) >= 0
-)
 
 export const readHighScore = (storage?: KeyValueStorage): number => {
   if (!storage) return 0
@@ -18,10 +17,7 @@ export const readHighScore = (storage?: KeyValueStorage): number => {
   }
 }
 
-export const writeHighScore = (
-  score: number,
-  storage?: KeyValueStorage,
-): boolean => {
+export const writeHighScore = (score: number, storage?: KeyValueStorage): boolean => {
   if (!storage || !validScore(score)) return false
   try {
     storage.setItem(HIGH_SCORE_KEY, String(score))
@@ -31,6 +27,5 @@ export const writeHighScore = (
   }
 }
 
-export const recordHighScore = (current: number, candidate: number): number => (
+export const recordHighScore = (current: number, candidate: number): number =>
   validScore(candidate) && candidate > current ? candidate : current
-)

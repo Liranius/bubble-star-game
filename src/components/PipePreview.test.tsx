@@ -1,10 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useLayoutEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  PIPE_PREVIEW_DIAMETERS,
-  PipePreview,
-} from './PipePreview'
+import { PIPE_PREVIEW_DIAMETERS, PipePreview } from './PipePreview'
 import { getStarTier } from '../game/starConfig'
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
@@ -14,10 +11,16 @@ const changeableMediaQuery = (initialMatches: boolean) => {
   let onchange: ((this: MediaQueryList, event: MediaQueryListEvent) => void) | null = null
   const listeners = new Set<(event: MediaQueryListEvent) => void>()
   const query = {
-    get matches() { return matches },
+    get matches() {
+      return matches
+    },
     media: REDUCED_MOTION_QUERY,
-    get onchange() { return onchange },
-    set onchange(listener) { onchange = listener },
+    get onchange() {
+      return onchange
+    },
+    set onchange(listener) {
+      onchange = listener
+    },
     addListener(listener: (event: MediaQueryListEvent) => void) {
       listeners.add(listener)
     },
@@ -32,7 +35,7 @@ const changeableMediaQuery = (initialMatches: boolean) => {
     },
     dispatchEvent(event: Event) {
       const changeEvent = event as MediaQueryListEvent
-      listeners.forEach(listener => listener(changeEvent))
+      listeners.forEach((listener) => listener(changeEvent))
       onchange?.call(query as MediaQueryList, changeEvent)
       return !event.defaultPrevented
     },
@@ -67,13 +70,8 @@ describe('PipePreview', () => {
 
     function RevealCommitProbe({ revealId }: { revealId: number }) {
       useLayoutEffect(() => {
-        const ball = document.querySelector<HTMLElement>(
-          `[data-reveal-id="${revealId}"]`,
-        )
-        onLayout(
-          revealId,
-          ball?.classList.contains('pipe-preview__ball--revealing') ?? false,
-        )
+        const ball = document.querySelector<HTMLElement>(`[data-reveal-id="${revealId}"]`)
+        onLayout(revealId, ball?.classList.contains('pipe-preview__ball--revealing') ?? false)
       }, [revealId])
 
       return (
@@ -107,23 +105,16 @@ describe('PipePreview', () => {
     'maps tier %s to gameplay diameter %spx and offset %spx',
     (tier, diameter, offset) => {
       const view = render(
-        <PipePreview
-          nextStar={{ color: 'grape', tier }}
-          showNext
-          revealId={0}
-          onSwap={vi.fn()}
-        />,
+        <PipePreview nextStar={{ color: 'grape', tier }} showNext revealId={0} onSwap={vi.fn()} />,
       )
       const ball = view.container.querySelector('.pipe-preview__ball')
 
-      expect(PIPE_PREVIEW_DIAMETERS[tier])
-        .toBe(getStarTier(tier).radius * 2)
+      expect(PIPE_PREVIEW_DIAMETERS[tier]).toBe(getStarTier(tier).radius * 2)
       expect(ball).toHaveStyle({
         '--preview-ball-size': `${diameter}px`,
         '--preview-ball-offset': `${offset}px`,
       })
-      expect(screen.queryByText(/葡萄紫|一阶|二阶|三阶|下一个/))
-        .not.toBeInTheDocument()
+      expect(screen.queryByText(/葡萄紫|一阶|二阶|三阶|下一个/)).not.toBeInTheDocument()
     },
   )
 
@@ -139,7 +130,10 @@ describe('PipePreview', () => {
 
     expect(view.container.querySelector('.pipe-preview__stem')).toBeInTheDocument()
     expect(view.container.querySelector('.pipe-preview__mouth')).toBeInTheDocument()
-    expect(view.container.querySelector('.pipe-preview__ball')).toHaveAttribute('aria-hidden', 'true')
+    expect(view.container.querySelector('.pipe-preview__ball')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
     expect(screen.queryByRole('button', { name: /交换/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/葡萄紫|三阶|已隐藏/)).not.toBeInTheDocument()
   })
@@ -147,57 +141,42 @@ describe('PipePreview', () => {
   it('offers one accessible swap hit target when preview is enabled', () => {
     const onSwap = vi.fn()
     render(
-      <PipePreview
-        nextStar={{ color: 'sky', tier: 2 }}
-        showNext
-        revealId={0}
-        onSwap={onSwap}
-      />,
+      <PipePreview nextStar={{ color: 'sky', tier: 2 }} showNext revealId={0} onSwap={onSwap} />,
     )
 
-    fireEvent.click(screen.getByRole('button', {
-      name: '交换当前星星与待命星星：湖蓝 · 二阶',
-    }))
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: '交换当前星星与待命星星：湖蓝 · 二阶',
+      }),
+    )
     expect(onSwap).toHaveBeenCalledOnce()
   })
 
   it('stops an active reveal before swapping in a replacement star', () => {
     const onSwap = vi.fn()
     const view = render(
-      <PipePreview
-        nextStar={{ color: 'sky', tier: 2 }}
-        showNext
-        revealId={1}
-        onSwap={onSwap}
-      />,
+      <PipePreview nextStar={{ color: 'sky', tier: 2 }} showNext revealId={1} onSwap={onSwap} />,
     )
     view.rerender(
-      <PipePreview
-        nextStar={{ color: 'sky', tier: 2 }}
-        showNext
-        revealId={2}
-        onSwap={onSwap}
-      />,
+      <PipePreview nextStar={{ color: 'sky', tier: 2 }} showNext revealId={2} onSwap={onSwap} />,
     )
-    expect(view.container.querySelector('.pipe-preview__ball'))
-      .toHaveClass('pipe-preview__ball--revealing')
+    expect(view.container.querySelector('.pipe-preview__ball')).toHaveClass(
+      'pipe-preview__ball--revealing',
+    )
 
     fireEvent.click(screen.getByRole('button', { name: /交换当前星星与待命星星/ }))
 
     expect(onSwap).toHaveBeenCalledOnce()
-    expect(view.container.querySelector('.pipe-preview__ball'))
-      .not.toHaveClass('pipe-preview__ball--revealing')
+    expect(view.container.querySelector('.pipe-preview__ball')).not.toHaveClass(
+      'pipe-preview__ball--revealing',
+    )
 
     view.rerender(
-      <PipePreview
-        nextStar={{ color: 'grape', tier: 3 }}
-        showNext
-        revealId={2}
-        onSwap={onSwap}
-      />,
+      <PipePreview nextStar={{ color: 'grape', tier: 3 }} showNext revealId={2} onSwap={onSwap} />,
     )
-    expect(view.container.querySelector('.pipe-preview__ball'))
-      .not.toHaveClass('pipe-preview__ball--revealing')
+    expect(view.container.querySelector('.pipe-preview__ball')).not.toHaveClass(
+      'pipe-preview__ball--revealing',
+    )
   })
 
   it('animates a new visible reveal id, but not a swap or re-enable', () => {
@@ -208,36 +187,40 @@ describe('PipePreview', () => {
       onSwap: vi.fn(),
     }
     const view = render(<PipePreview {...props} />)
-    expect(view.container.querySelector('.pipe-preview__ball'))
-      .not.toHaveClass('pipe-preview__ball--revealing')
+    expect(view.container.querySelector('.pipe-preview__ball')).not.toHaveClass(
+      'pipe-preview__ball--revealing',
+    )
 
     view.rerender(<PipePreview {...props} revealId={2} />)
-    expect(view.container.querySelector('.pipe-preview__ball'))
-      .toHaveClass('pipe-preview__ball--revealing')
+    expect(view.container.querySelector('.pipe-preview__ball')).toHaveClass(
+      'pipe-preview__ball--revealing',
+    )
 
     const ball = view.container.querySelector('.pipe-preview__ball')!
-    fireEvent(ball, new Event('webkitAnimationEnd', {
-      bubbles: true,
-    }))
-    view.rerender(
-      <PipePreview
-        {...props}
-        nextStar={{ color: 'grape', tier: 3 }}
-        revealId={2}
-      />,
+    fireEvent(
+      ball,
+      new Event('webkitAnimationEnd', {
+        bubbles: true,
+      }),
     )
-    expect(view.container.querySelector('.pipe-preview__ball'))
-      .not.toHaveClass('pipe-preview__ball--revealing')
+    view.rerender(<PipePreview {...props} nextStar={{ color: 'grape', tier: 3 }} revealId={2} />)
+    expect(view.container.querySelector('.pipe-preview__ball')).not.toHaveClass(
+      'pipe-preview__ball--revealing',
+    )
 
     view.rerender(<PipePreview {...props} showNext={false} revealId={3} />)
     view.rerender(<PipePreview {...props} showNext revealId={3} />)
-    expect(view.container.querySelector('.pipe-preview__ball'))
-      .not.toHaveClass('pipe-preview__ball--revealing')
+    expect(view.container.querySelector('.pipe-preview__ball')).not.toHaveClass(
+      'pipe-preview__ball--revealing',
+    )
   })
 
   it('tracks runtime reduced motion without replaying the same reveal', () => {
     const mediaQuery = changeableMediaQuery(true)
-    vi.stubGlobal('matchMedia', vi.fn(() => mediaQuery))
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => mediaQuery),
+    )
     const props = {
       nextStar: { color: 'sky', tier: 2 } as const,
       showNext: true,
@@ -247,24 +230,29 @@ describe('PipePreview', () => {
     const view = render(<PipePreview {...props} />)
 
     view.rerender(<PipePreview {...props} revealId={2} />)
-    expect(view.container.querySelector('.pipe-preview__ball'))
-      .not.toHaveClass('pipe-preview__ball--revealing')
+    expect(view.container.querySelector('.pipe-preview__ball')).not.toHaveClass(
+      'pipe-preview__ball--revealing',
+    )
 
     act(() => mediaQuery.setMatches(false))
-    expect(view.container.querySelector('.pipe-preview__ball'))
-      .not.toHaveClass('pipe-preview__ball--revealing')
+    expect(view.container.querySelector('.pipe-preview__ball')).not.toHaveClass(
+      'pipe-preview__ball--revealing',
+    )
 
     view.rerender(<PipePreview {...props} revealId={3} />)
-    expect(view.container.querySelector('.pipe-preview__ball'))
-      .toHaveClass('pipe-preview__ball--revealing')
+    expect(view.container.querySelector('.pipe-preview__ball')).toHaveClass(
+      'pipe-preview__ball--revealing',
+    )
 
     act(() => mediaQuery.setMatches(true))
-    expect(view.container.querySelector('.pipe-preview__ball'))
-      .not.toHaveClass('pipe-preview__ball--revealing')
+    expect(view.container.querySelector('.pipe-preview__ball')).not.toHaveClass(
+      'pipe-preview__ball--revealing',
+    )
 
     act(() => mediaQuery.setMatches(false))
-    expect(view.container.querySelector('.pipe-preview__ball'))
-      .not.toHaveClass('pipe-preview__ball--revealing')
+    expect(view.container.querySelector('.pipe-preview__ball')).not.toHaveClass(
+      'pipe-preview__ball--revealing',
+    )
     expect(mediaQuery.listenerCount()).toBe(1)
 
     view.unmount()

@@ -58,16 +58,16 @@ describe('settings icon Canvas path', () => {
     const context = createContext()
     const rect = { x: 0, y: 0, width: 24, height: 24 }
 
-    expect(() => traceSvgPath(context, rect, 'M0 0 C1 1 2 2 3 3'))
-      .toThrow(/Unsupported SVG path command: C/)
+    expect(() => traceSvgPath(context, rect, 'M0 0 C1 1 2 2 3 3')).toThrow(
+      /Unsupported SVG path command: C/,
+    )
   })
 
   it('rejects invalid SVG arc flags', () => {
     const context = createContext()
     const rect = { x: 0, y: 0, width: 24, height: 24 }
 
-    expect(() => traceSvgPath(context, rect, 'M0 0 A1 1 0 2 0 3 3'))
-      .toThrow(/arc flag/)
+    expect(() => traceSvgPath(context, rect, 'M0 0 A1 1 0 2 0 3 3')).toThrow(/arc flag/)
 
     expect(() => traceSettingsIconPath(context, rect)).not.toThrow()
     expect(context.moveTo).toHaveBeenCalledWith(12, 3.5)

@@ -1,11 +1,4 @@
-import {
-  lstat,
-  mkdir,
-  readFile,
-  rename,
-  rm,
-  writeFile,
-} from 'node:fs/promises'
+import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -62,10 +55,14 @@ export async function writeMiniGameConfig(
   const game = JSON.parse(gameSource)
   const projectTemplate = JSON.parse(projectSource)
   const gameOutput = `${JSON.stringify(game, null, 2)}\n`
-  const projectOutput = `${JSON.stringify({
-    appid: selected,
-    ...projectTemplate,
-  }, null, 2)}\n`
+  const projectOutput = `${JSON.stringify(
+    {
+      appid: selected,
+      ...projectTemplate,
+    },
+    null,
+    2,
+  )}\n`
   const root = resolve(outputRoot)
 
   await assertWritableDirectory(root, fileSystem)
@@ -87,9 +84,11 @@ export async function writeMiniGameConfig(
   }
   let transactionComplete = false
   try {
-    await Promise.all(targets.map(target => (
-      fileSystem.writeFile(target.temporary, target.content, { flag: 'wx' })
-    )))
+    await Promise.all(
+      targets.map((target) =>
+        fileSystem.writeFile(target.temporary, target.content, { flag: 'wx' }),
+      ),
+    )
     try {
       for (const target of targets) {
         if (target.existed) {
@@ -131,29 +130,26 @@ export async function writeMiniGameConfig(
       throw transactionError
     }
   } finally {
-    await Promise.all(targets.flatMap(target => {
-      const cleanup = [fileSystem.rm(target.temporary, { force: true })]
-      if (transactionComplete || !target.backedUp) {
-        cleanup.push(fileSystem.rm(target.backup, { force: true }))
-      }
-      return cleanup
-    }))
+    await Promise.all(
+      targets.flatMap((target) => {
+        const cleanup = [fileSystem.rm(target.temporary, { force: true })]
+        if (transactionComplete || !target.backedUp) {
+          cleanup.push(fileSystem.rm(target.backup, { force: true }))
+        }
+        return cleanup
+      }),
+    )
   }
 
   return { appid: selected }
 }
 
-if (
-  process.argv[1]
-  && import.meta.url === pathToFileURL(resolve(process.argv[1])).href
-) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const result = await writeMiniGameConfig(process.argv[2] ?? 'dist/minigame', {
       appid: process.env.WECHAT_MINIGAME_APP_ID,
     })
-    const target = result.appid === 'touristappid'
-      ? 'touristappid'
-      : 'configured AppID'
+    const target = result.appid === 'touristappid' ? 'touristappid' : 'configured AppID'
     console.log(`wrote WeChat Mini Game config for ${target}`)
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))

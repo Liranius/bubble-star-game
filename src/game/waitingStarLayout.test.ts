@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  DEFAULT_WAITING_STAR_Y,
-  getWaitingStarY,
-} from './waitingStarLayout'
+import { DEFAULT_WAITING_STAR_Y, getWaitingStarY } from './waitingStarLayout'
 
 describe('getWaitingStarY', () => {
   it.each([

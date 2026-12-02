@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const parsePerformanceReport = text => {
+export const parsePerformanceReport = (text) => {
   const report = JSON.parse(text)
   if (!report || typeof report !== 'object' || Array.isArray(report)) {
     throw new Error('Performance report must be a JSON object')
@@ -9,19 +9,20 @@ export const parsePerformanceReport = text => {
   return report
 }
 
-export const assessPerformanceReport = report => {
+export const assessPerformanceReport = (report) => {
   const failures = []
   if (!(report.improvement >= 0.4)) failures.push('cached total time did not improve by 40%')
   if (report.cachedMainRadialGradients !== 0) {
     failures.push(`cached main radial gradient count was ${report.cachedMainRadialGradients}`)
   }
   if (report.bubbles !== 60) failures.push(`benchmark did not render 60 bubbles: ${report.bubbles}`)
-  if (report.pixelRatio !== 3) failures.push(`benchmark did not use pixel ratio 3: ${report.pixelRatio}`)
+  if (report.pixelRatio !== 3)
+    failures.push(`benchmark did not use pixel ratio 3: ${report.pixelRatio}`)
   if (report.cpuRate !== 8) failures.push(`benchmark did not use CPU rate 8: ${report.cpuRate}`)
   return failures
 }
 
-export const parseArguments = argv => {
+export const parseArguments = (argv) => {
   const portIndex = argv.indexOf('--port')
   const port = portIndex >= 0 ? Number(argv[portIndex + 1]) : 9222
   if (!Number.isInteger(port) || port < 1 || port > 65_535) {
@@ -41,7 +42,7 @@ export class CdpClient {
     this.nextId = 1
     this.pending = new Map()
     this.failure = null
-    socket.addEventListener('message', event => {
+    socket.addEventListener('message', (event) => {
       const message = JSON.parse(event.data)
       if (!Number.isInteger(message.id)) return
       const pending = this.pending.get(message.id)
@@ -51,7 +52,7 @@ export class CdpClient {
       if (message.error) pending.reject(new Error(message.error.message))
       else pending.resolve(message.result)
     })
-    const rejectPending = reason => {
+    const rejectPending = (reason) => {
       if (this.failure) return
       this.failure = new Error(reason)
       for (const pending of this.pending.values()) {
@@ -87,11 +88,7 @@ export class CdpClient {
 
 export const connect = async (
   port,
-  {
-    fetchImpl = fetch,
-    WebSocketImpl = WebSocket,
-    openTimeoutMs = 5_000,
-  } = {},
+  { fetchImpl = fetch, WebSocketImpl = WebSocket, openTimeoutMs = 5_000 } = {},
 ) => {
   let targets
   try {
@@ -106,7 +103,7 @@ export const connect = async (
     )
   }
 
-  const page = targets.find(target => target.type === 'page')
+  const page = targets.find((target) => target.type === 'page')
   if (!page?.webSocketDebuggerUrl) {
     throw new Error('Chrome DevTools endpoint has no page target')
   }
@@ -117,13 +114,17 @@ export const connect = async (
       () => finish(new Error('Timed out opening CDP WebSocket')),
       openTimeoutMs,
     )
-    const finish = error => {
+    const finish = (error) => {
       clearTimeout(timeout)
       socket.removeEventListener('open', handleOpen)
       socket.removeEventListener('error', handleError)
       socket.removeEventListener('close', handleClose)
       if (error) {
-        try { socket.close() } catch { /* best effort */ }
+        try {
+          socket.close()
+        } catch {
+          /* best effort */
+        }
         reject(error)
       } else resolvePromise()
     }
@@ -150,7 +151,7 @@ export const waitForPage = async (client, pageUrl) => {
     } catch {
       // Navigation can replace the execution context between polling attempts.
     }
-    await new Promise(resolvePromise => setTimeout(resolvePromise, 100))
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 100))
   }
   throw new Error(`Timed out waiting for ${expectedUrl} to load`)
 }
@@ -281,10 +282,7 @@ const browserExpression = String.raw`
 })()
 `
 
-export const runBrowserBenchmark = async (
-  { port, pageUrl },
-  connectToBrowser = connect,
-) => {
+export const runBrowserBenchmark = async ({ port, pageUrl }, connectToBrowser = connect) => {
   const { client, socket } = await connectToBrowser(port)
   let cpuThrottled = false
   try {
@@ -317,8 +315,9 @@ export const runBrowserBenchmark = async (
   }
 }
 
-const isMain = process.argv[1]
-  && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()
+const isMain =
+  process.argv[1] &&
+  resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()
 
 if (isMain) {
   try {

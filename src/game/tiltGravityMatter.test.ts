@@ -16,12 +16,12 @@ const createDenseStack = () => {
   const bodies = Array.from({ length: 42 }, (_, index) => {
     const row = Math.floor(index / 7)
     const column = index % 7
-    return Bodies.circle(
-      43.5 + column * 55.5,
-      604 - row * 50,
-      24,
-      { density: 0.0016, friction: 0.24, frictionAir: 0.008, restitution: 0.12 },
-    )
+    return Bodies.circle(43.5 + column * 55.5, 604 - row * 50, 24, {
+      density: 0.0016,
+      friction: 0.24,
+      frictionAir: 0.008,
+      restitution: 0.12,
+    })
   })
   World.add(engine.world, bodies)
   return { engine, bodies }

@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import {
-  GravityAngleFilter,
-  ThreeStateTiltMapper,
-} from './threeStateTilt'
+import { GravityAngleFilter, ThreeStateTiltMapper } from './threeStateTilt'
 
-const radians = (degrees: number) => degrees * Math.PI / 180
+const radians = (degrees: number) => (degrees * Math.PI) / 180
 
 describe('ThreeStateTiltMapper', () => {
   it.each([

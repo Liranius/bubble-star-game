@@ -4,10 +4,7 @@ import { drawBubbleStar, drawBubbleStarEntity, drawBubbleStarGlow } from './star
 
 export interface BubbleStarPainter {
   readonly drawsCompleteStarsInOnePass?: boolean
-  drawBoardStars?(
-    context: Canvas2D,
-    stars: readonly BubbleStarRenderItem[],
-  ): void
+  drawBoardStars?(context: Canvas2D, stars: readonly BubbleStarRenderItem[]): void
   drawGlow(
     context: Canvas2D,
     x: number,

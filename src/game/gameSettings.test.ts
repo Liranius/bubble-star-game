@@ -12,8 +12,10 @@ type TestStorage = Pick<Storage, 'getItem' | 'setItem'>
 const memoryStorage = (seed: Record<string, string> = {}): TestStorage => {
   const values = new Map(Object.entries(seed))
   return {
-    getItem: key => values.get(key) ?? null,
-    setItem: (key, value) => { values.set(key, value) },
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => {
+      values.set(key, value)
+    },
   }
 }
 
@@ -43,10 +45,11 @@ describe('gameSettings', () => {
 
   it('returns migrated settings when persisting the v2 value throws', () => {
     const storage: TestStorage = {
-      getItem: key => key === LEGACY_SOUND_SETTINGS_KEY
-        ? JSON.stringify({ muted: true })
-        : null,
-      setItem: () => { throw new Error('storage unavailable') },
+      getItem: (key) =>
+        key === LEGACY_SOUND_SETTINGS_KEY ? JSON.stringify({ muted: true }) : null,
+      setItem: () => {
+        throw new Error('storage unavailable')
+      },
     }
 
     expect(readGameSettings(storage)).toEqual({ soundEnabled: false, showNext: true })
@@ -54,7 +57,7 @@ describe('gameSettings', () => {
 
   it.each(['{bad json', JSON.stringify({ soundEnabled: true })])(
     'rejects partial or malformed current settings: %s',
-    current => {
+    (current) => {
       const storage = memoryStorage({
         [GAME_SETTINGS_KEY]: current,
         [LEGACY_SOUND_SETTINGS_KEY]: JSON.stringify({ muted: true }),

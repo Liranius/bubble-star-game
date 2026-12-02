@@ -64,9 +64,7 @@ button:focus-visible {
   display: grid;
   min-height: 100vh;
   place-items: center;
-  padding:
-    max(clamp(10px, 3vh, 24px), env(safe-area-inset-top))
-    clamp(12px, 5vw, 20px)
+  padding: max(clamp(10px, 3vh, 24px), env(safe-area-inset-top)) clamp(12px, 5vw, 20px)
     max(clamp(10px, 3vh, 24px), env(safe-area-inset-bottom));
 }
 
@@ -314,8 +312,19 @@ button:focus-visible {
   position: absolute;
   inset: 16%;
   background: var(--star-fill);
-  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 94%, 50% 72%, 21% 94%, 32% 57%, 2% 35%, 39% 35%);
-  content: "";
+  clip-path: polygon(
+    50% 0%,
+    61% 35%,
+    98% 35%,
+    68% 57%,
+    79% 94%,
+    50% 72%,
+    21% 94%,
+    32% 57%,
+    2% 35%,
+    39% 35%
+  );
+  content: '';
   filter: drop-shadow(0 2px 1px var(--star-accent));
 }
 
@@ -403,7 +412,9 @@ button:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .item-reward-overlay { display: none; }
+  .item-reward-overlay {
+    display: none;
+  }
 }
 
 .hud-merge-button:disabled {
@@ -431,7 +442,7 @@ button:focus-visible {
   box-shadow: 0 2px 0 #82b6aa;
 }
 
-.hud-merge-button[aria-pressed="true"] .hud-merge-button__face {
+.hud-merge-button[aria-pressed='true'] .hud-merge-button__face {
   background: #65d6a4;
   outline: 3px solid var(--bubble-star-primary);
   outline-offset: 2px;
@@ -711,7 +722,7 @@ button:focus-visible {
   height: 12px;
   border: solid var(--bubble-star-paper);
   border-width: 0 3px 3px 0;
-  content: "";
+  content: '';
   transform: translateY(-1px) rotate(45deg);
 }
 
