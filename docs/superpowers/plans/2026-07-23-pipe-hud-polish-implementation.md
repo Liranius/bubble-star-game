@@ -30,6 +30,7 @@
 ### Task 1: Add next-star update reasons to the controller bridge
 
 **Files:**
+
 - Modify: `src/game/BubbleStarGame.ts`
 - Modify: `src/game/BubbleStarGame.test.ts`
 - Modify: `src/components/GameCanvas.tsx`
@@ -37,6 +38,7 @@
 - Modify: `src/App.test.tsx`
 
 **Interfaces:**
+
 - Produces: `export type NextStarUpdateReason = 'initial' | 'generated' | 'swapped'`
 - Produces: `BubbleStarGameOptions.onNextStar(star: StarKind, reason: NextStarUpdateReason): void`
 - Produces: `GameCanvasProps.onNextStar(star: StarKind, reason: NextStarUpdateReason): void`
@@ -193,6 +195,7 @@ git commit -m "feat: label next star update reasons"
 ### Task 2: Build the pipe preview and simplify `GameHUD`
 
 **Files:**
+
 - Create: `src/components/PipePreview.tsx`
 - Create: `src/components/PipePreview.test.tsx`
 - Modify: `src/components/GameHUD.tsx`
@@ -203,6 +206,7 @@ git commit -m "feat: label next star update reasons"
 - Modify: `src/styles.css`
 
 **Interfaces:**
+
 - Consumes: `StarKind`
 - Produces: `PipePreviewProps`
 - Produces: `PIPE_PREVIEW_DIAMETERS: Record<StarTier, number>`
@@ -652,12 +656,14 @@ git commit -m "feat: replace next card with pipe preview"
 ### Task 3: Trigger reveal animation only for initial and generated stars
 
 **Files:**
+
 - Modify: `src/App.tsx`
 - Modify: `src/App.test.tsx`
 - Modify: `src/components/PipePreview.tsx`
 - Modify: `src/components/PipePreview.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `NextStarUpdateReason` from Task 1
 - Consumes: `GameHUDProps.nextRevealId` from Task 2
 - Produces: monotonically increasing `nextRevealId`
@@ -871,12 +877,14 @@ git commit -m "feat: control pipe reveal animation sources"
 ### Task 4: Restructure the responsive layout to the physical top edge
 
 **Files:**
+
 - Modify: `index.html`
 - Modify: `src/indexMetadata.test.ts`
 - Create: `src/styles.test.ts`
 - Modify: `src/styles.css`
 
 **Interfaces:**
+
 - Produces CSS variables:
   - `--safe-top`
   - `--pipe-mouth-top`
@@ -1060,12 +1068,14 @@ git commit -m "feat: align pipe hud to physical screen edge"
 ### Task 5: Keep every waiting star above the danger line
 
 **Files:**
+
 - Create: `src/game/waitingStarLayout.ts`
 - Create: `src/game/waitingStarLayout.test.ts`
 - Modify: `src/game/BubbleStarGame.ts`
 - Modify: `src/game/BubbleStarGame.test.ts`
 
 **Interfaces:**
+
 - Produces: `getWaitingStarY(radius: number, dangerLineY?: number): number`
 - Produces constants:
   - `DEFAULT_WAITING_STAR_Y = 70`
@@ -1246,10 +1256,12 @@ git commit -m "fix: keep waiting stars above danger line"
 ### Task 6: Final regression and browser acceptance
 
 **Files:**
+
 - Modify only if verification exposes a defect in an already scoped file.
 - Do not commit generated `dist`, screenshots, Chrome profiles, or `.superpowers` browser artifacts.
 
 **Interfaces:**
+
 - Verifies the complete behavior from Tasks 1–5.
 
 - [ ] **Step 1: Run the complete automated suite**
@@ -1292,13 +1304,13 @@ Expected: Vite reports `http://127.0.0.1:5173/`. Keep the process alive for brow
 
 Use Chromium device emulation and inspect:
 
-| Viewport | DPR |
-| --- | ---: |
-| 390×844 | 3 |
-| 393×852 | 3 |
-| 412×915 | 2.625 |
-| 768×1024 | 2 |
-| 1440×900 | 1 |
+| Viewport |   DPR |
+| -------- | ----: |
+| 390×844  |     3 |
+| 393×852  |     3 |
+| 412×915  | 2.625 |
+| 768×1024 |     2 |
+| 1440×900 |     1 |
 
 At each viewport verify:
 

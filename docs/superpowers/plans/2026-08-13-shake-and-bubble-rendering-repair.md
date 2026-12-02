@@ -27,12 +27,14 @@
 ### Task 1: Shared time-window shake detector
 
 **Files:**
+
 - Modify: `src/game/shakeDetection.ts`
 - Modify: `src/game/shakeDetection.test.ts`
 - Modify: `src/hooks/useDeviceShake.test.tsx`
 - Modify: `src/minigame/WxShakeInput.test.ts`
 
 **Interfaces:**
+
 - Consumes: existing `ShakeSample { accelerationX?: number | null; gravityX?: number | null }`.
 - Produces: `SHAKE_WINDOW_MS = 280`, `SHAKE_THRESHOLD = 5`, `SHAKE_COOLDOWN_MS = 1_000`.
 - Produces: unchanged `ShakeDetector.push(sample, now): ShakeCommand | null` and `reset(): void` APIs.
@@ -181,12 +183,14 @@ git commit -m "fix: detect normal phone shake traces"
 ### Task 2: Density-aware visible rearrangement
 
 **Files:**
+
 - Create: `src/game/shakePhysics.ts`
 - Create: `src/game/shakePhysics.test.ts`
 - Modify: `src/game/BubbleStarEngine.ts`
 - Modify: `src/game/BubbleStarEngine.test.ts`
 
 **Interfaces:**
+
 - Produces: `applyShakeForce(bodies: readonly Matter.Body[], direction: ShakeDirection, strength: number): boolean`.
 - Produces: `getShakeDensityMultiplier(activeStarCount: number): number` for exact boundary testing.
 - Consumes: active, non-consumed Matter bodies selected by `BubbleStarEngine`.
@@ -344,11 +348,13 @@ git commit -m "fix: make shake rearrangement visible"
 ### Task 3: Translucent bubble-film rendering without an outline
 
 **Files:**
+
 - Modify: `src/game/starDrawing.ts`
 - Modify: `src/game/starDrawing.test.ts`
 - Modify: `src/game/BubbleStarBoardRenderer.test.ts`
 
 **Interfaces:**
+
 - Preserves: `drawBubbleStar(context, x, y, star, angle, alpha?, scale?): void`.
 - Consumes: optional `Canvas2D.createRadialGradient()` and existing `CanvasGradient2D.addColorStop()`.
 - Produces: one filled radial edge glow, one filled offset body gradient, one upper-left partial white reflection, one lower-right partial colored refraction, and the unchanged star body.
@@ -470,9 +476,11 @@ git commit -m "fix: restore translucent bubble rendering"
 ### Task 4: Full verification and release artifacts
 
 **Files:**
+
 - Verify only; do not modify production files unless a reproducible regression is found and fixed with its own RED/GREEN test.
 
 **Interfaces:**
+
 - Consumes: completed Tasks 1–3.
 - Produces: verified PWA and configured WeChat build artifacts; no upload.
 

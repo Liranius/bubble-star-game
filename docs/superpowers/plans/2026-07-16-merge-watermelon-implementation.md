@@ -43,6 +43,7 @@
 ### Task 1: 工程骨架与水果升级链
 
 **Files:**
+
 - Create: `package.json`
 - Create: `vite.config.ts`
 - Create: `tsconfig.json`
@@ -55,6 +56,7 @@
 - Create: `src/game/fruitConfig.ts`
 
 **Interfaces:**
+
 - Produces: `FruitLevel`, `FruitDefinition`, `FRUITS`, `SPAWNABLE_LEVELS`, `getFruit(level)`, `getNextFruit(level)`, `randomSpawnLevel(random?)`.
 
 - [ ] **Step 1: 创建最小 Vite/Vitest 配置**
@@ -189,12 +191,14 @@ Run: `git add package.json package-lock.json vite.config.ts tsconfig*.json index
 ### Task 2: 可测试的合成、危险线与最高分规则
 
 **Files:**
+
 - Create: `src/game/gameRules.test.ts`
 - Create: `src/game/gameRules.ts`
 - Create: `src/game/scoreStorage.test.ts`
 - Create: `src/game/scoreStorage.ts`
 
 **Interfaces:**
+
 - Consumes: `FruitLevel`, `getFruit`, `getNextFruit` from `fruitConfig.ts`.
 - Produces: `getMergeResult(a, b): MergeResult | null`, `CollisionLedger.tryConsume(a, b): boolean`, `DangerTracker.update(id, isOverLine, now): boolean`, `readHighScore(storage?)`, `writeHighScore(score, storage?)`.
 
@@ -320,12 +324,14 @@ Run: `git add src/game/gameRules.* src/game/scoreStorage.* && git commit -m "fea
 ### Task 3: Matter.js 物理控制器与 Canvas 绘制
 
 **Files:**
+
 - Create: `src/game/WatermelonGame.ts`
 - Create: `src/game/audio.ts`
 - Create: `src/components/GameCanvas.tsx`
 - Create: `src/components/GameCanvas.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `FRUITS`, `FruitLevel`, `getFruit`, `randomSpawnLevel`, `getMergeResult`, `CollisionLedger`, `DangerTracker`.
 - Produces: `WatermelonGame(canvas, options)`, `.start()`, `.destroy()`, `.setMuted(muted)`, `.dropAt(clientX)`, and `<GameCanvas restartKey muted onScore onNextFruit onGameOver />`.
 
@@ -405,6 +411,7 @@ Run: `git add src/game/WatermelonGame.ts src/game/audio.ts src/components/GameCa
 ### Task 4: HUD、结束弹窗、应用状态与响应式视觉
 
 **Files:**
+
 - Create: `src/components/GameHUD.tsx`
 - Create: `src/components/GameOverDialog.tsx`
 - Create: `src/App.test.tsx`
@@ -413,6 +420,7 @@ Run: `git add src/game/WatermelonGame.ts src/game/audio.ts src/components/GameCa
 - Create: `src/styles.css`
 
 **Interfaces:**
+
 - Consumes: `<GameCanvas />`, `FruitLevel`, `getFruit`, `readHighScore`, `writeHighScore`.
 - Produces: 完整 `<App />` 与浏览器入口。
 
@@ -471,10 +479,12 @@ Run: `git add src/App.* src/main.tsx src/styles.css src/components/GameHUD.tsx s
 ### Task 5: 全量回归与浏览器交互验收
 
 **Files:**
+
 - Modify: only files implicated by a failing check
 - Create: none
 
 **Interfaces:**
+
 - Consumes: 完整应用。
 - Produces: 可构建、可操作且满足设计规格的 SPA。
 

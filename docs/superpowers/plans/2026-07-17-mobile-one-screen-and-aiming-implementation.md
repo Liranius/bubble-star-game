@@ -44,12 +44,14 @@
 ### Task 1: 开屏页与游戏挂载状态
 
 **Files:**
+
 - Create: `src/components/IntroScreen.tsx`
 - Create: `src/components/IntroScreen.test.tsx`
 - Modify: `src/App.tsx`
 - Modify: `src/App.test.tsx`
 
 **Interfaces:**
+
 - Produces: `IntroScreen({ onStart }: { onStart: () => void })`.
 - Produces: `AppScreen = 'intro' | 'playing'` internal state.
 - Preserves: existing score, high-score, game-over, restart and mute behavior after entering `playing`.
@@ -299,11 +301,13 @@ git commit -m "feat: add bubble star intro screen"
 ### Task 2: 小中大阶级角标
 
 **Files:**
+
 - Modify: `src/components/GameHUD.tsx`
 - Modify: `src/components/GameHUD.test.tsx`
 - Modify: `src/styles.css`
 
 **Interfaces:**
+
 - Consumes: `StarTier`, `getStarName(nextStar)`.
 - Produces: CSS variables `--bubble-size` and `--mobile-bubble-size`.
 - Produces: `.star-preview__tier` visible text and accessible preview name with size semantic.
@@ -463,10 +467,12 @@ git commit -m "feat: label next star sizes"
 ### Task 3: 统一靠边瞄准与物理边界
 
 **Files:**
+
 - Modify: `src/game/BubbleStarGame.ts`
 - Modify: `src/game/BubbleStarGame.test.ts`
 
 **Interfaces:**
+
 - Preserves: `dropAt(clientX)` and merged-successor clamping.
 - Changes: horizontal center clamp to `[radius, DESIGN_WIDTH - radius]`.
 
@@ -567,6 +573,7 @@ git commit -m "fix: align aiming with physical walls"
 ### Task 4: 手机横屏门禁与逻辑时间暂停
 
 **Files:**
+
 - Create: `src/hooks/usePhoneLandscape.ts`
 - Create: `src/hooks/usePhoneLandscape.test.tsx`
 - Create: `src/components/OrientationGate.tsx`
@@ -578,6 +585,7 @@ git commit -m "fix: align aiming with physical walls"
 - Modify: `src/game/BubbleStarGame.test.ts`
 
 **Interfaces:**
+
 - Produces: `PHONE_LANDSCAPE_QUERY` and `usePhoneLandscape(): boolean`.
 - Produces: `<OrientationGate />`.
 - Changes: `GameCanvasProps.paused: boolean` becomes active and calls `BubbleStarGame.setPaused(paused)`.
@@ -1106,12 +1114,14 @@ git commit -m "feat: pause phone landscape sessions"
 ### Task 5: 一屏响应式布局与真实浏览器矩阵
 
 **Files:**
+
 - Modify: `src/styles.css`
 - Modify: `src/App.test.tsx`
 - Modify: `src/components/GameHUD.tsx`
 - Modify: `src/components/GameHUD.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `.page-shell--intro`, `.page-shell--playing`, `.app-shell`, `.game-slot`, `.game-card`, `.orientation-gate`.
 - Produces: fixed-ratio one-screen phone layout with desktop/tablet adaptation.
 
@@ -1406,14 +1416,14 @@ node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4173
 
 For each viewport, assert `document.documentElement.scrollWidth <= clientWidth` and `scrollHeight <= clientHeight`, then confirm the complete HUD and canvas bounding boxes are inside the viewport:
 
-| Viewport | Expected |
-| --- | --- |
+| Viewport                          | Expected                                                           |
+| --------------------------------- | ------------------------------------------------------------------ |
 | 360×640, coarse pointer, portrait | Intro and playing both one screen; 4-cell HUD; full canvas visible |
-| 375×667, coarse pointer, portrait | Same; no overflow |
-| 390×844, DPR 2, coarse pointer | Same; touch move does not scroll; touch end drops once |
-| 412×915, coarse pointer | Same; tier badge visible |
-| 768×1024 | Adaptive tablet layout; no orientation gate |
-| 1280×800 | Side HUD and fixed-ratio board; no overflow |
+| 375×667, coarse pointer, portrait | Same; no overflow                                                  |
+| 390×844, DPR 2, coarse pointer    | Same; touch move does not scroll; touch end drops once             |
+| 412×915, coarse pointer           | Same; tier badge visible                                           |
+| 768×1024                          | Adaptive tablet layout; no orientation gate                        |
+| 1280×800                          | Side HUD and fixed-ratio board; no overflow                        |
 
 For 844×390 with coarse pointer:
 
