@@ -18,6 +18,7 @@ import test from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { CORE_SCHEMA, load } from 'js-yaml'
 import { uploadMiniGame, validateUploadOptions } from './upload-minigame.mjs'
+import { lastSuccessfulUpload, nextVersion } from './wechat-release-version.mjs'
 
 const APP_ID = 'wx' + 'aB'.repeat(8)
 const PRIVATE_KEY_CONTENT = 'PRIVATE-KEY-CONTENT-MUST-NOT-LEAK'
@@ -666,13 +667,15 @@ test('manual upload binds the build and protected upload to the same run', async
   const workflow = await manualWorkflow()
   assert.equal(workflow.name, 'Upload WeChat Mini Game')
   assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch'])
-  assert.deepEqual(workflow.permissions, { contents: 'read' })
+  assert.deepEqual(workflow.permissions, { contents: 'read', deployments: 'read' })
   assert.deepEqual(workflow.concurrency, {
     group: 'wechat-minigame-upload',
     'cancel-in-progress': false,
   })
   const { inputs } = workflow.on.workflow_dispatch
-  assert.deepEqual(Object.keys(inputs), ['description', 'robot'])
+  assert.deepEqual(Object.keys(inputs), ['version', 'description', 'robot'])
+  assert.equal(inputs.version.required, false)
+  assert.equal(inputs.version.type, 'string')
   assert.equal(inputs.description.required, false)
   assert.equal(inputs.robot.default, '2')
   assert.deepEqual(
@@ -687,7 +690,10 @@ test('manual upload binds the build and protected upload to the same run', async
   assert.equal(upload['runs-on'], 'ubuntu-latest')
   assert.equal(upload.needs, 'build')
   assert.equal(build.environment, undefined)
-  assert.equal(upload.environment, 'wechat-upload')
+  assert.deepEqual(upload.environment, {
+    name: 'wechat-upload',
+    url: '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}?wechat_version=${{ needs.build.outputs.version }}',
+  })
   assert.doesNotMatch(JSON.stringify([workflow.env, build]), /secrets\.|PRIVATE_KEY/)
   assert.equal(build.steps.at(-2).run.trim().split('\n').at(-1), 'pnpm run verify:minigame-build')
   const save = build.steps.at(-1)
@@ -748,34 +754,93 @@ function workflowShell() {
     : 'bash'
 }
 
-test('new CI uploads increment the version and retries retain the original number', async (t) => {
-  const { jobs } = await manualWorkflow()
-  const release = jobs.build.steps.find((step) => step.id === 'release')
-  assert.equal(jobs.build.outputs.version, '${{ steps.release.outputs.version }}')
-  const dir = await mkdtemp(join(tmpdir(), 'wechat-ci-version-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
-  const output = join(dir, 'output')
-  for (const [packageVersion, run, attempt, expected] of [
-    ['0.1.0', 4, 1, '0.1.4'],
-    ['0.1.0', 4, 2, '0.1.4'],
-    ['0.1.0', 5, 1, '0.1.5'],
-    ['2.3.7', 6, 1, '2.3.6'],
-  ]) {
-    await writeFile(join(dir, 'package.json'), JSON.stringify({ version: packageVersion }))
-    await writeFile(output, '')
-    const result = spawnSync(workflowShell(), ['-eu', '-c', release.run], {
-      cwd: dir,
-      encoding: 'utf8',
-      env: {
-        ...process.env,
-        GITHUB_RUN_NUMBER: String(run),
-        GITHUB_RUN_ATTEMPT: String(attempt),
-        GITHUB_OUTPUT: output.replaceAll('\\', '/'),
-      },
-    })
-    assert.equal(result.status, 0, result.stderr)
-    assert.equal((await readFile(output, 'utf8')).trim(), 'version=' + expected)
+test('both jobs calculate the same optional version before the SDK is invoked', async () => {
+  const { build, upload } = (await manualWorkflow()).jobs
+  const release = build.steps.find((step) => step.id === 'release')
+  assert.equal(build.outputs.version, '${{ steps.release.outputs.version }}')
+  assert.equal(release.run, 'node scripts/wechat-release-version.mjs')
+  assert.deepEqual(release.env, {
+    GH_TOKEN: '${{ github.token }}',
+    REQUESTED_VERSION: '${{ inputs.version }}',
+  })
+  const recheck = upload.steps.find((step) => step.run === release.run)
+  assert.deepEqual(recheck.env, {
+    ...release.env,
+    EXPECTED_VERSION: '${{ needs.build.outputs.version }}',
+  })
+  assert.ok(upload.steps.indexOf(recheck) < upload.steps.length - 1)
+})
+
+test('blank starts at 1.0.1 and only advances the previous successful patch', () => {
+  assert.equal(nextVersion('', null, '10'), '1.0.1')
+  assert.equal(nextVersion('', { runId: '10', version: '1.0.1' }, '13'), '1.0.2')
+  assert.equal(nextVersion(' 2.3.7 ', { runId: '10', version: '1.0.1' }, '13'), '2.3.7')
+  const manual = { runId: '13', version: '2.3.7' }
+  assert.equal(nextVersion('  ', manual, '15'), '2.3.8')
+  assert.equal(nextVersion('', { runId: '15', version: '2.3.99' }, '16'), '2.3.100')
+  assert.equal(nextVersion('', manual, '13'), '2.3.7')
+  assert.throws(() => nextVersion('', manual, '9'), /newer run/)
+  for (const invalid of ['1.2', '01.2.3', '-1.0.0', '1.0.1-beta', '1.2.3\nother=value']) {
+    assert.throws(() => nextVersion(invalid, null, '10'), /X.Y.Z/)
   }
+})
+
+test('reads the most recent successful version across deployment pages', () => {
+  const repository = 'owner/game'
+  const server = 'https://github.com'
+  const url = server + '/' + repository + '/actions/runs/11?wechat_version=2.3.7'
+  function deployment(...entries) {
+    return {
+      statuses: {
+        nodes: entries.map(([state, environmentUrl]) => ({ state, environmentUrl })),
+        pageInfo: { hasNextPage: false },
+      },
+    }
+  }
+  const first = [
+    deployment(['IN_PROGRESS', url]),
+    deployment(['FAILURE', url]),
+    deployment(['SUCCESS', null]),
+  ]
+  const second = [deployment(['INACTIVE', null], ['SUCCESS', url])]
+  const previous = lastSuccessfulUpload(repository, server, (repo, cursor) => {
+    assert.equal(repo, repository)
+    if (!cursor) return { nodes: first, pageInfo: { hasNextPage: true, endCursor: 'next' } }
+    assert.equal(cursor, 'next')
+    return { nodes: second, pageInfo: { hasNextPage: false } }
+  })
+  assert.deepEqual(previous, { runId: '11', version: '2.3.7' })
+  const scan = (nodes) =>
+    lastSuccessfulUpload(repository, server, () => ({ nodes, pageInfo: { hasNextPage: false } }))
+  assert.equal(scan(first), null)
+  const olderStatus = lastSuccessfulUpload(
+    repository,
+    server,
+    () => ({
+      nodes: [
+        {
+          id: 'deployment',
+          statuses: { nodes: [], pageInfo: { hasNextPage: true, endCursor: 'more' } },
+        },
+      ],
+      pageInfo: { hasNextPage: false },
+    }),
+    (id, cursor) => {
+      assert.deepEqual([id, cursor], ['deployment', 'more'])
+      return deployment(['SUCCESS', url]).statuses
+    },
+  )
+  assert.deepEqual(olderStatus, previous)
+  for (const bad of [url.replace('/game/', '/other/'), url.replace('2.3.7', 'invalid')]) {
+    assert.throws(() => scan([deployment(['SUCCESS', bad])]), /Unexpected version receipt/)
+  }
+  assert.throws(
+    () =>
+      lastSuccessfulUpload(repository, server, () => {
+        throw new Error('API unavailable')
+      }),
+    /API unavailable/,
+  )
 })
 
 test('upload step removes its temporary key on success and SDK failure; invalid builds stop earlier', async () => {
