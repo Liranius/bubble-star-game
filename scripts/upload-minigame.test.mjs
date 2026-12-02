@@ -15,7 +15,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { CORE_SCHEMA, load } from 'js-yaml'
 import { uploadMiniGame, validateUploadOptions } from './upload-minigame.mjs'
 
@@ -281,6 +281,56 @@ test('suppresses official upload logs, emits only whitelisted progress, and rest
         assert.equal(console[method], replacements[method])
       }
     })
+  })
+})
+
+test('CLI flushes only the diagnostic codes and exits despite a retained SDK timer', async () => {
+  await withUploadFixture(async ({ root, projectPath, privateKeyPath }) => {
+    const mock = join(root, 'mock-sdk.mjs')
+    const loader = join(root, 'loader.mjs')
+    await writeFile(
+      mock,
+      [
+        'export class Project {}',
+        'export function upload() {',
+        '  setInterval(() => {}, 60000)',
+        "  const error = new Error('errCode: -10008; errMsg: invalid IP (test-only detail)')",
+        '  error.code = 20003',
+        '  throw error',
+        '}',
+      ].join('\n'),
+    )
+    await writeFile(
+      loader,
+      [
+        "import { registerHooks } from 'node:module'",
+        'registerHooks({ resolve(name, context, next) {',
+        `  if (name === 'miniprogram-ci') return { url: ${JSON.stringify(pathToFileURL(mock).href)}, shortCircuit: true }`,
+        '  return next(name, context)',
+        '}})',
+      ].join('\n'),
+    )
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--import',
+        pathToFileURL(loader).href,
+        fileURLToPath(new URL('./upload-minigame.mjs', import.meta.url)),
+        projectPath,
+      ],
+      {
+        env: { ...process.env, ...validEnvironment(privateKeyPath) },
+        encoding: 'utf8',
+        timeout: 10000,
+      },
+    )
+    assert.ifError(result.error)
+    assert.equal(result.status, 1)
+    assert.equal(
+      result.stderr.trim(),
+      'WeChat Mini Game upload failed (WeChat -10008, SDK 20003, IP allowlist)',
+    )
+    assert.equal(result.stdout, '')
   })
 })
 
@@ -647,7 +697,10 @@ test('manual upload binds the build and protected upload to the same run', async
   assert.equal(build.outputs.artifact_id, '${{ steps.' + save.id + '.outputs.artifact-id }}')
 
   const [install, requireId, download, configure, invoke] = upload.steps.slice(-5)
-  assert.equal(install.run, 'pnpm install --frozen-lockfile --ignore-scripts')
+  assert.equal(
+    install.run,
+    'pnpm --config.node-linker=hoisted install --frozen-lockfile --ignore-scripts',
+  )
   assert.equal(requireId.env.ARTIFACT_ID, '${{ needs.build.outputs.artifact_id }}')
   assert.equal(requireId.run, 'test -n "$ARTIFACT_ID"')
   assert.match(download.uses, /^actions\/download-artifact@[a-f0-9]{40}$/)

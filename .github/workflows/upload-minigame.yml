@@ -122,7 +122,8 @@ jobs:
           cache: false
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile --ignore-scripts
+        # TODO: Drop the upload-only layout when the SDK compiles game.js with isolated pnpm dependencies.
+        run: pnpm --config.node-linker=hoisted install --frozen-lockfile --ignore-scripts
 
       - name: Require the artifact selected by the build
         env:
