@@ -43,11 +43,13 @@
 ### Task 1: Make the Canvas gear rotationally symmetric
 
 **Files:**
+
 - Modify: `src/ui/bubbleStarUiDesign.ts:8-15`
 - Modify: `src/ui/bubbleStarUiDesign.test.ts:36-41`
 - Modify: `src/ui/bubbleStarCanvasPrimitives.test.ts:188-211`
 
 **Interfaces:**
+
 - Consumes: `GEAR_OUTLINE: readonly UiPoint[]`, `drawGearIcon(context, rect, color): void`.
 - Produces: the same public interfaces with a four-way rotationally symmetric outline.
 
@@ -126,6 +128,7 @@ git commit -m "fix: make mini game gear teeth symmetric"
 ### Task 2: Anchor a centered pipe and reserve a bottom utility row
 
 **Files:**
+
 - Modify: `src/ui/bubbleStarUiDesign.ts:90-103`
 - Modify: `src/ui/bubbleStarUiDesign.test.ts:20-34`
 - Modify: `src/ui/bubbleStarUiLayout.ts:12-55,105-130,180-270,430-445`
@@ -136,6 +139,7 @@ git commit -m "fix: make mini game gear teeth symmetric"
 - Modify: `src/minigame/hitMap.test.ts:10-32`
 
 **Interfaces:**
+
 - Consumes: `BubbleStarUiLayoutInput.topRightReserved?: Rect`, `control.minimumHitSize = 44`, `layout.edgeInset = 8`, `layout.pipeWidth = 124`.
 - Produces: `layout.pipeVisibleHeight = 35` and `BubbleStarUiLayout.utilityBar: Rect`.
 - Preserves: `pipe`, `swapButton`, `score`, `settingsButton`, `board`, `boardFrame`, dialog, settings-dialog, and home consumers.
@@ -333,11 +337,13 @@ git commit -m "fix: add mini game bottom utility row"
 ### Task 3: Integrate bottom-row rendering and hit behavior
 
 **Files:**
+
 - Modify: `src/minigame/MiniGameRenderer.ts:233-310`
 - Modify: `src/minigame/MiniGameRenderer.test.ts:16-42,330-390`
 - Modify: `src/minigame/hitMap.test.ts:10-105`
 
 **Interfaces:**
+
 - Consumes: `MiniGameLayout.utilityBar`, `settingsButton`, `board`, and the existing setting-first playing hit order.
 - Produces: a centered `35 x 35` visual face inside the rightmost `44 x 44` target and regression evidence that the row's left side is reserved.
 
@@ -430,9 +436,11 @@ git commit -m "fix: place mini game settings in bottom row"
 ### Task 4: Update acceptance checks and run release gates
 
 **Files:**
+
 - Modify: `docs/wechat-minigame-ui-parity-acceptance.md:63-69`
 
 **Interfaces:**
+
 - Consumes: the four approved true-device outcomes and existing release commands.
 - Produces: an honest unchecked manual checklist aligned with the new layout.
 

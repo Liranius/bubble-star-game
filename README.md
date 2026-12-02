@@ -74,13 +74,13 @@ The project adopts the React + Vite single-package guidance from
 `ai-workflow-research` (v1.14). The Web/PWA and WeChat targets share one
 pnpm lockfile. Run the following commands from the repository root.
 
-| Command | Scope |
-| --- | --- |
-| `pnpm run check:static` | Oxfmt, Oxlint, and strict TypeScript project checks. Includes the app, both Vite configs, mini-game runtime, unit tests, and Playwright. |
-| `pnpm run check` | Static checks, Vitest, every `scripts/*.test.mjs` suite, both production builds, output verification, and deployment configuration checks. |
-| `pnpm run check:ci` | Runs `check` and exercises the built Web game in Chromium. GitHub Actions also runs the Bash deployment lifecycle suite on Linux. |
-| `pnpm run test:e2e` | Builds the Web game and runs the browser smoke test alone. |
-| `pnpm run hooks:install` | Installs Lefthook in the current Git checkout. |
+| Command                  | Scope                                                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm run check:static`  | Oxfmt, Oxlint, and strict TypeScript project checks. Includes the app, both Vite configs, mini-game runtime, unit tests, and Playwright.   |
+| `pnpm run check`         | Static checks, Vitest, every `scripts/*.test.mjs` suite, both production builds, output verification, and deployment configuration checks. |
+| `pnpm run check:ci`      | Runs `check` and exercises the built Web game in Chromium. GitHub Actions also runs the Bash deployment lifecycle suite on Linux.          |
+| `pnpm run test:e2e`      | Builds the Web game and runs the browser smoke test alone.                                                                                 |
+| `pnpm run hooks:install` | Installs Lefthook in the current Git checkout.                                                                                             |
 
 Install the Playwright browser once with `pnpm exec playwright install --only-shell chromium`.
 The test starts its own preview at `http://127.0.0.1:4174/bubble-star-game/`
@@ -90,12 +90,12 @@ the HTML report, trace and screenshot for seven days.
 
 Oxfmt follows the existing two-space, single-quote, semicolon-free style.
 `pnpm run format:check` checks game source and CSS, unit and browser tests,
-Node tooling, mini-game JSON and the root tool configs. `pnpm run format`
+Node tooling, mini-game JSON, root tool configs, repository Markdown and
+GitHub workflow YAML. Markdown code samples retain their original contents. `pnpm run format`
 rewrites the same files. The pre-commit hook formats and re-stages matching
 files. A matching code or JSON change also triggers project-wide read-only
 Lint. Review the staged diff after automatic fixes. CI runs format checks on
-the listed paths, Lint and type checks on every PR. Markdown and GitHub
-workflow YAML are outside the format check. Oxlint distinguishes Web, WeChat, Node and
+the listed paths, Lint and type checks on every PR. Oxlint distinguishes Web, WeChat, Node and
 test environments and reports obsolete disable directives.
 
 When upgrading tooling, update the lockfile with the pinned pnpm and run

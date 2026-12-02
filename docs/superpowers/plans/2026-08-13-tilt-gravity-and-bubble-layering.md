@@ -48,11 +48,13 @@
 ### Task 1: Shared tilt mapping, smoothing, and real-Matter behavior
 
 **Files:**
+
 - Create: `src/game/tiltGravity.ts`
 - Create: `src/game/tiltGravity.test.ts`
 - Create: `src/game/tiltGravityMatter.test.ts`
 
 **Interfaces:**
+
 - Produces:
 
 ```ts
@@ -429,6 +431,7 @@ git commit -m "feat: add shared tilt gravity controller"
 ### Task 2: Integrate continuous gravity into the shared engine and PWA game surface
 
 **Files:**
+
 - Modify: `src/game/BubbleStarEngine.ts`
 - Modify: `src/game/BubbleStarEngine.test.ts`
 - Modify: `src/game/BubbleStarGame.ts`
@@ -437,6 +440,7 @@ git commit -m "feat: add shared tilt gravity controller"
 - Modify: `src/components/GameCanvas.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `TiltGravityController`, `GravityVector`, and `BASE_GRAVITY` from Task 1.
 - Produces these additions while temporarily preserving the old `shake()` API until both hosts migrate:
 
@@ -634,6 +638,7 @@ git commit -m "feat: drive board physics with tilt gravity"
 ### Task 3: Migrate the PWA motion adapter from shake to tilt
 
 **Files:**
+
 - Create: `src/hooks/useDeviceTilt.ts`
 - Create: `src/hooks/useDeviceTilt.test.tsx`
 - Modify: `src/App.tsx`
@@ -642,6 +647,7 @@ git commit -m "feat: drive board physics with tilt gravity"
 - Delete: `src/hooks/useDeviceShake.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `mapGravitySampleToTilt()` and `DeviceGravitySample` from Task 1; `GameCanvasHandle.setGravityTilt/resetGravityTilt` from Task 2.
 - Produces:
 
@@ -829,6 +835,7 @@ git commit -m "feat: control PWA gravity with phone tilt"
 ### Task 4: Migrate WeChat input and remove the shake system
 
 **Files:**
+
 - Create: `src/minigame/WxTiltInput.ts`
 - Create: `src/minigame/WxTiltInput.test.ts`
 - Modify: `src/minigame/startMiniGame.ts`
@@ -850,6 +857,7 @@ git commit -m "feat: control PWA gravity with phone tilt"
 - Delete: `src/game/shakePhysics.test.ts`
 
 **Interfaces:**
+
 - Consumes: `mapGravitySampleToTilt()` from Task 1 and engine tilt methods from Task 2.
 - Produces:
 
@@ -1014,6 +1022,7 @@ Before committing, inspect `git diff --cached --name-only` and unstage any unrel
 ### Task 5: Render all bubble glows behind all bubble entities
 
 **Files:**
+
 - Modify: `src/game/starDrawing.ts`
 - Modify: `src/game/starDrawing.test.ts`
 - Modify: `src/game/BubbleStarBoardRenderer.ts`
@@ -1021,6 +1030,7 @@ Before committing, inspect `git diff --cached --name-only` and unstage any unrel
 - Modify: `src/minigame/MiniGameRenderer.test.ts`
 
 **Interfaces:**
+
 - Produces:
 
 ```ts
@@ -1240,9 +1250,11 @@ git commit -m "fix: layer bubble glows behind bubble entities"
 ### Task 6: Full verification and release artifacts
 
 **Files:**
+
 - Verify only. Modify production files only if a reproducible regression is first captured by a failing test and fixed in a separate commit.
 
 **Interfaces:**
+
 - Consumes all completed tasks.
 - Produces verified PWA and configured WeChat build artifacts; never uploads.
 

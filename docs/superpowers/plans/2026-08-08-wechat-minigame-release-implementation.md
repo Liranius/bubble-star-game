@@ -75,6 +75,7 @@
 ### Task 1: Make Browser Persistence Platform-Neutral
 
 **Files:**
+
 - Create: `src/platform/keyValueStorage.ts`
 - Create: `src/platform/keyValueStorage.test.ts`
 - Modify: `src/game/gameSettings.ts`
@@ -85,6 +86,7 @@
 - Test: `src/game/visitStorage.test.ts`
 
 **Interfaces:**
+
 - Produces: `export interface KeyValueStorage { getItem(key: string): string | null; setItem(key: string, value: string): void }`
 - Produces: `export function getBrowserStorage(): KeyValueStorage | undefined`
 - Consumes: existing storage keys and serialization behavior without changing their public read/write functions.
@@ -161,12 +163,14 @@ git commit -m "refactor: make game persistence platform neutral"
 ### Task 2: Share Shake Detection Between Platforms
 
 **Files:**
+
 - Create: `src/game/shakeDetection.ts`
 - Create: `src/game/shakeDetection.test.ts`
 - Modify: `src/hooks/useDeviceShake.ts`
 - Modify: `src/hooks/useDeviceShake.test.tsx`
 
 **Interfaces:**
+
 - Produces: `SHAKE_THRESHOLD`, `SHAKE_COOLDOWN_MS`, `ShakeDirection`, `ShakeCommand`, `ShakeSample`, and `ShakeDetector` from `src/game/shakeDetection.ts`.
 - Produces: `ShakeDetector.push(sample: ShakeSample, now: number): ShakeCommand | null` and `ShakeDetector.reset(): void`.
 - Consumes: Web hook maps `DeviceMotionEvent` fields into `ShakeSample`; Task 7 maps WeChat accelerometer samples into the same detector.
@@ -270,12 +274,14 @@ git commit -m "refactor: share shake detection rules"
 ### Task 3: Extract the DOM-Free Physics Engine
 
 **Files:**
+
 - Create: `src/game/BubbleStarEngine.ts`
 - Create: `src/game/BubbleStarEngine.test.ts`
 - Modify: `src/game/BubbleStarGame.ts`
 - Modify: `src/game/BubbleStarGame.test.ts`
 
 **Interfaces:**
+
 - Produces:
 
 ```ts
@@ -428,6 +434,7 @@ git commit -m "refactor: extract shared bubble star engine"
 ### Task 4: Extract the Shared Board Renderer and Finish the Web Host
 
 **Files:**
+
 - Create: `src/game/canvas2d.ts`
 - Create: `src/game/BubbleStarBoardRenderer.ts`
 - Create: `src/game/BubbleStarBoardRenderer.test.ts`
@@ -437,6 +444,7 @@ git commit -m "refactor: extract shared bubble star engine"
 - Modify: `src/game/BubbleStarGame.test.ts`
 
 **Interfaces:**
+
 - Produces: structural `Canvas2D` with the drawing properties/methods used by `starDrawing` and the board renderer.
 - Produces: `export function drawBubbleStarBoard(context: Canvas2D, snapshot: BubbleStarSnapshot): void`.
 - Consumes: `BubbleStarSnapshot`, design constants, star configuration, and effect progress helpers.
@@ -499,6 +507,7 @@ git commit -m "refactor: share bubble star board rendering"
 ### Task 5: Add WeChat API, Storage, Layout, and Hit-Test Foundations
 
 **Files:**
+
 - Modify: `package.json`
 - Modify: `package-lock.json`
 - Create: `tsconfig.minigame.json`
@@ -511,6 +520,7 @@ git commit -m "refactor: share bubble star board rendering"
 - Create: `src/minigame/hitMap.test.ts`
 
 **Interfaces:**
+
 - Produces: injectable `WxApi` with only canvas, window/menu info, touch, storage, animation, lifecycle, accelerometer, Web Audio, and modal methods used by this project.
 - Produces: `createWxStorage(wxApi): KeyValueStorage`.
 - Produces: `Rect`, `Point`, `MiniGameLayout`, `calculateMiniGameLayout(input)`, `toBoardPoint(layout, point)`, and `contains(rect, point)`.
@@ -626,12 +636,14 @@ git commit -m "feat: add WeChat mini game platform foundations"
 ### Task 6: Build the All-Canvas WeChat UI and App Controller
 
 **Files:**
+
 - Create: `src/minigame/MiniGameRenderer.ts`
 - Create: `src/minigame/MiniGameRenderer.test.ts`
 - Create: `src/minigame/MiniGameApp.ts`
 - Create: `src/minigame/MiniGameApp.test.ts`
 
 **Interfaces:**
+
 - Produces: `MiniGameView` containing layout, screen, settings-open state, score, high score, next star/reveal id, settings, and engine snapshot.
 - Produces: `MiniGameRenderer.render(context: Canvas2D, view: MiniGameView): void`.
 - Produces: `MiniGameApp.start()`, `destroy()`, `resize(layout)`, `touchStart(touch)`, `touchMove(touch)`, `touchEnd(touch)`, `touchCancel(identifier)`, `setHidden(hidden)`, and `getView()`.
@@ -772,6 +784,7 @@ git commit -m "feat: add WeChat mini game canvas application"
 ### Task 7: Connect WeChat Canvas, Audio, Motion, and Lifecycle
 
 **Files:**
+
 - Create: `src/game/toneConfig.ts`
 - Create: `src/game/toneConfig.test.ts`
 - Modify: `src/game/audio.ts`
@@ -790,6 +803,7 @@ git commit -m "feat: add WeChat mini game canvas application"
 - Create: `src/minigame/game.test.ts`
 
 **Interfaces:**
+
 - Produces: `toneFor(event: GameSoundEvent): ToneSpec | null` shared by browser and WeChat audio.
 - Produces: `WxGameSurface` with `canvas`, `context`, `layout`, `resize`, touch subscription, `render(view)`, and `destroy`.
 - Produces: `WxToneAudio`, `WxShakeInput`, and `WxLifecycle`, each with explicit start/enable/destroy semantics.
@@ -888,6 +902,7 @@ git commit -m "feat: connect WeChat mini game runtime APIs"
 ### Task 8: Build and Verify a Standalone WeChat Project
 
 **Files:**
+
 - Create: `vite.minigame.config.ts`
 - Create: `minigame/game.json`
 - Create: `minigame/project.config.template.json`
@@ -900,6 +915,7 @@ git commit -m "feat: connect WeChat mini game runtime APIs"
 - Modify: `tsconfig.node.json`
 
 **Interfaces:**
+
 - Produces: `npm run build:minigame`, `npm run verify:minigame-build`, and `npm run test:minigame`.
 - Produces: `writeMiniGameConfig(outputRoot, { appid })` and `verifyMiniGameBuild(outputRoot, { expectedAppid, maxBytes })` for direct Node tests.
 - Produces exactly `dist/minigame/game.js`, `game.json`, and `project.config.json` for the first release.
@@ -1004,6 +1020,7 @@ git commit -m "build: generate and verify WeChat mini game"
 ### Task 9: Add Validated `miniprogram-ci` Upload Automation
 
 **Files:**
+
 - Modify: `package.json`
 - Modify: `package-lock.json`
 - Create: `scripts/upload-minigame.mjs`
@@ -1011,6 +1028,7 @@ git commit -m "build: generate and verify WeChat mini game"
 - Create: `.github/workflows/upload-minigame.yml`
 
 **Interfaces:**
+
 - Produces: `validateUploadOptions(env)` and `uploadMiniGame({ ci, env, projectPath })`.
 - Consumes environment variables `WECHAT_MINIGAME_APP_ID`, `WECHAT_MINIGAME_PRIVATE_KEY_PATH`, `WECHAT_MINIGAME_VERSION`, `WECHAT_MINIGAME_DESCRIPTION`, and `WECHAT_MINIGAME_ROBOT`.
 - Calls `new ci.Project({ appid, type: 'miniGame', projectPath, privateKeyPath, ignores: [] })` and `ci.upload(...)`.
@@ -1099,6 +1117,7 @@ git commit -m "ci: upload WeChat mini game development builds"
 ### Task 10: Integrate Normal CI and Write Operator Documentation
 
 **Files:**
+
 - Modify: `.github/workflows/ci.yml`
 - Modify: `README.md`
 - Create: `docs/wechat-minigame-release.md`
@@ -1107,6 +1126,7 @@ git commit -m "ci: upload WeChat mini game development builds"
 - Create: `scripts/minigame-docs.test.mjs`
 
 **Interfaces:**
+
 - Produces: normal CI gate for mini-game tests/build/verification without credentials or upload.
 - Produces: operator path from account creation through local import, device acceptance, GitHub Secrets, development upload, experience-version selection, review, and release.
 - Consumes: every npm command and Secret name established in Tasks 8–9.
@@ -1195,10 +1215,12 @@ git commit -m "docs: add WeChat mini game release runbook"
 ### Task 11: Run Full Verification and Prepare Account-Dependent Handoff
 
 **Files:**
+
 - Modify only if a verification failure exposes a defect in files from Tasks 1–10.
 - Do not modify user-owned unrelated changes.
 
 **Interfaces:**
+
 - Consumes all source, build, verification, upload, CI, and documentation commands.
 - Produces a verified credential-free artifact and an explicit list of the three account-dependent manual checks that remain: Developer Tools import, real-device acceptance, and real upload.
 

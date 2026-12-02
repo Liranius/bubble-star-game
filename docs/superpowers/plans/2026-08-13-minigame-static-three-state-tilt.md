@@ -32,10 +32,12 @@
 ### Task 1: Pure Mini Game Three-State Mapper and Gravity Fallback Filter
 
 **Files:**
+
 - Create: `src/minigame/threeStateTilt.ts`
 - Create: `src/minigame/threeStateTilt.test.ts`
 
 **Interfaces:**
+
 - Produces: `MINIGAME_TILT_ENTRY_RADIANS`, `MINIGAME_TILT_EXIT_RADIANS`, `MINIGAME_TILT_TARGET_RADIANS`, `GRAVITY_FILTER_TIME_CONSTANT_MS`.
 - Produces: `type MiniGameTiltState = 'left' | 'upright' | 'right'`.
 - Produces: `interface MiniGameTiltResult { angle: number; state: MiniGameTiltState; changed: boolean }`.
@@ -261,11 +263,13 @@ git commit -m "feat: add static minigame tilt mapping"
 ### Task 2: Device-Motion-First WeChat Adapter
 
 **Files:**
+
 - Modify: `src/minigame/wxApi.ts:3-31`
 - Modify: `src/minigame/WxTiltInput.ts:1-137`
 - Modify: `src/minigame/WxTiltInput.test.ts:1-311`
 
 **Interfaces:**
+
 - Consumes: `ThreeStateTiltMapper` and `GravityAngleFilter` from Task 1.
 - Produces: unchanged public constructor `new WxTiltInput(wxApi, onTilt, onReset, now?)` and unchanged `setEnabled(enabled)` / `destroy()` methods.
 - Consumes from WeChat: `startDeviceMotionListening`, `stopDeviceMotionListening`, `onDeviceMotionChange`, `offDeviceMotionChange`; accelerometer methods are fallback-only.
@@ -465,11 +469,13 @@ git commit -m "fix: hold static minigame tilt posture"
 ### Task 3: Runtime Composition and Lifecycle Regression
 
 **Files:**
+
 - Modify: `src/minigame/startMiniGame.test.ts:13-205`
 - Verify unchanged: `src/minigame/startMiniGame.ts:14-68`
 - Verify unchanged: `src/minigame/MiniGameApp.ts:153-160, 265-272, 315-326`
 
 **Interfaces:**
+
 - Consumes: unchanged `WxTiltInput` public API from Task 2.
 - Verifies: the existing `MiniGameApp.setTiltEnabled` lifecycle disables input on hide, settings, game over, restart teardown, and destroy.
 
@@ -537,9 +543,11 @@ git commit -m "test: verify minigame static tilt lifecycle"
 ### Task 4: Tilt Verification Gate
 
 **Files:**
+
 - Verify: all files changed in Tasks 1-3
 
 **Interfaces:**
+
 - Produces: a clean, buildable Mini Game tilt change ready for the independent performance plan.
 
 - [ ] **Step 1: Run Mini Game source tests**

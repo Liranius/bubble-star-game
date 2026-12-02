@@ -20,10 +20,12 @@
 ### Task 1: Correct the release-manifest test contract
 
 **Files:**
+
 - Modify: `scripts/release-manifest.test.mjs:137-186`
 - Test: `scripts/release-manifest.test.mjs`
 
 **Interfaces:**
+
 - Consumes: `writeReleaseManifest(root, commitSha): Promise<object>`
 - Produces: no production interface; only corrected test expectations
 

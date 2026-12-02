@@ -25,10 +25,12 @@
 ### Task 1: Widen the Pure Three-State Boundaries
 
 **Files:**
+
 - Modify: `src/minigame/threeStateTilt.ts:1-48`
 - Modify: `src/minigame/threeStateTilt.test.ts:9-53`
 
 **Interfaces:**
+
 - Preserves: `ThreeStateTiltMapper.pushAngle(angleRadians: number): MiniGameTiltResult`.
 - Changes: `MINIGAME_TILT_ENTRY_RADIANS` from 5° to 12°.
 - Changes: `MINIGAME_TILT_EXIT_RADIANS` from 3° to 8°.
@@ -116,11 +118,13 @@ git commit -m "fix: widen minigame upright tilt range"
 ### Task 2: Make Static Gravity the Primary Mini Game Signal
 
 **Files:**
+
 - Modify: `src/minigame/WxTiltInput.ts:4-169`
 - Modify: `src/minigame/WxTiltInput.test.ts:1-390`
 - Modify: `src/minigame/startMiniGame.test.ts:107-205`
 
 **Interfaces:**
+
 - Preserves: `new WxTiltInput(wxApi, onTilt, onReset, now?)` and `setEnabled(enabled: boolean): void`.
 - Primary source: `wx.startAccelerometer({ interval: 'game' })` plus the exact callback registered with `onAccelerometerChange`.
 - Fallback source: `wx.startDeviceMotionListening({ interval: 'game' })` only after primary startup failure.
@@ -267,10 +271,12 @@ git commit -m "fix: use static gravity for minigame tilt"
 ### Task 3: Full Regression and Handoff
 
 **Files:**
+
 - Verify: all files changed in Tasks 1-2
 - Do not create: upload artifacts, credentials, or committed build output
 
 **Interfaces:**
+
 - Produces: a reviewed branch with automated evidence and a three-step physical-phone acceptance check.
 
 - [ ] **Step 1: Run the complete Mini Game suite**

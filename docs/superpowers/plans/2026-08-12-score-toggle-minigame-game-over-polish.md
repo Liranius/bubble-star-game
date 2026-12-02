@@ -39,6 +39,7 @@
 ### Task 1: Shared score selection and PWA interaction
 
 **Files:**
+
 - Modify: `src/ui/bubbleStarUiView.ts`
 - Modify: `src/ui/bubbleStarUiView.test.ts`
 - Modify: `src/App.tsx`
@@ -50,6 +51,7 @@
 - Modify: `src/minigame/MiniGameRenderer.test.ts` (update typed fixtures only)
 
 **Interfaces:**
+
 - Produces: `export type ScoreDisplayMode = 'current' | 'high'`.
 - Produces: `BubbleStarUiViewInput.scoreDisplayMode: ScoreDisplayMode`.
 - Produces: `GameHUD` props `scoreMode`, `displayedScore`, and `onToggleScore(): void`.
@@ -181,12 +183,14 @@ git commit -m "feat: toggle live and high score in PWA"
 ### Task 2: Mini-game score hit target and session reset
 
 **Files:**
+
 - Modify: `src/minigame/hitMap.ts`
 - Modify: `src/minigame/hitMap.test.ts`
 - Modify: `src/minigame/MiniGameApp.ts`
 - Modify: `src/minigame/MiniGameApp.test.ts`
 
 **Interfaces:**
+
 - Consumes: `ScoreDisplayMode` and shared `displayedScore` derivation from Task 1.
 - Produces: `MiniGameHitAction` variant `{ kind: 'toggle-score' }`.
 - Produces: mini-game start/restart reset guarantee for `scoreDisplayMode`.
@@ -279,6 +283,7 @@ git commit -m "feat: toggle score in WeChat mini game"
 ### Task 3: Compact mini-game game-over geometry
 
 **Files:**
+
 - Modify: `src/ui/bubbleStarUiDesign.ts`
 - Modify: `src/ui/bubbleStarUiLayout.ts`
 - Modify: `src/ui/bubbleStarUiLayout.test.ts`
@@ -286,6 +291,7 @@ git commit -m "feat: toggle score in WeChat mini game"
 - Modify: `src/minigame/MiniGameRenderer.test.ts`
 
 **Interfaces:**
+
 - Produces: `BUBBLE_STAR_UI_DESIGN.layout.gameOverDialogHeight = 260`.
 - Preserves: `settingsDialogHeight = 224` and existing home/settings geometry.
 
@@ -360,6 +366,7 @@ git commit -m "fix: compact mini game game over dialog"
 ### Task 4: Shared game-over PCM and host playback
 
 **Files:**
+
 - Create: `src/game/gameOverPcm.ts`
 - Create: `src/game/gameOverPcm.test.ts`
 - Modify: `src/game/audio.ts`
@@ -368,6 +375,7 @@ git commit -m "fix: compact mini game game over dialog"
 - Modify: `src/minigame/WxToneAudio.test.ts`
 
 **Interfaces:**
+
 - Produces: `GAME_OVER_PCM_SAMPLE_RATE = 44_100`.
 - Produces: `createGameOverPcm(): Float32Array` returning exactly 18,522 deterministic mono frames.
 - Consumes: existing `toneFor` only for non-game-over oscillator sounds.
@@ -496,9 +504,11 @@ git commit -m "fix: share complete game over PCM across hosts"
 ### Task 5: Full verification and artifact checks
 
 **Files:**
+
 - Modify only a previously listed scoped file if a verification failure exposes a regression.
 
 **Interfaces:**
+
 - Consumes: Tasks 1–4.
 - Produces: verified PWA and mini-game artifacts; no new runtime API.
 

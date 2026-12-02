@@ -27,6 +27,7 @@
 ### Task 1: PWA manifest、图标与离线应用壳
 
 **Files:**
+
 - Modify: `package.json`
 - Modify: `package-lock.json`
 - Modify: `vite.config.ts`
@@ -42,6 +43,7 @@
 - Create by generator: `public/favicon.ico`
 
 **Interfaces:**
+
 - Produces: exported `pwaOptions` checked with `satisfies Partial<VitePWAOptions>`, used by the Vite plugin and configuration tests.
 - Produces: production `manifest.webmanifest` and `sw.js` scoped to `/bubble-star-game/`.
 - Produces: committed icon files consumed by both `index.html` and the manifest.
@@ -315,11 +317,13 @@ git commit -m "feat: add installable offline PWA shell"
 ### Task 2: Service Worker 更新状态适配
 
 **Files:**
+
 - Modify: `src/vite-env.d.ts`
 - Create: `src/hooks/usePwaUpdate.ts`
 - Create: `src/hooks/usePwaUpdate.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `useRegisterSW()` from `virtual:pwa-register/react`.
 - Produces:
 
@@ -507,11 +511,13 @@ git commit -m "feat: expose prompt-based PWA updates"
 ### Task 3: 可访问的版本更新弹层
 
 **Files:**
+
 - Create: `src/components/UpdateDialog.tsx`
 - Create: `src/components/UpdateDialog.test.tsx`
 - Modify: `src/styles.css`
 
 **Interfaces:**
+
 - Produces:
 
 ```ts
@@ -732,10 +738,12 @@ git commit -m "feat: add accessible version update dialog"
 ### Task 4: 在安全游戏状态展示更新
 
 **Files:**
+
 - Modify: `src/App.tsx`
 - Modify: `src/App.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `usePwaUpdate(): PwaUpdateState`.
 - Consumes: `UpdateDialog`.
 - Preserves: current `AppScreen`, local score, high score, settings, motion permission and game restart behavior.
@@ -956,10 +964,12 @@ git commit -m "feat: prompt for updates at safe game states"
 ### Task 5: 阻止不完整或路径错误的 PWA 发布包
 
 **Files:**
+
 - Modify: `scripts/verify-web-build.mjs`
 - Modify: `scripts/verify-web-build.test.mjs`
 
 **Interfaces:**
+
 - Preserves: `verifyWebBuild(rootInput = 'dist'): Promise<number>`.
 - Adds validation for:
   - `/bubble-star-game/manifest.webmanifest`
@@ -1217,9 +1227,11 @@ git commit -m "test: verify deployable PWA artifacts"
 ### Task 6: 完整回归与离线浏览器验收
 
 **Files:**
+
 - Verify only; no source changes expected.
 
 **Interfaces:**
+
 - Validates the complete output of Tasks 1–5.
 
 - [ ] **Step 1: Run all automated checks from a clean build**
