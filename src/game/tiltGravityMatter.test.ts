@@ -1,5 +1,6 @@
 import Matter from 'matter-js'
 import { describe, expect, it } from 'vitest'
+import { MINIGAME_TILT_TARGET_RADIANS } from './threeStateTilt'
 import { TILT_TARGET_RADIANS } from './fusedTilt'
 import { BASE_GRAVITY, TiltGravityController } from './tiltGravity'
 
@@ -72,6 +73,14 @@ describe('three-state gravity with real Matter bodies', () => {
     expect(left).toBeLessThanOrEqual(-10)
     expect(right).toBeGreaterThanOrEqual(10)
     expect(Math.abs(Math.abs(left) - Math.abs(right))).toBeLessThan(3)
+  })
+
+  it('moves a dense stack both ways at the shared phone tilt strength', () => {
+    const left = runDenseStack(-MINIGAME_TILT_TARGET_RADIANS)
+    const right = runDenseStack(MINIGAME_TILT_TARGET_RADIANS)
+    expect(left).toBeLessThan(-4)
+    expect(right).toBeGreaterThan(4)
+    expect(Math.abs(left + right)).toBeLessThan(3)
   })
 
   it('does not materially drift when the discrete state remains upright', () => {

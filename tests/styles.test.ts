@@ -88,21 +88,16 @@ describe('responsive interface polish', () => {
   it('keeps shared palette literals and mini-game switches out of Web CSS', () => {
     expect(styles).not.toMatch(/#(?:7161d9|ffd166|eef3ff)\b/i)
     expect(styles).not.toContain('.settings-switch')
-    expect(rule('.intro-screen')).toContain('var(--bubble-star-home-shadow)')
     expect(rule('.game-card')).toContain('var(--bubble-star-game-shadow)')
     expect(rule('.settings-option')).toContain('var(--bubble-star-option-radius)')
     expect(rule('.game-over-dialog')).toContain('var(--bubble-star-dialog-radius)')
   })
 
-  it('keeps one compact settings action and 20px SVG on phones', () => {
-    const compactPhone = findBlock(styles, /@media\s*\(\s*max-width\s*:\s*420px\s*\)/)
-
-    expect(compact(rule('.settings-button svg', compactPhone))).toContain(
-      'width: var(--bubble-star-icon-size)',
+  it('places sharing one hit target and a gap to the left of settings', () => {
+    expect(compact(rule('.share-trigger'))).toContain(
+      'right: calc(var(--bubble-star-min-hit-size) + 4px)',
     )
-    expect(compact(rule('.settings-button svg', compactPhone))).toContain(
-      'height: var(--bubble-star-icon-size)',
-    )
+    expect(rule('.share-trigger .hud-settings-button__face')).toContain('box-shadow')
   })
 
   it('styles native setting checkboxes without removing focus visibility', () => {
@@ -112,10 +107,8 @@ describe('responsive interface polish', () => {
     expect(rule('.settings-option__check')).toContain('border')
   })
 
-  it('keeps existing home interfaces and removes all legacy HUD selectors', () => {
-    expect(rule('.intro-screen__options')).toContain('display')
-    expect(rule('.intro-screen__record')).toContain('margin')
-    expect(rule('.settings-button')).toContain('display')
+  it('uses a single playing screen with the current HUD controls', () => {
+    expect(styles).not.toContain('.intro-screen')
     expect(rule('.hud-score')).toContain('position')
     expect(rule('.pipe-preview__swap')).toContain('position')
     expect(rule('.hud-settings-button')).toContain('position')

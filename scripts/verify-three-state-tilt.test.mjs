@@ -6,6 +6,8 @@ import { assessTiltReport, parseTiltReport } from './verify-three-state-tilt.mjs
 
 const passingReport = {
   transitions: ['left', 'upright', 'right', 'upright'],
+  phoneLeftDelta: -12,
+  phoneRightDelta: 12,
   leftDelta: -11.8,
   rightDelta: 11.2,
   gravityMagnitude: 1.05,
@@ -17,6 +19,12 @@ const passingReport = {
 test('parses a complete browser report and accepts the trajectory thresholds', () => {
   assert.deepEqual(parseTiltReport(JSON.stringify(passingReport)), passingReport)
   assert.deepEqual(assessTiltReport(passingReport), [])
+})
+
+test('checks actual phone motion independently from the stress case', () => {
+  assert.deepEqual(assessTiltReport({ ...passingReport, phoneRightDelta: 0 }), [
+    'phone tilt must move the stack in both directions',
+  ])
 })
 
 test('reports each unsafe direction, overlap, timing, and gravity result', () => {

@@ -1,4 +1,4 @@
-import { GravityAngleFilter, ThreeStateTiltMapper } from './threeStateTilt'
+import { GravityAngleFilter, ThreeStateTiltMapper } from '../game/threeStateTilt'
 import type { WxApi } from './wxApi'
 
 export class WxTiltInput {

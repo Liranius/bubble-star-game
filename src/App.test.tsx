@@ -173,11 +173,9 @@ describe('App', () => {
 
   it('keeps the first visit pending until the tutorial is finished or skipped', async () => {
     render(<App />)
-    expect(screen.getByRole('heading', { name: '气泡星星' })).toBeInTheDocument()
-    expect(screen.getByText('历史最高分')).toHaveTextContent('0')
-
-    fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
-
+    expect(screen.queryByRole('button', { name: '开始游戏' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '分享游戏' })).not.toBeInTheDocument()
+    expect(motionPermission).not.toHaveBeenCalled()
     await screen.findByLabelText('新手教学棋盘')
     expect(localStorage.getItem(HAS_STARTED_KEY)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '跳过教学' }))
@@ -187,30 +185,48 @@ describe('App', () => {
     expect(screen.getByRole('status')).toHaveTextContent('设置 → 新手教学')
   })
 
-  it('applies the shared visual contract to both top-level page shells', async () => {
+  it('opens the board directly with only the tutorial flag and shared layout', () => {
+    localStorage.setItem(TUTORIAL_SEEN_KEY, '1')
     render(<App />)
-    const homeShell = document.querySelector<HTMLElement>('.page-shell--intro')
-    expect(homeShell?.style.getPropertyValue('--bubble-star-primary')).toBe('#7161d9')
-    expect(homeShell?.style.getPropertyValue('--bubble-star-pipe-width')).toBe('124px')
-
-    fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
-    await screen.findByLabelText('新手教学棋盘')
-
+    expect(screen.getByLabelText('气泡星星游戏区域')).toBeInTheDocument()
+    expect(screen.queryByLabelText('新手教学棋盘')).not.toBeInTheDocument()
     const playingShell = document.querySelector<HTMLElement>('.page-shell--playing')
     expect(playingShell?.style.getPropertyValue('--bubble-star-primary')).toBe('#7161d9')
     expect(playingShell?.style.getPropertyValue('--bubble-star-pipe-width')).toBe('124px')
   })
 
-  it('offers an update on the first-visit home screen', () => {
+  it('keeps the first tutorial playable when an update is waiting', () => {
     pwaUpdate.updateAvailable = true
     render(<App />)
-    expect(screen.getByRole('dialog', { name: '发现新版本' })).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { name: '气泡星星', hidden: true }).closest('[inert]'),
-    ).not.toBeNull()
+    expect(screen.getByLabelText('新手教学棋盘')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: '发现新版本' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '跳过教学' }))
+    expect(canvasProps.at(-1)?.paused).toBe(false)
   })
 
-  it('waits until game over before offering an update to a returning player', () => {
+  it('announces a new version without pausing and resumes the same board after deferral', () => {
+    seedReturningPlayer()
+    const view = render(<App />)
+    expect(screen.queryByRole('button', { name: '发现新版本' })).not.toBeInTheDocument()
+    pwaUpdate.updateAvailable = true
+    view.rerender(<App />)
+    expect(canvasProps.at(-1)?.paused).toBe(false)
+    const button = screen.getByRole('button', { name: '发现新版本' })
+    button.focus()
+    fireEvent.click(button)
+    expect(canvasProps.at(-1)?.paused).toBe(true)
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('更新会结束本局并重载游戏。')
+    fireEvent.click(screen.getByRole('button', { name: '继续游戏' }))
+    expect(button).toHaveFocus()
+    expect(canvasProps.at(-1)?.paused).toBe(false)
+    expect(gameMounts.value).toBe(1)
+    expect(pwaUpdate.applyUpdate).not.toHaveBeenCalled()
+    expect(pwaUpdate.dismissUpdate).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'test game over' }))
+    expect(screen.getByRole('dialog', { name: '发现新版本' })).toBeInTheDocument()
+  })
+
+  it('waits until game over before opening the update dialog automatically', () => {
     seedReturningPlayer()
     pwaUpdate.updateAvailable = true
     render(<App />)
@@ -238,7 +254,8 @@ describe('App', () => {
     expect(screen.getByRole('dialog', { name: '游戏结束' })).toBeInTheDocument()
   })
 
-  it('defers an arriving update while settings are open', () => {
+  it('defers an arriving update until the end of the game after settings close', () => {
+    seedReturningPlayer()
     const view = render(<App />)
     fireEvent.click(screen.getByRole('button', { name: '设置' }))
     pwaUpdate.updateAvailable = true
@@ -247,13 +264,18 @@ describe('App', () => {
     expect(screen.queryByRole('dialog', { name: '发现新版本' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '关闭设置' }))
+    expect(screen.queryByRole('dialog', { name: '发现新版本' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'test game over' }))
     expect(screen.getByRole('dialog', { name: '发现新版本' })).toBeInTheDocument()
   })
 
   it('defers an update while the phone landscape gate is active', () => {
+    seedReturningPlayer()
+    const view = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'test game over' }))
     pwaUpdate.updateAvailable = true
     phoneLandscape.value = true
-    const view = render(<App />)
+    view.rerender(<App />)
     expect(screen.queryByRole('dialog', { name: '发现新版本' })).not.toBeInTheDocument()
 
     phoneLandscape.value = false
@@ -262,40 +284,21 @@ describe('App', () => {
   })
 
   it('applies an accepted update', () => {
+    seedReturningPlayer()
     pwaUpdate.updateAvailable = true
     render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'test game over' }))
     fireEvent.click(screen.getByRole('button', { name: '立即更新' }))
     expect(pwaUpdate.applyUpdate).toHaveBeenCalledOnce()
   })
 
-  it('waits for motion permission requested synchronously from a new player start gesture', async () => {
-    let resolvePermission!: (status: 'granted') => void
-    let startButtonWhenPermissionRequested: { text: string; disabled: boolean } | undefined
-    const permission = new Promise<'granted'>((resolve) => {
-      resolvePermission = resolve
-    })
-    motionPermission.mockImplementation(() => {
-      const startButton = screen.getByRole('button', { name: '开始游戏' }) as HTMLButtonElement
-      startButtonWhenPermissionRequested = {
-        text: startButton.textContent ?? '',
-        disabled: startButton.disabled,
-      }
-      return permission
-    })
+  it('requests motion permission on the first drop after skipping practice', async () => {
     render(<App />)
-
-    fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
-
-    expect(motionPermission).toHaveBeenCalledTimes(1)
-    expect(startButtonWhenPermissionRequested).toEqual({
-      text: '开始游戏',
-      disabled: false,
-    })
-    expect(screen.getByRole('button', { name: '正在准备…' })).toBeDisabled()
-    expect(screen.queryByLabelText('气泡星星游戏区域')).not.toBeInTheDocument()
-
-    resolvePermission('granted')
-    await screen.findByLabelText('新手教学棋盘')
+    fireEvent.click(screen.getByRole('button', { name: '跳过教学' }))
+    expect(motionPermission).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'test first drop' }))
+    expect(motionPermission).toHaveBeenCalledOnce()
+    await waitFor(() => expect(canvasDrop).toHaveBeenCalledOnce())
   })
 
   it.each(['granted', 'denied', 'unsupported'] as const)(
@@ -405,12 +408,8 @@ describe('App', () => {
     expect(localStorage.getItem(HIGH_SCORE_KEY)).toBe('30')
   })
 
-  it('uses the same two settings on home and in game', async () => {
+  it('opens both settings directly from the board after practice', async () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: '设置' }))
-    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
-    fireEvent.click(screen.getByRole('button', { name: '关闭设置' }))
-    fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
     fireEvent.click(await screen.findByRole('button', { name: '跳过教学' }))
     await screen.findByLabelText('气泡星星游戏区域')
     fireEvent.click(screen.getByRole('button', { name: '设置' }))
@@ -431,6 +430,26 @@ describe('App', () => {
     expect(gameMounts.value).toBe(1)
     expect(canvasProps.at(-1)?.paused).toBe(false)
     expect(screen.getByLabelText('本局分数 30，点击查看最高分')).toHaveTextContent('30')
+  })
+
+  it('pauses and silences a hidden game without resetting it or overriding settings', () => {
+    seedReturningPlayer()
+    render(<App />)
+    const visibility = vi.spyOn(document, 'hidden', 'get')
+    const toggle = (hidden: boolean) => {
+      visibility.mockReturnValue(hidden)
+      fireEvent(document, new Event('visibilitychange'))
+    }
+    toggle(true)
+    expect(canvasProps.at(-1)).toMatchObject({ paused: true, muted: true })
+    toggle(false)
+    expect(canvasProps.at(-1)).toMatchObject({ paused: false, muted: false })
+    fireEvent.click(screen.getByRole('button', { name: '设置' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '开启音效' }))
+    toggle(true)
+    toggle(false)
+    expect(canvasProps.at(-1)).toMatchObject({ paused: true, muted: true })
+    expect(gameMounts.value).toBe(1)
   })
 
   it('updates settings without rebuilding the game world', () => {
@@ -494,9 +513,9 @@ describe('App', () => {
 
   it('forwards granted tilt only while gameplay actions are safe', async () => {
     const view = render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
     fireEvent.click(await screen.findByRole('button', { name: '跳过教学' }))
     await screen.findByLabelText('气泡星星游戏区域')
+    fireEvent.click(screen.getByRole('button', { name: 'test first drop' }))
     await waitFor(() => expect(tiltOptions.at(-1)?.enabled).toBe(true))
 
     act(() => tiltOptions.at(-1)?.onTilt(Math.PI / 6, 123))

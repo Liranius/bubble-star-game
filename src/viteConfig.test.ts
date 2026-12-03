@@ -87,7 +87,7 @@ describe('PWA configuration', () => {
     expect(pwaOptions.workbox).toMatchObject({
       cleanupOutdatedCaches: true,
       navigateFallback: 'index.html',
-      globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+      globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,webmanifest}'],
     })
     expect(pwaOptions.workbox).not.toHaveProperty('runtimeCaching')
   })

@@ -7,8 +7,7 @@ test('a new player can start the game and return to the board after a refresh', 
   page.on('pageerror', (error) => pageErrors.push(error.message))
 
   await page.goto('./')
-  await expect(page.getByRole('heading', { name: '气泡星星' })).toBeVisible()
-  await page.getByRole('button', { name: '开始游戏' }).click()
+  await expect(page.getByRole('button', { name: '开始游戏' })).toHaveCount(0)
   const practice = page.getByLabel('新手教学棋盘')
   await expect(practice).toBeVisible()
   await practice.click()

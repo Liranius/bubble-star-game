@@ -17,6 +17,9 @@ export const assessTiltReport = (report) => {
   if (JSON.stringify(report.transitions) !== JSON.stringify(EXPECTED_TRANSITIONS)) {
     failures.push(`state transitions were ${JSON.stringify(report.transitions)}`)
   }
+  if (!(report.phoneLeftDelta <= -10 && report.phoneRightDelta >= 10)) {
+    failures.push('phone tilt must move the stack in both directions')
+  }
   if (!(report.leftDelta <= -10)) failures.push(`left displacement was ${report.leftDelta}px`)
   if (!(report.rightDelta >= 10)) failures.push(`right displacement was ${report.rightDelta}px`)
   if (!(Math.abs(report.gravityMagnitude - 1.05) <= 1e-8)) {
@@ -106,12 +109,12 @@ const waitForPage = async (client) => {
 
 const browserExpression = String.raw`
 (async () => {
-  const [{ BubbleStarEngine }, { BubbleStarGame }, { drawBubbleStarBoard }, { getStarTier }, fused, gravity] = await Promise.all([
+  const [{ BubbleStarEngine }, { BubbleStarGame }, { drawBubbleStarBoard }, { getStarTier }, tilt, gravity] = await Promise.all([
     import('/src/game/BubbleStarEngine.ts'),
     import('/src/game/BubbleStarGame.ts'),
     import('/src/game/BubbleStarBoardRenderer.ts'),
     import('/src/game/starConfig.ts'),
-    import('/src/game/fusedTilt.ts'),
+    import('/src/game/threeStateTilt.ts'),
     import('/src/game/tiltGravity.ts'),
   ])
   const frameMs = 16.666
@@ -130,67 +133,58 @@ const browserExpression = String.raw`
   if (typeof window.DeviceMotionEvent === 'undefined') {
     window.DeviceMotionEvent = class DeviceMotionEvent extends Event {}
   }
+  // Exercise the granted path with synthetic events, without prompting the test browser.
+  const permission = Object.getOwnPropertyDescriptor(DeviceMotionEvent, 'requestPermission')
+  Object.defineProperty(DeviceMotionEvent, 'requestPermission', {
+    configurable: true,
+    value: async () => 'granted',
+  })
   const adapterTargets = []
   const originalSetGravityTilt = BubbleStarGame.prototype.setGravityTilt
   BubbleStarGame.prototype.setGravityTilt = function(angle, at) {
     adapterTargets.push(angle)
     return originalSetGravityTilt.call(this, angle, at)
   }
-  let startButton = null
-  for (let attempt = 0; attempt < 50 && !startButton; attempt += 1) {
-    startButton = document.querySelector('.intro-screen__start')
-    if (!startButton) await new Promise(resolve => setTimeout(resolve, 50))
+  try {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (document.querySelector('.game-surface canvas')) break
+      document.querySelector('.tutorial-actions > button')?.click()
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
+    const board = document.querySelector('.game-surface canvas')
+    if (!board) throw new Error('PWA game board did not mount')
+    const bounds = board.getBoundingClientRect()
+    const point = { pointerId: 1, pointerType: 'touch', clientX: bounds.left + bounds.width / 2, clientY: bounds.top + bounds.height / 2 }
+    board.dispatchEvent(new PointerEvent('pointerdown', point))
+    board.dispatchEvent(new PointerEvent('pointerup', point))
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const dispatchMotion = (gravitySample, gamma = null) => {
+      const event = new Event('devicemotion')
+      Object.defineProperties(event, {
+        accelerationIncludingGravity: { value: gravitySample },
+        rotationRate: { value: gamma === null ? null : { alpha: 999, beta: -999, gamma } },
+      })
+      window.dispatchEvent(event)
+    }
+    for (const degrees of [-20, 0, 20, 0]) {
+      const angle = degrees * Math.PI / 180
+      // A phone streams samples while the permission request and React effects settle.
+      for (let sample = 0; sample < 10; sample += 1) {
+        dispatchMotion({ x: -Math.sin(angle), y: Math.cos(angle), z: 0 })
+        await new Promise(resolve => setTimeout(resolve, 40))
+      }
+    }
+  } finally {
+    if (permission) Object.defineProperty(DeviceMotionEvent, 'requestPermission', permission)
+    else delete DeviceMotionEvent.requestPermission
+    BubbleStarGame.prototype.setGravityTilt = originalSetGravityTilt
   }
-  if (!startButton) throw new Error('PWA start button did not mount')
-  startButton.click()
-  await new Promise(resolve => setTimeout(resolve, 100))
-  const dispatchMotion = (gravitySample, gamma = null) => {
-    const event = new Event('devicemotion')
-    Object.defineProperties(event, {
-      accelerationIncludingGravity: { value: gravitySample },
-      rotationRate: { value: gamma === null ? null : { alpha: 999, beta: -999, gamma } },
-    })
-    window.dispatchEvent(event)
+  if (adapterTargets.some(angle => angle !== 0 && Math.abs(angle) !== tilt.MINIGAME_TILT_TARGET_RADIANS)) {
+    throw new Error('Unexpected phone gravity strength')
   }
-  dispatchMotion({ x: 0.12186934340514748, y: 0.992546151641322, z: 0 })
-  dispatchMotion({ x: 0, y: 1, z: 0 })
-  dispatchMotion({ x: -0.12186934340514748, y: 0.992546151641322, z: 0 })
-  dispatchMotion({ x: 0, y: 1, z: 0 })
-  BubbleStarGame.prototype.setGravityTilt = originalSetGravityTilt
   const adapterTransitions = adapterTargets.map(angle =>
     angle < 0 ? 'left' : angle > 0 ? 'right' : 'upright')
 
-  const engine = new BubbleStarEngine({ onScore() {}, onNextStar() {}, onGameOver() {}, onSound() {} })
-  const controller = new fused.FusedTiltController()
-  let at = 0
-  engine.start(at)
-  for (let row = 0; row < 6; row += 1) {
-    for (let column = 0; column < 7; column += 1) {
-      engine.spawnStar(
-        { color: colors[(column + row * 2) % colors.length], tier: 1 },
-        43 + column * 55.5 + (row % 2) * 3,
-        604 - row * 50,
-        0,
-      )
-    }
-  }
-  const coreTransitions = []
-  const gravitySample = degrees => {
-    const angle = degrees * Math.PI / 180
-    return { x: Math.sin(angle), y: Math.cos(angle), z: 0 }
-  }
-  const drive = (physicalDegrees, frames) => {
-    for (let frame = 0; frame < frames; frame += 1) {
-      at += frameMs
-      controller.pushAcceleration(gravitySample(physicalDegrees), at)
-      const target = controller.advance(at)
-      if (target.changed) {
-        coreTransitions.push(target.state)
-        engine.setGravityTilt(target.angle, at)
-      }
-      engine.step(at)
-    }
-  }
   const centroid = stars => stars.reduce((sum, star) => sum + star.x, 0) / stars.length
   const maximumOverlap = stars => {
     let maximum = 0
@@ -206,29 +200,61 @@ const browserExpression = String.raw`
     return Math.max(0, maximum)
   }
 
-  drive(0, 300)
-  const beforeLeft = centroid(engine.getSnapshot(at).stars)
-  drive(-7, 480)
-  const afterLeft = centroid(engine.getSnapshot(at).stars)
-  drive(0, 120)
-  const beforeRight = centroid(engine.getSnapshot(at).stars)
-  drive(7, 900)
-  const afterRight = centroid(engine.getSnapshot(at).stars)
-  drive(0, 120)
-  const snapshot = engine.getSnapshot(at)
+  // Use the same centered 7 × 6 pile as tiltGravityMatter.test for each direction.
+  // Staggered rows or reusing the pile after an irreversible merge biases the result.
+  const measure = (side, strength) => {
+    const engine = new BubbleStarEngine({ onScore() {}, onNextStar() {}, onGameOver() {}, onSound() {} })
+    const mapper = new tilt.ThreeStateTiltMapper()
+    const filter = new tilt.GravityAngleFilter()
+    let at = 0
+    engine.start(at)
+    for (let row = 0; row < 6; row += 1) {
+      for (let column = 0; column < 7; column += 1) {
+        engine.spawnStar(
+          { color: colors[(column + row * 2) % colors.length], tier: 1 },
+          43.5 + column * 55.5, 604 - row * 50, 0,
+        )
+      }
+    }
+    const drive = (angle, frames) => {
+      for (let frame = 0; frame < frames; frame += 1) {
+        at += frameMs
+        const measured = filter.push({ x: Math.sin(angle), y: Math.cos(angle), z: 0 }, at)
+        const target = mapper.pushAngle(measured)
+        if (target.changed) engine.setGravityTilt(Math.sign(target.angle) * strength, at)
+        engine.step(at)
+      }
+    }
+    drive(0, 300)
+    const before = centroid(engine.getSnapshot(at).stars)
+    drive(side * Math.PI / 9, 480)
+    const delta = centroid(engine.getSnapshot(at).stars) - before
+    drive(0, 120)
+    const snapshot = engine.getSnapshot(at)
+    engine.destroy()
+    return { delta, snapshot }
+  }
+  const phoneLeft = measure(-1, tilt.MINIGAME_TILT_TARGET_RADIANS)
+  const phoneRight = measure(1, tilt.MINIGAME_TILT_TARGET_RADIANS)
+  // Retain the original 20-degree load check alongside the actual 15-degree phone input.
+  const left = measure(-1, Math.PI / 9)
+  const right = measure(1, Math.PI / 9)
+  const piles = [left, right, phoneLeft, phoneRight].map(result => result.snapshot.stars)
+  const snapshot = phoneRight.snapshot
   const gravityController = new gravity.TiltGravityController()
   gravityController.advance(0)
-  gravityController.setTarget(fused.TILT_TARGET_RADIANS, 0)
+  gravityController.setTarget(tilt.MINIGAME_TILT_TARGET_RADIANS, 0)
   const gravityVector = gravityController.advance(10_000)
   const report = {
     transitions: adapterTransitions,
-    coreTransitions,
-    leftDelta: afterLeft - beforeLeft,
-    rightDelta: afterRight - beforeRight,
+    leftDelta: left.delta,
+    rightDelta: right.delta,
+    phoneLeftDelta: phoneLeft.delta,
+    phoneRightDelta: phoneRight.delta,
     gravityMagnitude: Math.hypot(gravityVector.x, gravityVector.y),
     maxFrameInterval: Math.max(...frameIntervals),
-    maxOverlap: maximumOverlap(snapshot.stars),
-    bubbles: snapshot.stars.length,
+    maxOverlap: Math.max(...piles.map(maximumOverlap)),
+    bubbles: Math.min(...piles.map(stars => stars.length)),
   }
 
   document.body.innerHTML = '<main><h1>三态倾斜验收</h1><canvas width="420" height="640"></canvas><pre></pre></main>'
@@ -237,7 +263,6 @@ const browserExpression = String.raw`
   document.head.appendChild(style)
   drawBubbleStarBoard(document.querySelector('canvas').getContext('2d'), snapshot)
   document.querySelector('pre').textContent = JSON.stringify(report, null, 2)
-  engine.destroy()
   return report
 })()
 `

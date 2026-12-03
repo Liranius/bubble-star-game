@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { getStarColor, getStarName, type StarKind } from '../game/starConfig'
 import { getStarGlyphScale, GLYPH_STROKE_WIDTH, STAR_GLYPHS } from '../game/starGlyph'
 import { getPipePreviewLayout } from '../ui/pipePreview'
+import { drawBubbleStarGlow, drawBubbleStarShell } from '../game/starDrawing'
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
@@ -19,6 +20,27 @@ export interface PipePreviewProps {
   showNext: boolean
   revealId: number
   onSwap: () => void
+}
+
+function PreviewFilm({ star, diameter }: { star: StarKind; diameter: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const { color, tier } = star
+  useLayoutEffect(() => {
+    const element = canvas.current
+    if (!element || typeof CanvasRenderingContext2D === 'undefined') return
+    const ctx = element.getContext('2d')
+    if (!ctx) return
+    // Include the glow outside the physical bubble. Both layers share the same center.
+    const size = diameter + 16
+    const dpr = Math.min(3, window.devicePixelRatio || 1)
+    element.width = element.height = Math.round(size * dpr)
+    const scale = element.width / size
+    ctx.setTransform(scale, 0, 0, scale, 0, 0)
+    const kind = { color, tier }
+    drawBubbleStarGlow(ctx, size / 2, size / 2, kind)
+    drawBubbleStarShell(ctx, size / 2, size / 2, kind)
+  }, [color, tier, diameter])
+  return <canvas className="pipe-preview__film" ref={canvas} aria-hidden="true" />
 }
 
 export function PipePreview({ nextStar, showNext, revealId, onSwap }: PipePreviewProps) {
@@ -72,8 +94,6 @@ export function PipePreview({ nextStar, showNext, revealId, onSwap }: PipePrevie
   const style = {
     '--preview-ball-size': `${diameter}px`,
     '--preview-ball-offset': `${offset}px`,
-    '--star-fill': color.fill,
-    '--star-accent': color.accent,
   } as CSSProperties
 
   return (
@@ -93,23 +113,26 @@ export function PipePreview({ nextStar, showNext, revealId, onSwap }: PipePrevie
         aria-hidden="true"
       >
         {showNext && (
-          <svg
-            className="pipe-preview__glyph"
-            viewBox={`0 0 ${diameter} ${diameter}`}
-            aria-hidden="true"
-          >
-            <g
-              transform={`translate(${diameter / 2} ${diameter / 2}) scale(${getStarGlyphScale(nextStar.tier)}) rotate(${rotation})`}
-              fill={color.fill}
-              stroke={glyph.stroke}
-              strokeWidth={GLYPH_STROKE_WIDTH}
-              strokeLinejoin="round"
+          <>
+            <PreviewFilm star={nextStar} diameter={diameter} />
+            <svg
+              className="pipe-preview__glyph"
+              viewBox={`0 0 ${diameter} ${diameter}`}
+              aria-hidden="true"
             >
-              {paths.map((path) => (
-                <path key={path.d} {...path} />
-              ))}
-            </g>
-          </svg>
+              <g
+                transform={`translate(${diameter / 2} ${diameter / 2}) scale(${getStarGlyphScale(nextStar.tier)}) rotate(${rotation})`}
+                fill={color.fill}
+                stroke={glyph.stroke}
+                strokeWidth={GLYPH_STROKE_WIDTH}
+                strokeLinejoin="round"
+              >
+                {paths.map((path) => (
+                  <path key={path.d} {...path} />
+                ))}
+              </g>
+            </svg>
+          </>
         )}
       </span>
       <span className="pipe-preview__mouth" aria-hidden="true" />

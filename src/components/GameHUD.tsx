@@ -15,6 +15,8 @@ export interface GameHUDProps {
   onToggleScore: () => void
   onSwap: () => void
   onOpenSettings: () => void
+  onOpenUpdate?: () => void
+  onOpenShare: (button: HTMLButtonElement) => void
   mergeItemButtonRef?: Ref<HTMLButtonElement>
   items?: GameItemsState
   onToggleMergeItem?: () => void
@@ -29,6 +31,8 @@ export function GameHUD({
   onToggleScore,
   onSwap,
   onOpenSettings,
+  onOpenShare,
+  onOpenUpdate,
   mergeItemButtonRef,
   items = createGameItemsState(),
   onToggleMergeItem,
@@ -59,6 +63,44 @@ export function GameHUD({
           mergeItemButtonRef={mergeItemButtonRef}
           onToggleMergeItem={onToggleMergeItem}
         />
+        <div className="update-notice" aria-live="polite">
+          {onOpenUpdate && (
+            <button type="button" aria-haspopup="dialog" onClick={onOpenUpdate}>
+              <span>
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18">
+                  <path
+                    d="M4 9 10 3 16 9M10 4v9M4 17h12"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                发现新版本
+              </span>
+            </button>
+          )}
+        </div>
+        <button
+          className="hud-settings-button share-trigger"
+          type="button"
+          aria-label="分享游戏"
+          aria-haspopup="dialog"
+          onClick={(event) => onOpenShare(event.currentTarget)}
+        >
+          <span className="hud-settings-button__face" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24">
+              <path
+                d="M3 19.5C3.7 12 6.6 8.3 13 7.6V4.3Q13 2.7 14.4 3.7L21.6 10Q22.7 11 21.6 12L14.4 18.2Q13 19.3 13 17.6V14.4C8.8 14.4 6.1 16.2 4.2 19.9Q3 21.5 3 19.5Z"
+                fill="white"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+        </button>
         <button
           className="hud-settings-button"
           type="button"
