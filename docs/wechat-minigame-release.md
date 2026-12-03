@@ -30,13 +30,13 @@ pnpm run build:minigame
 pnpm run verify:minigame-build
 ```
 
-在提示符中输入实际账号的 AppID。构建脚本把 AppID 注入 `dist/minigame/project.config.json`，验证脚本会检查 AppID、三文件边界、纵向配置、独立 IIFE 和 4 MiB 上限。
+在提示符中输入实际账号的 AppID。构建脚本把 AppID 注入 `dist/minigame/project.config.json`，验证脚本会检查 AppID、文件清单、纵向配置、独立 IIFE 和 4 MiB 上限。
 
 私钥不参与本地构建，不要把私钥文件放入仓库、`dist/minigame` 或其他构建目录。结束后可用 `Remove-Item Env:WECHAT_MINIGAME_APP_ID` 清除当前 PowerShell 会话变量。
 
 ## 4. 导入微信开发者工具
 
-打开微信开发者工具，选择导入项目并将项目类型设为游戏项目，项目目录选择仓库生成的 `dist/minigame`。确认工具识别到真实 AppID，并且目录中只有 `game.js`、`game.json` 和 `project.config.json`。
+打开微信开发者工具，选择导入项目并将项目类型设为游戏项目，项目目录选择仓库生成的 `dist/minigame`。确认工具识别到真实 AppID，目录中包含 `game.js`、`game.json`、`project.config.json` 和两张分享图 `share-friend.png`、`share-moments.png`。
 
 首次导入后先让开发者工具完成基础库准备，再运行模拟器。不要手工修改生成目录来修复问题；应修改源代码或配置模板，重新运行构建和验证。
 

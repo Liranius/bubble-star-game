@@ -30,10 +30,11 @@ const layout: MiniGameLayout = {
   homeSettingsButton: rect(55, 466, 280, 52),
   startButton: rect(93, 546, 204, 56),
   dialog: rect(25, 338, 340, 260),
-  settingsDialog: rect(35, 330, 320, 224),
+  settingsDialog: rect(35, 330, 320, 286),
   closeButton: rect(291, 342, 44, 44),
   soundToggle: rect(55, 396, 280, 52),
   previewToggle: rect(55, 458, 280, 52),
+  tutorialButton: rect(55, 520, 280, 52),
   restartButton: rect(45, 508, 300, 52),
   gameOverScoreCard: rect(45, 420, 145, 64),
   gameOverHighScoreCard: rect(200, 420, 145, 64),
@@ -138,6 +139,7 @@ const createRecordingContext = ({ gradients = true } = {}): {
     }),
     closePath: vi.fn(),
     moveTo: vi.fn((x: number, y: number) => activePath.push({ kind: 'moveTo', x, y })),
+    bezierCurveTo: vi.fn(),
     lineTo: vi.fn((x: number, y: number) => activePath.push({ kind: 'lineTo', x, y })),
     quadraticCurveTo: vi.fn(),
     arc: vi.fn((x: number, y: number, radius: number) => {
@@ -395,14 +397,15 @@ describe('MiniGameRenderer', () => {
       0,
       0.78,
     )
+    const pipeScale = layout.pipe.width / 124
     expect(painter.drawComplete).toHaveBeenCalledWith(
       expect.anything(),
       layout.pipe.x + layout.pipe.width / 2,
-      expect.any(Number),
-      expect.any(Object),
+      layout.pipe.y + layout.pipe.height + (24 - 16) * pipeScale,
+      { color: 'gold', tier: 1 },
       0,
       1,
-      expect.any(Number),
+      pipeScale,
     )
   })
 
@@ -677,7 +680,7 @@ describe('MiniGameRenderer', () => {
   })
 
   it('draws settings entirely from the purpose-specific dialog rectangle', () => {
-    const settingsDialog = rect(45, 100, 300, 224)
+    const settingsDialog = rect(45, 100, 300, 286)
     const gameOverDialog = rect(35, 400, 320, 350)
     const settingsLayout: MiniGameLayout = {
       ...layout,
@@ -686,6 +689,7 @@ describe('MiniGameRenderer', () => {
       closeButton: rect(289, 112, 44, 44),
       soundToggle: rect(65, 170, 260, 52),
       previewToggle: rect(65, 232, 260, 52),
+      tutorialButton: rect(65, 294, 260, 52),
     }
     const { context, recording } = createRecordingContext()
     new MiniGameRenderer().render(
@@ -705,7 +709,7 @@ describe('MiniGameRenderer', () => {
     expect(pathIsInside(border!, settingsDialog)).toBe(true)
     expect(pathIsInside(border!, gameOverDialog)).toBe(false)
 
-    for (const value of ['设置', '开启音效', '展示下一个']) {
+    for (const value of ['设置', '开启音效', '展示下一个', '新手教学']) {
       const record = recording.texts.filter((textRecord) => textRecord.value === value).at(-1)
       expect(record).toBeDefined()
       expect(fitsInside(textBounds(record!), settingsDialog)).toBe(true)

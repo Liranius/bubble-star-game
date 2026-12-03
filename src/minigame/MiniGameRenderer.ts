@@ -2,7 +2,10 @@ import { BUBBLE_STAR_DESIGN_HEIGHT, BUBBLE_STAR_DESIGN_WIDTH } from '../game/Bub
 import { drawBubbleStarBoard } from '../game/BubbleStarBoardRenderer'
 import { directBubbleStarPainter, type BubbleStarPainter } from '../game/BubbleStarPainter'
 import type { Canvas2D } from '../game/canvas2d'
-import { getStarTier } from '../game/starConfig'
+import { getPipePreviewLayout } from '../ui/pipePreview'
+import type { TutorialFrame } from '../game/TutorialSession'
+import { drawTutorialBoard, finishLabel, TUTORIAL_FINISH, SKIP_NOTICE } from '../ui/tutorialBoard'
+import { tutorialSkipRect } from './hitMap'
 import { drawItemRewardFlights } from '../ui/itemRewardFlight'
 import { drawMergeItemIcon } from '../ui/mergeItemIcon'
 import {
@@ -19,7 +22,11 @@ import type { BubbleStarUiView, BubbleStarUiViewInput } from '../ui/bubbleStarUi
 import type { MiniGameLayout, Rect } from './layout'
 
 export type MiniGameViewState = BubbleStarUiViewInput & { layout: MiniGameLayout }
-export type MiniGameView = BubbleStarUiView & { layout: MiniGameLayout }
+export type MiniGameView = BubbleStarUiView & {
+  layout: MiniGameLayout
+  tutorial?: TutorialFrame
+  showSkipNotice?: boolean
+}
 
 const DESIGN = BUBBLE_STAR_UI_DESIGN
 const COLORS = DESIGN.colors
@@ -166,7 +173,7 @@ export class MiniGameRenderer {
     )
     text(
       context,
-      '移动位置，点击投放，同色同阶星星即可合成',
+      '移动位置，点击投放，图案和大小相同即可合成',
       centerX(homeCard),
       homeCard.y + 142 * scale,
       13 * scale,
@@ -241,7 +248,7 @@ export class MiniGameRenderer {
     )
     fillRoundedPanel(context, boardFrame, boardRadius, COLORS.paper)
 
-    if (view.snapshot && board.width > 0 && board.height > 0) {
+    if ((view.snapshot || view.tutorial) && board.width > 0 && board.height > 0) {
       const boardBorder = Math.max(0, board.x - boardFrame.x)
       const boardInnerRadius = Math.max(0, boardRadius - boardBorder)
       context.save()
@@ -251,24 +258,68 @@ export class MiniGameRenderer {
         board.width / BUBBLE_STAR_DESIGN_WIDTH,
         board.height / BUBBLE_STAR_DESIGN_HEIGHT,
       )
-      drawBubbleStarBoard(context, view.snapshot, this.bubblePainter)
+      if (view.tutorial) {
+        drawTutorialBoard(context, view.tutorial)
+        if (view.tutorial.step === 'done')
+          drawPrimaryButton(context, TUTORIAL_FINISH, finishLabel(view.tutorial.mode))
+        if (view.tutorial.step === 'reward') drawPrimaryButton(context, TUTORIAL_FINISH, '试试磁铁')
+      } else if (view.snapshot) drawBubbleStarBoard(context, view.snapshot, this.bubblePainter)
+      if (view.showSkipNotice && !view.settingsOpen && !view.gameOver) {
+        fillRoundedPanel(
+          context,
+          { x: 43, y: 194, width: 334, height: 52 },
+          20,
+          'rgba(48,44,81,0.93)',
+        )
+        text(context, SKIP_NOTICE, 210, 220, 18, '#ffffff')
+      }
       context.restore()
     }
 
     text(
       context,
-      String(view.displayedScore),
+      view.tutorial ? '新手教学' : String(view.displayedScore),
       centerX(score),
       centerY(score),
-      Math.min(32, score.height * 0.62),
+      view.tutorial ? Math.min(19, score.width / 4.4) : Math.min(32, score.height * 0.62),
       COLORS.primary,
       900,
     )
 
-    if (view.settings.showNext && pipe.width > 0 && pipe.height > 0) {
+    if ((view.tutorial || view.settings.showNext) && pipe.width > 0 && pipe.height > 0) {
       this.drawNextStar(context, view)
     }
     drawPipe(context, pipe)
+
+    if (view.tutorial) {
+      const { step, snapshot } = view.tutorial
+      const slot = view.layout.mergeItemButton
+      if (step === 'swap') {
+        fillRoundedPanel(
+          context,
+          { x: pipe.x - 3, y: pipe.y - 8, width: pipe.width + 6, height: pipe.height + 11 },
+          8,
+          'transparent',
+          '#ffae28',
+          4,
+        )
+      }
+      if (step === 'item') {
+        fillRoundedPanel(context, slot, slot.width / 2, '#fff4bc', '#ffae28', 4)
+      }
+      this.drawItems(context, view)
+      if (snapshot.rewardFlights?.length)
+        drawItemRewardFlights(context, snapshot.rewardFlights, snapshot.now, board, {
+          x: centerX(slot),
+          y: centerY(slot),
+        })
+      if (view.tutorial.step !== 'done') {
+        const skip = tutorialSkipRect(view.layout)
+        drawRaisedButton(context, skip, 18, COLORS.paper, DESIGN.shadow.raised, 3)
+        text(context, '跳过教学', centerX(skip), centerY(skip), 16)
+      }
+      return
+    }
 
     const visualSize = Math.min(
       DESIGN.control.hudSettingsVisualSize,
@@ -312,7 +363,7 @@ export class MiniGameRenderer {
   }
 
   private drawItems(context: Canvas2D, view: MiniGameView): void {
-    const items = view.snapshot?.items
+    const items = (view.tutorial?.snapshot ?? view.snapshot)?.items
     const count = items?.mergeCount ?? 0
     const available = count > 0
     const { mergeItemButton } = view.layout
@@ -354,25 +405,18 @@ export class MiniGameRenderer {
   private drawNextStar(context: Canvas2D, view: MiniGameView): void {
     const { pipe } = view.layout
     const pipeScale = Math.max(0, pipe.width / 124)
-    const diameter = getStarTier(view.nextStar.tier).radius * 2 * pipeScale
-    const offset = view.nextStar.tier === 1 ? diameter / 3 : diameter / 2
-    const restingY = pipe.y + pipe.height - offset + diameter / 2
-    const startedAt = view.nextRevealStartedAt
+    const nextStar = view.tutorial?.snapshot.nextStar ?? view.nextStar
+    const preview = getPipePreviewLayout(nextStar.tier)
+    const diameter = preview.diameter * pipeScale
+    const restingY = pipe.y + pipe.height - preview.offset * pipeScale + diameter / 2
+    const startedAt = view.tutorial ? null : view.nextRevealStartedAt
     const elapsed = startedAt === null ? DESIGN.animation.pipeRevealMs : view.now - startedAt
     const revealing = elapsed >= 0 && elapsed < DESIGN.animation.pipeRevealMs
     const progress = Math.min(1, Math.max(0, elapsed / DESIGN.animation.pipeRevealMs))
 
     context.save()
     if (revealing) context.translate(0, -diameter * (1 - progress))
-    this.bubblePainter.drawComplete(
-      context,
-      centerX(pipe),
-      restingY,
-      view.nextStar,
-      0,
-      1,
-      pipeScale,
-    )
+    this.bubblePainter.drawComplete(context, centerX(pipe), restingY, nextStar, 0, 1, pipeScale)
     context.restore()
   }
 
@@ -481,6 +525,7 @@ export class MiniGameRenderer {
     )
     drawOption(context, soundToggle, '开启音效', view.settings.soundEnabled)
     drawOption(context, previewToggle, '展示下一个', view.settings.showNext)
+    drawPrimaryButton(context, view.layout.tutorialButton, '新手教学')
   }
 
   private drawFatalError(context: Canvas2D, view: MiniGameView): void {

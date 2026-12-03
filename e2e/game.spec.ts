@@ -9,12 +9,60 @@ test('a new player can start the game and return to the board after a refresh', 
   await page.goto('./')
   await expect(page.getByRole('heading', { name: '气泡星星' })).toBeVisible()
   await page.getByRole('button', { name: '开始游戏' }).click()
+  const practice = page.getByLabel('新手教学棋盘')
+  await expect(practice).toBeVisible()
+  await practice.click()
+  await expect(page.getByRole('status')).toContainText('点击顶部管道')
+  await page.getByRole('button', { name: /交换当前星星/ }).click()
+  await expect(page.getByRole('status')).toContainText('瞄准刚才那颗')
+  await practice.click()
+  await page.getByRole('button', { name: '试试磁铁' }).click()
+  await page.getByRole('button', { name: /远距合并，剩余 1 个/ }).click()
+  await expect(page.getByRole('status')).toContainText('希望保留的位置')
+  const bounds = await practice.boundingBox()
+  if (!bounds) throw Error('Missing tutorial board')
+  for (const x of [86, 334]) {
+    await practice.click({
+      position: { x: (bounds.width * x) / 420, y: (bounds.height * 602) / 640 },
+    })
+  }
+  await page.getByRole('button', { name: '开始挑战' }).click()
   const board = page.getByLabel('气泡星星游戏区域')
   await expect(board).toBeVisible()
   await page.getByRole('button', { name: '设置', exact: true }).click()
   await expect(page.getByRole('dialog', { name: '设置' })).toBeVisible()
-  await page.getByRole('button', { name: '关闭设置' }).click()
+  await page.getByRole('button', { name: '新手教学' }).click()
+  await expect(practice).toBeVisible()
+  await page.getByRole('button', { name: '跳过教学' }).click()
+  await expect(page.getByRole('status')).toContainText('设置 → 新手教学')
+  await expect(board).toBeVisible()
   await page.reload()
   await expect(board).toBeVisible()
+  await expect(practice).toHaveCount(0)
   expect(pageErrors).toEqual([])
+})
+
+test('a returning player can skip the unread tutorial locally even when preview is off', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await page.evaluate(() => {
+    localStorage.setItem('bubble-star:has-started:v1', '1')
+    localStorage.setItem(
+      'bubble-star:settings:v2',
+      JSON.stringify({ showNext: false, soundEnabled: false }),
+    )
+  })
+  await page.reload()
+  const practice = page.getByLabel('新手教学棋盘')
+  await practice.click()
+  await page.getByRole('button', { name: /交换当前星星/ }).click()
+  await page.reload()
+  await expect(practice).toBeVisible()
+  await page.getByRole('button', { name: '跳过教学' }).click()
+  await expect(page.getByRole('status')).toContainText('设置 → 新手教学')
+  await page.reload()
+  await expect(page.getByLabel('气泡星星游戏区域')).toBeVisible()
+  await expect(practice).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /交换当前星星/ })).toHaveCount(0)
 })

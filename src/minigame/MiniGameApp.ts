@@ -6,7 +6,14 @@ import type {
 import { DEFAULT_GAME_SETTINGS, readGameSettings, writeGameSettings } from '../game/gameSettings'
 import { readHighScore, recordHighScore, writeHighScore } from '../game/scoreStorage'
 import type { StarKind } from '../game/starConfig'
-import { readHasStarted, writeHasStarted } from '../game/visitStorage'
+import { TutorialSession } from '../game/TutorialSession'
+import {
+  readHasStarted,
+  writeHasStarted,
+  readTutorialSeen,
+  markTutorialSeen,
+} from '../game/visitStorage'
+import { SKIP_NOTICE_MS } from '../ui/tutorialBoard'
 import type { KeyValueStorage } from '../platform/keyValueStorage'
 import { createBubbleStarUiView } from '../ui/bubbleStarUiView'
 import { resolveMiniGameHit, type MiniGameHitAction, type MiniGameScreen } from './hitMap'
@@ -42,6 +49,8 @@ export interface MiniGameAppDependencies {
 export class MiniGameApp {
   private view: MiniGameViewState
   private engine: BubbleStarEnginePort | null = null
+  private tutorial: TutorialSession | null = null
+  private skipNoticeUntil = 0
   private started = false
   private destroyed = false
   private hidden = false
@@ -82,7 +91,10 @@ export class MiniGameApp {
     this.view.screen = readHasStarted(this.dependencies.storage) ? 'playing' : 'home'
     this.dependencies.audio.setMuted(!this.view.settings.soundEnabled)
 
-    if (this.view.screen === 'playing') this.createEngine()
+    if (this.view.screen === 'playing') {
+      if (readTutorialSeen(this.dependencies.storage)) this.createEngine()
+      else this.openTutorial()
+    }
     this.syncTiltAvailability()
     this.publish()
     this.scheduleFrame()
@@ -98,6 +110,8 @@ export class MiniGameApp {
       this.frameId = null
     }
     this.destroyEngine()
+    this.tutorial?.destroy()
+    this.tutorial = null
     this.dependencies.audio.destroy()
   }
 
@@ -115,18 +129,22 @@ export class MiniGameApp {
       this.view.layout,
       this.hitScreen(),
       touch,
-      (this.view.snapshot?.items.mergeCount ?? 0) > 0,
+      !this.tutorial && (this.view.snapshot?.items.mergeCount ?? 0) > 0,
+      this.tutorial?.frame.step,
     )
-    if (this.activeTouchAction.kind === 'board' && !this.view.snapshot?.items.mergeActive) {
-      this.engine?.movePreview(toBoardPoint(this.view.layout, touch).x)
-    }
+    if (this.activeTouchAction.kind === 'board') this.movePreview(touch)
   }
 
   touchMove(touch: MiniGameTouch): void {
     if (!this.canAcceptTouch() || touch.identifier !== this.activeTouchId) return
     if (this.activeTouchAction.kind !== 'board') return
-    if (this.view.snapshot?.items.mergeActive) return
-    this.engine?.movePreview(toBoardPoint(this.view.layout, touch).x)
+    this.movePreview(touch)
+  }
+
+  private movePreview(touch: MiniGameTouch) {
+    const x = toBoardPoint(this.view.layout, touch).x
+    if (this.tutorial) this.tutorial.move(x)
+    else if (!this.view.snapshot?.items.mergeActive) this.engine?.movePreview(x)
   }
 
   touchEnd(touch: MiniGameTouch): void {
@@ -136,7 +154,10 @@ export class MiniGameApp {
 
     if (action.kind === 'board') {
       const point = toBoardPoint(this.view.layout, touch)
-      if (this.view.snapshot?.items.mergeActive) {
+      if (this.tutorial) {
+        this.tutorial.boardTap(point.x, point.y, this.dependencies.now())
+        this.publish()
+      } else if (this.view.snapshot?.items.mergeActive) {
         if (contains(this.view.layout.board, touch)) {
           this.engine?.selectMergeStarAt(point.x, point.y, this.dependencies.now())
           this.publish()
@@ -152,6 +173,7 @@ export class MiniGameApp {
       this.hitScreen(),
       touch,
       (this.view.snapshot?.items.mergeCount ?? 0) > 0,
+      this.tutorial?.frame.step,
     )
     if (action.kind === 'none' || endAction.kind !== action.kind) return
     this.activate(action)
@@ -166,6 +188,7 @@ export class MiniGameApp {
     this.hidden = hidden
     this.clearActiveTouch()
     if (hidden) this.dependencies.audio.suspend()
+    this.tutorial?.setPaused(hidden, this.dependencies.now())
     this.syncPause()
     this.syncTiltAvailability()
     if (this.started) this.publish()
@@ -180,6 +203,7 @@ export class MiniGameApp {
   }
 
   private hitScreen(): MiniGameScreen {
+    if (this.tutorial) return 'tutorial'
     if (this.view.settingsOpen) return 'settings'
     if (this.view.gameOver) return 'game-over'
     return this.view.screen
@@ -190,22 +214,53 @@ export class MiniGameApp {
     this.activeTouchAction = { kind: 'none' }
   }
 
+  private openTutorial(): void {
+    this.skipNoticeUntil = 0
+    this.tutorial = new TutorialSession(
+      this.engine ? 'replay' : 'first',
+      this.dependencies.now(),
+      (event) => this.dependencies.audio.play(event),
+      () => markTutorialSeen(this.dependencies.storage),
+    )
+    this.view.screen = 'playing'
+    this.view.settingsOpen = false
+    this.syncPause()
+  }
+
   private activate(action: MiniGameHitAction): void {
     switch (action.kind) {
       case 'start':
-        writeHasStarted(this.dependencies.storage)
-        this.view.screen = 'playing'
-        this.view.score = 0
-        this.view.scoreDisplayMode = 'current'
-        this.view.gameOver = false
-        this.view.settingsOpen = false
-        this.createEngine()
+        if (readTutorialSeen(this.dependencies.storage)) {
+          this.view.screen = 'playing'
+          writeHasStarted(this.dependencies.storage)
+          this.createEngine()
+        } else this.openTutorial()
+        break
+      case 'tutorial':
+        this.openTutorial()
+        break
+      case 'practice-magnet':
+        this.tutorial?.practiceMagnet(this.dependencies.now())
+        break
+      case 'finish':
+      case 'skip':
+        if (action.kind === 'skip') {
+          this.skipNoticeUntil = this.dependencies.now() + SKIP_NOTICE_MS
+          markTutorialSeen(this.dependencies.storage)
+        }
+        this.tutorial?.destroy()
+        this.tutorial = null
+        if (!this.engine) {
+          this.createEngine()
+        } else this.syncPause()
         break
       case 'swap':
-        if (this.view.settings.showNext) this.engine?.swapCurrentAndNext()
+        if (this.tutorial) this.tutorial.swap(this.dependencies.now())
+        else if (this.view.settings.showNext) this.engine?.swapCurrentAndNext()
         break
       case 'merge-item':
-        this.engine?.toggleMergeItem()
+        if (this.tutorial) this.tutorial.toggleMagnet(this.dependencies.now())
+        else this.engine?.toggleMergeItem()
         break
       case 'toggle-score':
         this.view.scoreDisplayMode = this.view.scoreDisplayMode === 'current' ? 'high' : 'current'
@@ -320,7 +375,7 @@ export class MiniGameApp {
   private syncPause(): void {
     const engine = this.engine
     if (!engine) return
-    const paused = this.hidden || this.view.settingsOpen || this.view.gameOver
+    const paused = this.hidden || this.view.settingsOpen || this.view.gameOver || !!this.tutorial
     if (paused === this.enginePaused) return
     this.enginePaused = paused
     engine.setPaused(paused, this.dependencies.now())
@@ -332,6 +387,7 @@ export class MiniGameApp {
       !this.destroyed &&
       this.view.screen === 'playing' &&
       this.engine !== null &&
+      !this.tutorial &&
       !this.hidden &&
       !this.view.settingsOpen &&
       !this.view.gameOver
@@ -341,7 +397,7 @@ export class MiniGameApp {
   }
 
   private refreshSnapshot(now: number): void {
-    if (this.engine) this.view.snapshot = this.engine.getSnapshot(now)
+    if (this.engine && !this.tutorial) this.view.snapshot = this.engine.getSnapshot(now)
   }
 
   private publish(now = this.dependencies.now()): void {
@@ -355,6 +411,8 @@ export class MiniGameApp {
     const { layout, ...input } = this.view
     return {
       ...createBubbleStarUiView(input),
+      tutorial: this.tutorial?.frame,
+      showSkipNotice: this.view.now < this.skipNoticeUntil,
       layout,
     }
   }
@@ -368,7 +426,8 @@ export class MiniGameApp {
     this.frameId = null
     if (this.destroyed) return
     const now = this.dependencies.now()
-    this.engine?.step(now)
+    if (this.tutorial) this.tutorial.step(now)
+    else this.engine?.step(now)
     this.publish(now)
     this.scheduleFrame()
   }

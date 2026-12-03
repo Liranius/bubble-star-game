@@ -54,23 +54,11 @@ export function GameHUD({
         onSwap={onSwap}
       />
       <div className="game-utility-bar">
-        <button
-          ref={mergeItemButtonRef}
-          className="hud-merge-button"
-          type="button"
-          aria-label={`远距合并，剩余 ${items.mergeCount} 个${items.mergeActive ? '，点击取消' : ''}`}
-          aria-pressed={items.mergeActive}
-          aria-description="选择两颗已落地的同色同阶气泡进行合并"
-          disabled={items.mergeCount === 0}
-          onClick={onToggleMergeItem}
-        >
-          <span className="hud-merge-button__face">
-            <MergeItemIcon />
-          </span>
-          <span className="hud-item-count" aria-hidden="true">
-            {items.mergeCount}
-          </span>
-        </button>
+        <MergeItemButton
+          items={items}
+          mergeItemButtonRef={mergeItemButtonRef}
+          onToggleMergeItem={onToggleMergeItem}
+        />
         <button
           className="hud-settings-button"
           type="button"
@@ -83,5 +71,30 @@ export function GameHUD({
         </button>
       </div>
     </aside>
+  )
+}
+export function MergeItemButton({
+  items,
+  mergeItemButtonRef,
+  onToggleMergeItem,
+}: Pick<GameHUDProps, 'mergeItemButtonRef' | 'onToggleMergeItem'> & { items: GameItemsState }) {
+  return (
+    <button
+      ref={mergeItemButtonRef}
+      className="hud-merge-button"
+      type="button"
+      aria-label={`远距合并，剩余 ${items.mergeCount} 个${items.mergeActive ? '，点击取消' : ''}`}
+      aria-pressed={items.mergeActive}
+      aria-description="选择两颗已落地、图案和大小都相同的气泡进行合并"
+      disabled={items.mergeCount === 0}
+      onClick={onToggleMergeItem}
+    >
+      <span className="hud-merge-button__face">
+        <MergeItemIcon />
+      </span>
+      <span className="hud-item-count" aria-hidden="true">
+        {items.mergeCount}
+      </span>
+    </button>
   )
 }

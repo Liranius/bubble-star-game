@@ -29,7 +29,7 @@ describe('BUBBLE_STAR_UI_DESIGN', () => {
   })
 
   it('publishes the compact settings-dialog geometry', () => {
-    expect(BUBBLE_STAR_UI_DESIGN.layout.settingsDialogHeight).toBe(224)
+    expect(BUBBLE_STAR_UI_DESIGN.layout.settingsDialogHeight).toBe(286)
     expect(BUBBLE_STAR_UI_DESIGN.layout.settingsOptionGap).toBe(10)
     expect(BUBBLE_STAR_UI_DESIGN.layout.settingsHeaderHeight).toBe(44)
     expect(BUBBLE_STAR_UI_DESIGN.layout.settingsHeaderGap).toBe(18)

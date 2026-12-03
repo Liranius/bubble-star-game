@@ -1,8 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useLayoutEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PIPE_PREVIEW_DIAMETERS, PipePreview } from './PipePreview'
-import { getStarTier } from '../game/starConfig'
+import { PipePreview } from './PipePreview'
+import { STAR_COLORS } from '../game/starConfig'
+import { getStarGlyphScale } from '../game/starGlyph'
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
@@ -109,11 +110,21 @@ describe('PipePreview', () => {
       )
       const ball = view.container.querySelector('.pipe-preview__ball')
 
-      expect(PIPE_PREVIEW_DIAMETERS[tier]).toBe(getStarTier(tier).radius * 2)
       expect(ball).toHaveStyle({
         '--preview-ball-size': `${diameter}px`,
         '--preview-ball-offset': `${offset}px`,
       })
+      expect(ball?.querySelector('svg')).toHaveAttribute('viewBox', `0 0 ${diameter} ${diameter}`)
+      expect(ball?.querySelector('g')).toHaveAttribute(
+        'transform',
+        `translate(${diameter / 2} ${diameter / 2}) scale(${getStarGlyphScale(tier)}) rotate(${(-0.37 * 180) / Math.PI})`,
+      )
+      const layers = ball!.querySelectorAll('g path')
+      expect(layers).toHaveLength(3)
+      expect(layers[0]).toHaveAttribute('fill', '#d9b8f4')
+      expect(layers[1].parentElement).toHaveAttribute('fill', '#a779e9')
+      expect(layers[1]).not.toHaveAttribute('fill')
+      expect(layers[2]).toHaveAttribute('fill', '#d9b8f4')
       expect(screen.queryByText(/葡萄紫|一阶|二阶|三阶|下一个/)).not.toBeInTheDocument()
     },
   )
@@ -135,7 +146,24 @@ describe('PipePreview', () => {
       'true',
     )
     expect(screen.queryByRole('button', { name: /交换/ })).not.toBeInTheDocument()
+    expect(view.container.querySelector('.pipe-preview__glyph')).not.toBeInTheDocument()
     expect(screen.queryByText(/葡萄紫|三阶|已隐藏/)).not.toBeInTheDocument()
+  })
+
+  it('shows five different silhouettes and describes each visible pattern after a swap', () => {
+    const view = render(
+      <PipePreview nextStar={{ color: 'coral', tier: 1 }} showNext revealId={0} onSwap={vi.fn()} />,
+    )
+    const paths = STAR_COLORS.map(({ id }, index) => {
+      view.rerender(
+        <PipePreview nextStar={{ color: id, tier: 1 }} showNext revealId={0} onSwap={vi.fn()} />,
+      )
+      expect(screen.getByRole('button')).toHaveAccessibleDescription(
+        ['五角星', '四芒星', '四叶草', '月牙', '星环行星'][index],
+      )
+      return view.container.querySelector('path')!.getAttribute('d')
+    })
+    expect(new Set(paths).size).toBe(5)
   })
 
   it('offers one accessible swap hit target when preview is enabled', () => {

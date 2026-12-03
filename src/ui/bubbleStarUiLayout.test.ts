@@ -45,7 +45,10 @@ describe('calculateBubbleStarUiLayout', () => {
     expect(layout.mergeItemButton.width).toBe(layout.settingsButton.width)
     expect(overlaps(layout.mergeItemButton, layout.boardFrame)).toBe(false)
     expect(overlaps(layout.boardFrame, layout.utilityBar)).toBe(false)
-    expect(layout.settingsDialog.height).toBe(224)
+    expect(layout.settingsDialog.height).toBe(286)
+    expect(layout.tutorialButton.y - (layout.previewToggle.y + layout.previewToggle.height)).toBe(
+      10,
+    )
     expect(layout.previewToggle.y - (layout.soundToggle.y + layout.soundToggle.height)).toBe(10)
     expect(
       contains(layout.settingsDialog, {
@@ -178,6 +181,7 @@ describe('calculateBubbleStarUiLayout', () => {
       layout.closeButton,
       layout.soundToggle,
       layout.previewToggle,
+      layout.tutorialButton,
       layout.restartButton,
     ]
 
@@ -195,5 +199,7 @@ describe('calculateBubbleStarUiLayout', () => {
     expect(fitsInside(layout.closeButton, layout.settingsDialog)).toBe(true)
     expect(fitsInside(layout.soundToggle, layout.settingsDialog)).toBe(true)
     expect(fitsInside(layout.previewToggle, layout.settingsDialog)).toBe(true)
+    expect(fitsInside(layout.tutorialButton, layout.settingsDialog)).toBe(true)
+    expect(overlaps(layout.previewToggle, layout.tutorialButton)).toBe(false)
   })
 })

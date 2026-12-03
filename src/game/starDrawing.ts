@@ -1,19 +1,7 @@
 import type { Canvas2D } from './canvas2d'
 import { getStarColor, getStarTier, type StarKind } from './starConfig'
+import { getStarGlyphScale, GLYPH_STROKE_WIDTH, STAR_GLYPHS } from './starGlyph'
 
-export interface Point {
-  x: number
-  y: number
-}
-
-export const buildStarPoints = (outerRadius: number): readonly Point[] =>
-  Array.from({ length: 10 }, (_, index) => {
-    const radius = index % 2 === 0 ? outerRadius : outerRadius * 0.48
-    const angle = -Math.PI / 2 + (index * Math.PI) / 5
-    return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius }
-  })
-
-const STAR_RADIUS_RATIOS = [0, 0.55, 0.63, 0.7] as const
 const BUBBLE_FILM_OPACITY_SCALES = [0, 0.85, 0.74, 0.59] as const
 
 const withAlpha = (hex: string, alpha: number): string => {
@@ -74,14 +62,6 @@ const fillBubbleFilm = (
   context.beginPath()
   context.arc(0, 0, radius, 0, Math.PI * 2)
   context.fill()
-}
-
-const traceStar = (context: Canvas2D, outerRadius: number): void => {
-  const [first, ...rest] = buildStarPoints(outerRadius)
-  context.beginPath()
-  context.moveTo(first.x, first.y)
-  rest.forEach((point) => context.lineTo(point.x, point.y))
-  context.closePath()
 }
 
 export const drawBubbleStarGlow = (
@@ -162,29 +142,43 @@ export const drawBubbleStarGlyph = (
   scale = 1,
 ): void => {
   const color = getStarColor(star.color)
-  const { radius } = getStarTier(star.tier)
-  const starRadius = radius * STAR_RADIUS_RATIOS[star.tier]
+  const glyph = STAR_GLYPHS[star.color]
+  const unit = getStarGlyphScale(star.tier)
 
   context.save()
   context.translate(x, y)
-  context.scale(scale, scale)
-  context.rotate(angle)
+  context.scale(scale * unit, scale * unit)
+  context.rotate(angle + (glyph.tilt ?? 0))
   context.globalAlpha = alpha
 
-  context.fillStyle = color.fill
-  context.strokeStyle = color.accent
-  context.lineWidth = Math.max(1.5, radius * 0.06)
+  context.strokeStyle = glyph.stroke
   context.lineJoin = 'round'
-  traceStar(context, starRadius)
-  context.fill()
-  context.stroke()
-
-  if (star.tier >= 2) {
-    context.strokeStyle = color.highlight
-    context.lineWidth = Math.max(1, radius * 0.025)
-    traceStar(context, starRadius * 0.7)
+  for (const layer of glyph.layers) {
+    context.fillStyle = layer.fill ?? color.fill
+    context.lineWidth = layer.strokeWidth ?? GLYPH_STROKE_WIDTH
+    context.beginPath()
+    for (const command of layer.path) {
+      switch (command[0]) {
+        case 'M':
+          context.moveTo(command[1], command[2])
+          break
+        case 'L':
+          context.lineTo(command[1], command[2])
+          break
+        case 'C': {
+          const [, cp1x, cp1y, cp2x, cp2y, x, y] = command
+          context.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x, y)
+          break
+        }
+        case 'Z':
+          context.closePath()
+          break
+      }
+    }
+    context.fill()
     context.stroke()
   }
+
   context.restore()
 }
 

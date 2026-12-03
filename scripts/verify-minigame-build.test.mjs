@@ -31,6 +31,8 @@ function validMiniGameBuild(overrides = {}) {
     'game.js': '(()=>{"use strict";const game=true})()\n',
     'game.json': gameConfig,
     'project.config.json': projectConfig,
+    'share-friend.png': 'friend cover',
+    'share-moments.png': 'moments cover',
     ...overrides,
   }
 }
@@ -74,10 +76,10 @@ async function createSymlinkOrSkip(t, target, path, type) {
   }
 }
 
-test('accepts only the three-file portrait game project under four MiB', async () => {
+test('accepts the portrait game project and its two share covers under four MiB', async () => {
   await withMiniGameBuild(validMiniGameBuild(), async (root) => {
     const result = await verifyMiniGameBuild(root, { expectedAppid: 'touristappid' })
-    assert.deepEqual(result.files, ['game.js', 'game.json', 'project.config.json'])
+    assert.deepEqual(result.files, Object.keys(validMiniGameBuild()))
     assert.equal(result.appid, 'touristappid')
     assert.ok(result.totalBytes > 0)
     assert.ok(result.totalBytes < MAX_BYTES)
@@ -109,7 +111,7 @@ test('CLI verifies a configured AppID without echoing its value', async () => {
 })
 
 test('rejects each missing required file', async (t) => {
-  for (const name of ['game.js', 'game.json', 'project.config.json']) {
+  for (const name of Object.keys(validMiniGameBuild())) {
     await t.test(name, async () => {
       const files = validMiniGameBuild()
       delete files[name]
@@ -124,7 +126,7 @@ test('rejects each missing required file', async (t) => {
 })
 
 test('rejects directories in place of required files', async (t) => {
-  for (const name of ['game.js', 'game.json', 'project.config.json']) {
+  for (const name of Object.keys(validMiniGameBuild())) {
     await t.test(name, async () => {
       const files = validMiniGameBuild()
       delete files[name]
@@ -344,8 +346,11 @@ test('rejects forbidden Web and PWA startup markers', async (t) => {
 })
 
 test('accepts exactly four MiB and rejects one byte over', async () => {
-  const configBytes = Buffer.byteLength(gameConfig) + Buffer.byteLength(projectConfig)
-  const exactBundle = 'x'.repeat(MAX_BYTES - configBytes)
+  const otherBytes = Object.values(validMiniGameBuild({ 'game.js': '' })).reduce(
+    (total, file) => total + Buffer.byteLength(file),
+    0,
+  )
+  const exactBundle = 'x'.repeat(MAX_BYTES - otherBytes)
   await withMiniGameBuild(validMiniGameBuild({ 'game.js': exactBundle }), async (root) => {
     const result = await verifyMiniGameBuild(root)
     assert.equal(result.totalBytes, MAX_BYTES)

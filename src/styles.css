@@ -308,24 +308,13 @@ button:focus-visible {
   transform: translateX(-50%);
 }
 
-.pipe-preview__ball::after {
+.pipe-preview__glyph {
   position: absolute;
-  inset: 16%;
-  background: var(--star-fill);
-  clip-path: polygon(
-    50% 0%,
-    61% 35%,
-    98% 35%,
-    68% 57%,
-    79% 94%,
-    50% 72%,
-    21% 94%,
-    32% 57%,
-    2% 35%,
-    39% 35%
-  );
-  content: '';
-  filter: drop-shadow(0 2px 1px var(--star-accent));
+  top: 50%;
+  left: 50%;
+  width: var(--preview-ball-size);
+  height: var(--preview-ball-size);
+  transform: translate(-50%, -50%);
 }
 
 .pipe-preview__ball--revealing {
@@ -677,6 +666,88 @@ button:focus-visible {
 .settings-dialog__options {
   display: grid;
   gap: 10px;
+}
+
+.settings-dialog .tutorial-entry,
+.tutorial-finish {
+  color: var(--bubble-star-paper);
+  background: var(--bubble-star-primary);
+  box-shadow: var(--bubble-star-primary-shadow);
+}
+
+.tutorial-entry {
+  min-height: var(--bubble-star-option-height);
+}
+
+.tutorial-heading {
+  color: var(--bubble-star-primary);
+  font-size: clamp(14px, 4.5vw, 20px);
+  font-weight: 900;
+}
+
+.tutorial-board {
+  position: relative;
+}
+
+.game-surface + .tutorial-board {
+  position: absolute;
+  inset: 0;
+}
+
+.tutorial-hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.tutorial-finish {
+  position: absolute;
+  padding: 0;
+  font-size: clamp(16px, 4.5vw, 21px);
+}
+
+.tutorial-actions {
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.tutorial-actions button {
+  pointer-events: auto;
+}
+
+.tutorial-actions > button {
+  min-height: var(--bubble-star-min-hit-size);
+  padding: 0 22px;
+  background: var(--bubble-star-paper);
+  color: var(--bubble-star-ink);
+  box-shadow: var(--bubble-star-subtle-control-shadow);
+  font-size: 1rem;
+}
+
+.tutorial-notice {
+  position: absolute;
+  z-index: 3;
+  top: 31%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 18px;
+  padding: 12px 16px;
+  background: #302c51ed;
+  color: white;
+  font-size: clamp(12px, 3.7vw, 16px);
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tutorial-hud--swap .pipe-preview__mouth,
+.tutorial-hud--item .hud-merge-button__face {
+  outline: 4px solid #ffb037;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 9px #fff4bc;
 }
 
 .settings-option {

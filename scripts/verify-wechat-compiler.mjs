@@ -28,10 +28,13 @@ try {
       disableSpreadingUsingComponents: true,
     })
     if (!files['game.js']?.length) throw new Error('WeChat compiler returned an empty game.js')
+    for (const cover of ['share-friend.png', 'share-moments.png']) {
+      if (!files[cover]?.length) throw new Error(`WeChat compiler omitted share cover: ${cover}`)
+    }
   } finally {
     await compiler.destroy()
   }
-  console.log('WeChat SDK compiled game.js')
+  console.log('WeChat SDK compiled game.js and both share covers')
 } catch (error) {
   writeSync(2, `WeChat SDK compilation failed: ${error.message}\n`)
   process.exit(1)

@@ -45,6 +45,7 @@ export interface BubbleStarUiLayout {
   closeButton: Rect
   soundToggle: Rect
   previewToggle: Rect
+  tutorialButton: Rect
   restartButton: Rect
   gameOverScoreCard: Rect
   gameOverHighScoreCard: Rect
@@ -123,6 +124,7 @@ const emptyLayout = (viewport: Rect, safeContent: Rect): BubbleStarUiLayout => {
     closeButton: { ...empty },
     soundToggle: { ...empty },
     previewToggle: { ...empty },
+    tutorialButton: { ...empty },
     restartButton: { ...empty },
     gameOverScoreCard: { ...empty },
     gameOverHighScoreCard: { ...empty },
@@ -319,7 +321,7 @@ export const calculateBubbleStarUiLayout = (input: BubbleStarUiLayoutInput): Bub
   const settingsPadding = design.layout.settingsDialogPadding * settingsScale
   const settingsHeaderGap = design.layout.settingsHeaderGap * settingsScale
   const minimumSettingsHeight =
-    settingsPadding * 2 + headerBand + settingsHeaderGap + optionHeight * 2 + optionGap
+    settingsPadding * 2 + headerBand + settingsHeaderGap + optionHeight * 3 + optionGap * 2
   const settingsDialog = centeredRect(
     safeContent,
     Math.min(safeContent.width, design.layout.maxDialogWidth * settingsScale),
@@ -357,6 +359,7 @@ export const calculateBubbleStarUiLayout = (input: BubbleStarUiLayoutInput): Bub
     toggleWidth,
     optionHeight,
   )
+  const tutorialButton = { ...previewToggle, y: previewToggle.y + optionHeight + optionGap }
   const restartHeight = Math.max(
     design.control.minimumHitSize,
     design.control.primaryHeight * scale,
@@ -409,6 +412,7 @@ export const calculateBubbleStarUiLayout = (input: BubbleStarUiLayoutInput): Bub
     closeButton,
     soundToggle,
     previewToggle,
+    tutorialButton,
     restartButton,
     gameOverScoreCard,
     gameOverHighScoreCard,

@@ -1,0 +1,154 @@
+import { BubbleStarEngine, type BubbleStarSnapshot, type GameSoundEvent } from './BubbleStarEngine'
+import { MERGE_ITEM_SCORE_INTERVAL } from './gameItems'
+import { getStarTier, type StarKind } from './starConfig'
+
+const clover: StarKind = { color: 'mint', tier: 1 }
+const redStar: StarKind = { color: 'coral', tier: 1 }
+const target: StarKind = { color: 'mint', tier: 2 }
+export const PRACTICE_START_SCORE = MERGE_ITEM_SCORE_INTERVAL - getStarTier(clover.tier).score
+export type TutorialMode = 'first' | 'replay'
+export type TutorialStep =
+  | 'aim'
+  | 'falling'
+  | 'swap'
+  | 'match'
+  | 'retry'
+  | 'reward'
+  | 'item'
+  | 'select'
+  | 'pair'
+  | 'combining'
+  | 'done'
+
+export interface TutorialFrame {
+  snapshot: BubbleStarSnapshot
+  step: TutorialStep
+  mode: TutorialMode
+  score: number
+}
+
+export const canAim = (step: TutorialStep) => step === 'aim' || step === 'match' || step === 'retry'
+export const canUseMagnet = (step: TutorialStep) =>
+  step === 'item' || step === 'select' || step === 'pair'
+
+function stepFor(
+  { stars, now, currentStar, items }: BubbleStarSnapshot,
+  practicingItem: boolean,
+): TutorialStep {
+  if (practicingItem) {
+    if (items.mergeCount === 0) {
+      const mergedAt = stars[0]?.scaleStartedAt ?? 0
+      return now - mergedAt < 700 ? 'combining' : 'done'
+    }
+    if (!items.mergeActive) return 'item'
+    return items.selectedStarId === null ? 'select' : 'pair'
+  }
+  if (!stars.length) return 'aim'
+  if (items.mergeCount > 0) return 'reward'
+  if (stars.some((star) => !star.landed)) return 'falling'
+  if (currentStar.color !== clover.color) return 'swap'
+  return stars.length > 1 ? 'retry' : 'match'
+}
+
+// Both exercises use normal game physics and scoring in a separate, disposable world.
+export class TutorialSession {
+  private engine: BubbleStarEngine
+  private score = PRACTICE_START_SCORE
+  private practicingItem = false
+  frame: TutorialFrame
+
+  constructor(
+    mode: TutorialMode,
+    now: number,
+    private readonly onSound: (event: GameSoundEvent) => void,
+    private readonly onComplete: () => void,
+  ) {
+    this.engine = this.createBoard(now)
+    this.frame = { mode, snapshot: this.engine.getSnapshot(now), step: 'aim', score: this.score }
+  }
+
+  private createBoard(now: number, magnets = 0) {
+    const engine = new BubbleStarEngine(
+      {
+        onNextStar() {},
+        onScore: (delta) => {
+          this.score += delta
+        },
+        onGameOver() {},
+        onSound: this.onSound,
+      },
+      {
+        current: clover,
+        next: redStar,
+        score: this.score,
+        magnets,
+        targets: this.practicingItem
+          ? [
+              { star: target, x: 86 },
+              { star: target, x: 334 },
+            ]
+          : [],
+      },
+    )
+    engine.start(now)
+    return engine
+  }
+
+  private refresh(now: number) {
+    const snapshot = this.engine.getSnapshot(now)
+    const step = stepFor(snapshot, this.practicingItem)
+    if (step === 'done' && this.frame.step !== 'done') this.onComplete()
+    this.frame = {
+      mode: this.frame.mode,
+      snapshot,
+      step,
+      score: this.score,
+    }
+  }
+
+  step(now: number) {
+    this.engine.step(now)
+    this.refresh(now)
+  }
+
+  move(x: number) {
+    if (canAim(this.frame.step)) this.engine.movePreview(x)
+  }
+
+  boardTap(x: number, y: number, now: number) {
+    const { step } = this.frame
+    if (canAim(step)) this.engine.dropAt(x, now)
+    else if (step === 'select' || step === 'pair') this.engine.selectMergeStarAt(x, y, now)
+    else return
+    this.refresh(now)
+  }
+
+  swap(now: number) {
+    if (this.frame.step !== 'swap') return
+    this.engine.swapCurrentAndNext()
+    this.refresh(now)
+  }
+
+  practiceMagnet(now: number) {
+    if (this.frame.step !== 'reward') return
+    const magnets = this.frame.snapshot.items.mergeCount
+    this.engine.destroy()
+    this.practicingItem = true
+    this.engine = this.createBoard(now, magnets)
+    this.refresh(now)
+  }
+
+  toggleMagnet(now: number) {
+    if (!canUseMagnet(this.frame.step)) return
+    this.engine.toggleMergeItem()
+    this.refresh(now)
+  }
+
+  setPaused(paused: boolean, now: number) {
+    this.engine.setPaused(paused, now)
+  }
+
+  destroy() {
+    this.engine.destroy()
+  }
+}

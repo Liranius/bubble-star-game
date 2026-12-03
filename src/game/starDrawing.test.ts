@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Canvas2D } from './canvas2d'
+import { STAR_COLORS, STAR_TIERS } from './starConfig'
 import {
-  buildStarPoints,
   drawBubbleStar,
   drawBubbleStarEntity,
   drawBubbleStarGlow,
   drawBubbleStarGlyph,
   drawBubbleStarShell,
 } from './starDrawing'
+import { getStarGlyphScale } from './starGlyph'
 
 type PaintLogEntry =
   | { kind: 'arc'; x: number; y: number; radius: number; start: number; end: number }
@@ -29,6 +30,7 @@ const createContext = () => {
     closePath: vi.fn(),
     ellipse: vi.fn(),
     fill: vi.fn(() => log.push({ kind: 'fill' })),
+    bezierCurveTo: vi.fn(),
     lineTo: vi.fn(),
     moveTo: vi.fn(),
     quadraticCurveTo: vi.fn(),
@@ -56,15 +58,34 @@ const createContext = () => {
 }
 
 describe('starDrawing', () => {
+  it('keeps five distinct uncolored silhouettes at every tier', () => {
+    for (const { tier } of STAR_TIERS) {
+      const silhouettes = STAR_COLORS.map(({ id }) => {
+        const { context } = createContext()
+        drawBubbleStarGlyph(context, 0, 0, { color: id, tier }, 0)
+        const starts = vi.mocked(context.moveTo).mock.calls
+        const edges = vi.mocked(context.lineTo).mock.calls
+        const curves = vi.mocked(context.bezierCurveTo).mock.calls
+        expect(starts.length).toBeGreaterThan(0)
+        if (id === 'mint' || id === 'sky') {
+          expect(curves).toHaveLength(id === 'mint' ? 4 : 8)
+          expect(edges).toHaveLength(0)
+        }
+        return JSON.stringify([starts, edges, curves])
+      })
+      expect(new Set(silhouettes).size).toBe(5)
+    }
+  })
+
   it('keeps gradients and static reflections in the shell but rotation in the glyph', () => {
     const shell = createContext()
-    drawBubbleStarShell(shell.context, 12, 34, { color: 'grape', tier: 3 }, 0.8, 0.7)
+    drawBubbleStarShell(shell.context, 12, 34, { color: 'mint', tier: 3 }, 0.8, 0.7)
     expect(shell.context.createRadialGradient).toHaveBeenCalledOnce()
     expect(shell.context.ellipse).toHaveBeenCalledOnce()
     expect(shell.context.rotate).not.toHaveBeenCalled()
 
     const glyph = createContext()
-    drawBubbleStarGlyph(glyph.context, 12, 34, { color: 'grape', tier: 3 }, 0.4, 0.8, 0.7)
+    drawBubbleStarGlyph(glyph.context, 12, 34, { color: 'mint', tier: 3 }, 0.4, 0.8, 0.7)
     expect(glyph.context.createRadialGradient).not.toHaveBeenCalled()
     expect(glyph.context.ellipse).not.toHaveBeenCalled()
     expect(glyph.context.rotate).toHaveBeenCalledWith(0.4)
@@ -89,17 +110,37 @@ describe('starDrawing', () => {
     expect(fillAlphas).toEqual([0.42])
     expect(context.save).toHaveBeenCalledOnce()
     expect(context.translate).toHaveBeenCalledWith(0, 0)
-    expect(context.scale).toHaveBeenCalledWith(1, 1)
+    expect(context.scale).toHaveBeenCalledWith(getStarGlyphScale(2), getStarGlyphScale(2))
     expect(context.restore).toHaveBeenCalledOnce()
   })
 
-  it('builds ten alternating outer and inner star points', () => {
-    const points = buildStarPoints(20)
+  it.each([
+    ['coral', 5],
+    ['gold', 4],
+  ] as const)(
+    'rounds every tip and valley of the %s star while keeping straight edges',
+    (color, tips) => {
+      const { context } = createContext()
+      drawBubbleStarGlyph(context, 0, 0, { color, tier: 1 }, 0)
+      expect(context.moveTo).toHaveBeenCalledOnce()
+      expect(context.bezierCurveTo).toHaveBeenCalledTimes(2 * tips)
+      expect(context.lineTo).toHaveBeenCalledTimes(2 * tips - 1)
+      expect(context.closePath).toHaveBeenCalledOnce()
+    },
+  )
 
-    expect(points).toHaveLength(10)
-    expect(Math.hypot(points[0].x, points[0].y)).toBeCloseTo(20)
-    expect(Math.hypot(points[1].x, points[1].y)).toBeCloseTo(9.6)
-    expect(points[0].y).toBeCloseTo(-20)
+  it('rotates both halves of the ring with the planet and paints the body between them', () => {
+    const { context } = createContext()
+    const layers: [Canvas2D['fillStyle'], number][] = []
+    context.fill = vi.fn(() => layers.push([context.fillStyle, context.lineWidth]))
+    drawBubbleStarGlyph(context, 0, 0, { color: 'grape', tier: 1 }, 0.4)
+    expect(context.rotate).toHaveBeenCalledOnce()
+    expect(context.rotate).toHaveBeenCalledWith(0.4 - 0.37)
+    expect(layers).toEqual([
+      ['#d9b8f4', 2.4],
+      ['#a779e9', 2.9],
+      ['#d9b8f4', 2.4],
+    ])
   })
 
   it('draws the bubble before rotating the ten-point star path', () => {

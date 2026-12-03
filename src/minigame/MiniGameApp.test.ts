@@ -6,7 +6,7 @@ import type {
 } from '../game/BubbleStarEngine'
 import { GAME_SETTINGS_KEY } from '../game/gameSettings'
 import { HIGH_SCORE_KEY } from '../game/scoreStorage'
-import { HAS_STARTED_KEY } from '../game/visitStorage'
+import { HAS_STARTED_KEY, TUTORIAL_SEEN_KEY } from '../game/visitStorage'
 import type { KeyValueStorage } from '../platform/keyValueStorage'
 import { MiniGameApp, type MiniGameTouch } from './MiniGameApp'
 import type { MiniGameLayout, Point, Rect } from './layout'
@@ -34,10 +34,11 @@ const layout: MiniGameLayout = {
   homeSettingsButton: rect(70, 410, 260, 50),
   startButton: rect(100, 500, 200, 60),
   dialog: rect(40, 200, 320, 360),
-  settingsDialog: rect(40, 268, 320, 224),
+  settingsDialog: rect(40, 268, 320, 286),
   closeButton: rect(310, 210, 40, 40),
   soundToggle: rect(70, 320, 260, 50),
   previewToggle: rect(70, 400, 260, 50),
+  tutorialButton: rect(70, 460, 260, 50),
   restartButton: rect(100, 480, 200, 60),
   gameOverScoreCard: rect(70, 320, 125, 64),
   gameOverHighScoreCard: rect(205, 320, 125, 64),
@@ -77,7 +78,10 @@ const createHarness = ({
   throwOnSet?: boolean
 } = {}) => {
   const values = new Map<string, string>()
-  if (hasStarted) values.set(HAS_STARTED_KEY, '1')
+  if (hasStarted) {
+    values.set(HAS_STARTED_KEY, '1')
+    values.set(TUTORIAL_SEEN_KEY, '1')
+  }
   values.set(GAME_SETTINGS_KEY, JSON.stringify(settings))
   values.set(HIGH_SCORE_KEY, String(highScore))
   const storage: KeyValueStorage = {
@@ -186,6 +190,116 @@ const createHarness = ({
 }
 
 describe('MiniGameApp', () => {
+  it('shows an unread tutorial to existing players even with preview off, retaining their settings on skip', () => {
+    const h = createHarness({ settings: { showNext: false, soundEnabled: false }, highScore: 800 })
+    h.values.delete(TUTORIAL_SEEN_KEY)
+    h.app.start()
+    expect(h.app.getView().tutorial?.step).toBe('aim')
+    expect(h.values.has(TUTORIAL_SEEN_KEY)).toBe(false)
+    h.tap(layout.utilityBar)
+    expect(h.values.get(TUTORIAL_SEEN_KEY)).toBe('1')
+    expect(h.app.getView()).toMatchObject({
+      showSkipNotice: true,
+      highScore: 800,
+      settings: { showNext: false, soundEnabled: false },
+    })
+    h.setNow(5000)
+    h.runNextFrame()
+    expect(h.app.getView().showSkipNotice).toBe(false)
+    h.app.destroy()
+  })
+
+  it('lets a new player miss, retry and merge without scoring, then starts a clean game', () => {
+    const h = createHarness({ hasStarted: false })
+    h.app.start()
+    h.tap(layout.startButton)
+    let now = 100
+    const advance = () => {
+      for (let frame = 0; frame < 120; frame++) {
+        now += 17
+        h.setNow(now)
+        h.runNextFrame()
+      }
+    }
+    const drop = (x: number) => h.tap(rect(x - 1, 410, 2, 2))
+    drop(95)
+    expect(h.app.getView().tutorial?.step).toBe('falling')
+    drop(142)
+    advance()
+    expect(h.app.getView().tutorial?.step).toBe('swap')
+    expect(h.app.getView().tutorial?.snapshot.currentStar.color).toBe('coral')
+    h.tap(layout.swapButton)
+    expect(h.app.getView().tutorial?.snapshot.currentStar.color).toBe('mint')
+    expect(h.app.getView().tutorial?.step).toBe('match')
+    drop(293)
+    advance()
+    h.tap(layout.swapButton)
+    expect(h.app.getView().tutorial?.step).toBe('retry')
+    drop(95)
+    advance()
+    const view = h.app.getView()
+    expect(view.tutorial?.step).toBe('reward')
+    expect(view.tutorial?.score).toBe(500)
+    expect(
+      view.tutorial?.snapshot.stars.some((s) => s.star.color === 'mint' && s.star.tier === 2),
+    ).toBe(true)
+    expect(view.score).toBe(0)
+    expect(view.highScore).toBe(0)
+    expect(h.values.get(HIGH_SCORE_KEY)).toBe('0')
+    expect(h.engineFactory).not.toHaveBeenCalled()
+    const button = rect(180, 535, 40, 40)
+    h.tap(button)
+    expect(h.app.getView().tutorial?.step).toBe('item')
+    h.tap(layout.mergeItemButton)
+    const left = rect(80, 758, 4, 4)
+    const right = rect(316, 758, 4, 4)
+    h.tap(left)
+    expect(h.app.getView().tutorial?.step).toBe('pair')
+    h.tap(left)
+    expect(h.app.getView().tutorial?.step).toBe('select')
+    h.tap(layout.mergeItemButton)
+    expect(h.app.getView().tutorial?.snapshot.items.mergeCount).toBe(1)
+    h.tap(layout.mergeItemButton)
+    h.tap(right)
+    h.tap(left)
+    advance()
+    expect(h.app.getView().tutorial?.step).toBe('done')
+    expect(h.app.getView().tutorial?.snapshot.items.mergeCount).toBe(0)
+    expect(h.app.getView().tutorial?.snapshot.stars[0].x).toBeGreaterThan(300)
+    h.tap(button)
+    expect(h.values.get(TUTORIAL_SEEN_KEY)).toBe('1')
+    expect(h.values.get(HAS_STARTED_KEY)).toBe('1')
+    expect(h.app.getView().tutorial).toBeUndefined()
+    expect(h.app.getView().snapshot?.stars).toEqual([])
+    expect(h.engineFactory).toHaveBeenCalledOnce()
+    h.app.destroy()
+  })
+
+  it('pauses the original game across tutorial replay, backgrounding and skip', () => {
+    const h = createHarness({ highScore: 60 })
+    h.app.start()
+    const original = h.engines[0]
+    h.engineEvents[0].onScore(30)
+    h.tap(layout.settingsButton)
+    h.tap(layout.tutorialButton)
+    expect(h.app.getView().tutorial?.mode).toBe('replay')
+    h.tap(layout.board)
+    h.app.setHidden(true)
+    h.setNow(30000)
+    h.runNextFrame()
+    h.app.setHidden(false)
+    expect(h.app.getView().tutorial?.step).toBe('falling')
+    expect(original.step).not.toHaveBeenCalled()
+    expect(original.dropAt).not.toHaveBeenCalled()
+    expect(original.setPaused).toHaveBeenCalledExactlyOnceWith(true, 100)
+    h.tap(layout.utilityBar)
+    expect(original.setPaused).toHaveBeenLastCalledWith(false, 30000)
+    expect(h.app.getView()).toMatchObject({ score: 30, highScore: 60, settingsOpen: false })
+    expect(h.engineFactory).toHaveBeenCalledOnce()
+    expect(original.destroy).not.toHaveBeenCalled()
+    h.app.destroy()
+  })
+
   it('routes item taps and board selection with x/y, then returns to ordinary drops', () => {
     const harness = createHarness()
     harness.app.start()
@@ -329,6 +443,9 @@ describe('MiniGameApp', () => {
     expect(harness.engineFactory).not.toHaveBeenCalled()
 
     harness.tap(harness.layout.startButton)
+    expect(harness.values.has(HAS_STARTED_KEY)).toBe(false)
+    expect(harness.app.getView().tutorial?.step).toBe('aim')
+    harness.tap(layout.utilityBar)
     expect(harness.values.get(HAS_STARTED_KEY)).toBe('1')
     expect(harness.app.getView().screen).toBe('playing')
 
@@ -553,6 +670,7 @@ describe('MiniGameApp', () => {
     expect(harness.setTiltEnabled.mock.calls).toEqual([[false]])
 
     harness.tap(layout.startButton)
+    harness.tap(layout.utilityBar)
     harness.tap(layout.settingsButton, 2)
     harness.tap(layout.closeButton, 3)
     harness.app.setHidden(true)
@@ -579,6 +697,7 @@ describe('MiniGameApp', () => {
     const harness = createHarness({ hasStarted: false, throwOnSet: true })
     harness.app.start()
     harness.tap(layout.startButton)
+    harness.tap(layout.utilityBar)
     harness.engineEvents[0].onScore(20)
     harness.tap(layout.settingsButton, 2)
     harness.tap(layout.soundToggle, 3)

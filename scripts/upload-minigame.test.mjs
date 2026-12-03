@@ -38,6 +38,8 @@ async function writeValidProject(projectPath, appid = APP_ID) {
   await mkdir(projectPath, { recursive: true })
   await Promise.all([
     writeFile(join(projectPath, 'game.js'), '(() => {})()\n'),
+    writeFile(join(projectPath, 'share-friend.png'), 'friend cover'),
+    writeFile(join(projectPath, 'share-moments.png'), 'moments cover'),
     writeFile(
       join(projectPath, 'game.json'),
       `${JSON.stringify({

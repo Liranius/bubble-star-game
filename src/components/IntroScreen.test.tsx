@@ -19,7 +19,7 @@ describe('IntroScreen', () => {
 
     expect(screen.getByRole('heading', { name: '气泡星星' })).toBeInTheDocument()
     expect(screen.getByText('星光碰碰乐')).toBeInTheDocument()
-    expect(screen.getByText('移动位置，点击投放，同色同阶星星即可合成')).toBeInTheDocument()
+    expect(screen.getByText('移动位置，点击投放，图案和大小相同即可合成')).toBeInTheDocument()
     expect(screen.getByText('历史最高分')).toHaveTextContent('42')
     expect(screen.queryByText(/难度|排行榜|音效：/)).not.toBeInTheDocument()
 

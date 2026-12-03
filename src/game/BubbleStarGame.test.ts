@@ -132,6 +132,7 @@ const drawingContext = () =>
     fill: vi.fn(),
     fillRect: vi.fn(),
     fillText: vi.fn(),
+    bezierCurveTo: vi.fn(),
     lineTo: vi.fn(),
     moveTo: vi.fn(),
     restore: vi.fn(),
