@@ -4,6 +4,7 @@ import { MergeItemButton } from './GameHUD'
 import { PipePreview } from './PipePreview'
 import { drawItemRewardFlights } from '../ui/itemRewardFlight'
 import { GameAudio } from '../game/audio'
+import { useDeviceTilt } from '../hooks/useDeviceTilt'
 import { markTutorialSeen } from '../game/visitStorage'
 import { getBrowserStorage } from '../platform/keyValueStorage'
 import {
@@ -12,21 +13,38 @@ import {
 } from '../game/BubbleStarEngine'
 import {
   TutorialSession,
+  canTilt,
   canUseMagnet,
   type TutorialMode,
   type TutorialFrame,
 } from '../game/TutorialSession'
-import { drawTutorialBoard, finishLabel, TUTORIAL_FINISH, tutorialHint } from '../ui/tutorialBoard'
+import {
+  drawMagnetArrow,
+  drawTutorialBoard,
+  tutorialActionLabel,
+  TUTORIAL_FINISH,
+  tutorialHint,
+} from '../ui/tutorialBoard'
 
 interface TutorialBoardProps {
   mode: TutorialMode
   muted: boolean
   paused: boolean
+  motionGranted: boolean
+  ensureMotionPermission: () => Promise<void>
   hud: HTMLDivElement | null
   onFinish: (skipped: boolean) => void
 }
 
-export function TutorialBoard({ mode, muted, paused, onFinish, hud }: TutorialBoardProps) {
+export function TutorialBoard({
+  mode,
+  muted,
+  paused,
+  onFinish,
+  hud,
+  motionGranted,
+  ensureMotionPermission,
+}: TutorialBoardProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const session = useRef<TutorialSession | null>(null)
   const pointer = useRef<number | null>(null)
@@ -34,12 +52,20 @@ export function TutorialBoard({ mode, muted, paused, onFinish, hud }: TutorialBo
   const step = frame?.step ?? 'aim'
   const magnet = useRef<HTMLButtonElement>(null)
   const flight = useRef<HTMLCanvasElement>(null)
+  const [hidden, setHidden] = useState(document.hidden)
+  const action = tutorialActionLabel(step, mode)
+  useDeviceTilt({
+    enabled: canTilt(step) && motionGranted && !paused && !hidden,
+    onTilt: (angle, at) => session.current?.setGravityTilt(angle, at),
+    onReset: () => session.current?.resetGravityTilt(),
+  })
 
   useEffect(() => {
     const element = canvas.current!
     const ctx = element.getContext('2d')
     if (!ctx) return
     const ratio = Math.min(3, window.devicePixelRatio || 1)
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')
     element.width = Math.round(WIDTH * ratio)
     element.height = Math.round(HEIGHT * ratio)
     ctx.scale(element.width / WIDTH, element.height / HEIGHT)
@@ -57,10 +83,10 @@ export function TutorialBoard({ mode, muted, paused, onFinish, hud }: TutorialBo
     let id: number
     setFrame(practice.frame)
     let lastStep = practice.frame.step
-    let drawingFlight = false
+    let drawingOverlay = false
     const animate = (now: number) => {
       practice.step(now)
-      drawTutorialBoard(ctx, practice.frame)
+      drawTutorialBoard(ctx, practice.frame, reducedMotion?.matches)
       if (lastStep !== practice.frame.step) {
         lastStep = practice.frame.step
         setFrame(practice.frame)
@@ -68,7 +94,8 @@ export function TutorialBoard({ mode, muted, paused, onFinish, hud }: TutorialBo
       const snapshot = practice.frame.snapshot
       const layer = flight.current
       const flights = snapshot.rewardFlights
-      if (layer && magnet.current && flights?.length) {
+      const showArrow = practice.frame.step === 'item'
+      if (layer && magnet.current && (showArrow || flights?.length)) {
         const slot = magnet.current.getBoundingClientRect()
         const bounds = layer.getBoundingClientRect()
         const overlay = layer.getContext('2d')
@@ -79,17 +106,26 @@ export function TutorialBoard({ mode, muted, paused, onFinish, hud }: TutorialBo
             layer.width = w
             layer.height = h
           }
-          overlay.setTransform(ratio, 0, 0, ratio, 0, 0)
-          overlay.clearRect(0, 0, bounds.width, bounds.height)
-          drawItemRewardFlights(overlay, flights, snapshot.now, element.getBoundingClientRect(), {
-            x: slot.left + slot.width / 2,
-            y: slot.top + slot.height / 2,
-          })
-          drawingFlight = true
+          overlay.setTransform(
+            w / bounds.width,
+            0,
+            0,
+            h / bounds.height,
+            (-bounds.left * w) / bounds.width,
+            (-bounds.top * h) / bounds.height,
+          )
+          overlay.clearRect(bounds.left, bounds.top, bounds.width, bounds.height)
+          if (showArrow) drawMagnetArrow(overlay, slot, reducedMotion?.matches ? 0 : snapshot.now)
+          if (flights?.length)
+            drawItemRewardFlights(overlay, flights, snapshot.now, element.getBoundingClientRect(), {
+              x: slot.left + slot.width / 2,
+              y: slot.top + slot.height / 2,
+            })
+          drawingOverlay = true
         }
-      } else if (layer && drawingFlight) {
+      } else if (layer && drawingOverlay) {
         layer.width = 0
-        drawingFlight = false
+        drawingOverlay = false
       }
       id = requestAnimationFrame(animate)
     }
@@ -105,6 +141,7 @@ export function TutorialBoard({ mode, muted, paused, onFinish, hud }: TutorialBo
   useEffect(() => {
     const sync = () => {
       pointer.current = null
+      setHidden(document.hidden)
       session.current?.setPaused(paused || document.hidden, performance.now())
     }
     sync()
@@ -211,13 +248,17 @@ export function TutorialBoard({ mode, muted, paused, onFinish, hud }: TutorialBo
       <span className="tutorial-hint" id="tutorial-hint" role="status">
         {hint}
       </span>
-      {(step === 'done' || step === 'reward') && (
+      {action && (
         <button
           type="button"
           className="tutorial-finish"
-          onClick={() =>
-            step === 'reward' ? session.current?.practiceMagnet(performance.now()) : onFinish(false)
-          }
+          onClick={() => {
+            if (step === 'reward') {
+              void ensureMotionPermission()
+              session.current?.practiceMagnet(performance.now())
+            } else if (canTilt(step)) session.current?.finishTilt()
+            else onFinish(false)
+          }}
           style={{
             top: (TUTORIAL_FINISH.y / HEIGHT) * 100 + '%',
             left: (TUTORIAL_FINISH.x / WIDTH) * 100 + '%',
@@ -225,7 +266,7 @@ export function TutorialBoard({ mode, muted, paused, onFinish, hud }: TutorialBo
             height: (TUTORIAL_FINISH.height / HEIGHT) * 100 + '%',
           }}
         >
-          {step === 'reward' ? '试试磁铁' : finishLabel(mode)}
+          {action}
         </button>
       )}
       {step !== 'done' && (

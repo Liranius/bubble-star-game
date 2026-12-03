@@ -6,7 +6,7 @@ import type {
 import { DEFAULT_GAME_SETTINGS, readGameSettings, writeGameSettings } from '../game/gameSettings'
 import { readHighScore, recordHighScore, writeHighScore } from '../game/scoreStorage'
 import type { StarKind } from '../game/starConfig'
-import { TutorialSession } from '../game/TutorialSession'
+import { canTilt, TutorialSession } from '../game/TutorialSession'
 import {
   readHasStarted,
   writeHasStarted,
@@ -198,6 +198,16 @@ export class MiniGameApp {
     return this.createView()
   }
 
+  setGravityTilt(angle: number, at: number) {
+    if (!this.tiltEnabled) return false
+    return (this.tutorial ?? this.engine)?.setGravityTilt(angle, at) ?? false
+  }
+
+  resetGravityTilt() {
+    const active = this.tutorial ?? this.engine
+    active?.resetGravityTilt()
+  }
+
   private canAcceptTouch(): boolean {
     return this.started && !this.destroyed && !this.hidden && this.view.fatalError === null
   }
@@ -242,11 +252,18 @@ export class MiniGameApp {
       case 'practice-magnet':
         this.tutorial?.practiceMagnet(this.dependencies.now())
         break
+      case 'finish-tilt':
+        this.tutorial?.finishTilt()
+        break
       case 'finish':
       case 'skip':
         if (action.kind === 'skip') {
           this.skipNoticeUntil = this.dependencies.now() + SKIP_NOTICE_MS
           markTutorialSeen(this.dependencies.storage)
+          if (this.tiltEnabled) {
+            this.tiltEnabled = false
+            this.dependencies.setTiltEnabled(false)
+          }
         }
         this.tutorial?.destroy()
         this.tutorial = null
@@ -386,8 +403,7 @@ export class MiniGameApp {
       this.started &&
       !this.destroyed &&
       this.view.screen === 'playing' &&
-      this.engine !== null &&
-      !this.tutorial &&
+      (this.tutorial ? canTilt(this.tutorial.frame.step) : this.engine !== null) &&
       !this.hidden &&
       !this.view.settingsOpen &&
       !this.view.gameOver
@@ -426,8 +442,10 @@ export class MiniGameApp {
     this.frameId = null
     if (this.destroyed) return
     const now = this.dependencies.now()
-    if (this.tutorial) this.tutorial.step(now)
-    else this.engine?.step(now)
+    if (this.tutorial) {
+      this.tutorial.step(now)
+      this.syncTiltAvailability()
+    } else this.engine?.step(now)
     this.publish(now)
     this.scheduleFrame()
   }

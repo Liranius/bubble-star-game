@@ -2,6 +2,7 @@ import { BUBBLE_STAR_DANGER_LINE_Y, BUBBLE_STAR_DESIGN_HEIGHT } from '../game/Bu
 import { drawBubbleStarBoard } from '../game/BubbleStarBoardRenderer'
 import {
   canAim,
+  canTilt,
   PRACTICE_START_SCORE,
   type TutorialFrame,
   type TutorialMode,
@@ -14,13 +15,19 @@ import { getStarTier } from '../game/starConfig'
 import type { Canvas2D } from '../game/canvas2d'
 import { fillRoundedPanel } from './bubbleStarCanvasPrimitives'
 import { BUBBLE_STAR_UI_DESIGN as design } from './bubbleStarUiDesign'
+import type { Rect } from './bubbleStarUiLayout'
 
 export const TUTORIAL_FINISH = { x: 104, y: 383, width: 212, height: 64 }
-export const finishLabel = (mode: TutorialMode) => (mode === 'first' ? '开始挑战' : '继续游戏')
+export function tutorialActionLabel(step: TutorialStep, mode: TutorialMode) {
+  if (step === 'reward') return '试试磁铁'
+  if (canTilt(step)) return '下一步'
+  if (step === 'done') return mode === 'first' ? '开始挑战' : '继续游戏'
+  return null
+}
 export const SKIP_NOTICE = '可在「设置 → 新手教学」中重看'
 export const SKIP_NOTICE_MS = 3600
 export const TUTORIAL_HINTS = {
-  aim: [1, '瞄准落点', '按住棋盘，左右拖动，松手投放', '正式对局中，倾斜手机能让气泡滚动'],
+  aim: [1, '瞄准落点', '按住棋盘，左右拖动，松手投放', '虚线会跟着手指移动，帮你瞄准'],
   swap: [2, '换一颗四叶草', '点击顶部管道，交换两颗气泡', '关闭「展示下一个」后无法交换'],
   match: [3, '同图案、同大小才能合成', '瞄准刚才那颗，再放一颗', '两颗最大的气泡相碰就会消除'],
   retry: [3, '差一点，再试一次', '对准圈里的四叶草，松手投放', '两颗最大的气泡相碰就会消除'],
@@ -33,12 +40,9 @@ export const TUTORIAL_HINTS = {
   item: [5, '隔得远，也能合并', '点击左下角的磁铁', '磁铁只在本局有效，用完可再赚'],
   select: [5, '选一颗落地的气泡', '先点你希望保留的位置', '再点磁铁可以取消，不会消耗道具'],
   pair: [5, '再点另一颗四叶草', '选图案和大小都相同的气泡', '点已选气泡可撤销，成功才扣磁铁'],
-  done: [
-    6,
-    '合成成功！留意危险线',
-    '别让气泡长时间堆过这条线',
-    '正式对局中，点左上角分数可看最高分',
-  ],
+  tilt: [6, '倾斜手机，让气泡滚动', '试着向左或向右倾斜手机', '利用重力，让分开的气泡相遇！'],
+  rolled: [6, '倾斜手机，让气泡滚动', '成功！气泡滚起来了', '哪边低，气泡就往哪边滚'],
+  done: [7, '最后，留意危险线', '别让气泡长时间堆过这条线', '正式对局中，点左上角分数可看最高分'],
 } as const
 export const tutorialHint = (step: TutorialStep) =>
   step === 'falling' || step === 'combining' ? null : TUTORIAL_HINTS[step]
@@ -124,7 +128,44 @@ function arrow(ctx: Canvas2D, x: number, y: number, direction: 1 | -1, now: numb
   ctx.restore()
 }
 
-export function drawTutorialBoard(ctx: Canvas2D, frame: TutorialFrame) {
+// Draw in the same screen coordinates as the button, outside the clipped board.
+export function drawMagnetArrow(ctx: Canvas2D, slot: Rect, now: number) {
+  arrow(ctx, slot.x + slot.width / 2, slot.y - 24, 1, now)
+}
+
+function drawTiltDemo(ctx: Canvas2D, now: number) {
+  const lean = Math.sin(now / 450)
+  ctx.save()
+  ctx.translate(210, 60)
+  for (const side of [-1, 1]) {
+    ctx.save()
+    ctx.scale(side, 1)
+    ctx.translate(56 + side * lean * 6, 0)
+    ctx.strokeStyle = design.colors.primary
+    ctx.lineWidth = 5
+    ctx.lineJoin = 'round'
+    ctx.beginPath()
+    ctx.moveTo(0, -10)
+    ctx.lineTo(10, 0)
+    ctx.lineTo(0, 10)
+    ctx.stroke()
+    ctx.restore()
+  }
+  ctx.rotate(lean * 0.36)
+  fillRoundedPanel(
+    ctx,
+    { x: -24, y: -39, width: 48, height: 78 },
+    10,
+    '#e4f8ef',
+    design.colors.ink,
+    4,
+  )
+  fillRoundedPanel(ctx, { x: -8, y: -33, width: 16, height: 4 }, 2, design.colors.ink)
+  drawBubbleStar(ctx, 11 * lean, 25, { color: 'mint', tier: 1 }, lean, 1, 0.44)
+  ctx.restore()
+}
+
+export function drawTutorialBoard(ctx: Canvas2D, frame: TutorialFrame, reducedMotion = false) {
   const { snapshot, step } = frame
   drawBubbleStarBoard(ctx, snapshot, undefined, canAim(step) || step === 'swap')
   const info = tutorialHint(step)
@@ -140,6 +181,8 @@ export function drawTutorialBoard(ctx: Canvas2D, frame: TutorialFrame) {
     label(ctx, '危险线', 210, y, 19, '#ffffff')
   } else if (step === 'swap') {
     arrow(ctx, 210, 25, -1, snapshot.now)
+  } else if (canTilt(step)) {
+    drawTiltDemo(ctx, reducedMotion ? 600 : snapshot.now)
   } else if (canAim(step)) {
     target(ctx, frame)
     if (step !== 'aim') progression(ctx)
@@ -153,7 +196,7 @@ export function drawTutorialBoard(ctx: Canvas2D, frame: TutorialFrame) {
   fillRoundedPanel(ctx, { ...panel, y: panel.y + 5 }, 24, '#efddb5')
   fillRoundedPanel(ctx, panel, 24, '#fffdf8', '#f2dda9')
   fillRoundedPanel(ctx, { x: 166, y: 151, width: 88, height: 36 }, 18, design.colors.primary)
-  label(ctx, `${missed ? 3 : number} / 6`, 210, 169, 18, '#ffffff')
+  label(ctx, `${missed ? 3 : number} / ${TUTORIAL_HINTS.done[0]}`, 210, 169, 18, '#ffffff')
   label(ctx, missed ? '差一点，再换一颗' : heading, 210, 215, 24, design.colors.ink, 900)
   label(ctx, hint, 210, 251, 19, '#484960', 700)
   ctx.fillStyle = '#efe4cf'
@@ -163,9 +206,6 @@ export function drawTutorialBoard(ctx: Canvas2D, frame: TutorialFrame) {
     label(ctx, `练习分  ${PRACTICE_START_SCORE}  →  ${frame.score}`, 181, 78, 24, '#277658')
     drawMergeItemIcon(ctx, 307, 59, 36)
   }
-  if (step === 'item') {
-    drawMergeItemIcon(ctx, 171, 377, 78)
-    arrow(ctx, 49, 587, 1, snapshot.now)
-  }
+  if (step === 'item') drawMergeItemIcon(ctx, 171, 377, 78)
   ctx.restore()
 }

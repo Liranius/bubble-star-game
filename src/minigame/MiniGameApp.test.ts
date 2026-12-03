@@ -214,8 +214,8 @@ describe('MiniGameApp', () => {
     h.app.start()
     h.tap(layout.startButton)
     let now = 100
-    const advance = () => {
-      for (let frame = 0; frame < 120; frame++) {
+    const advance = (frames = 120) => {
+      for (let frame = 0; frame < frames; frame++) {
         now += 17
         h.setNow(now)
         h.runNextFrame()
@@ -262,10 +262,27 @@ describe('MiniGameApp', () => {
     h.tap(layout.mergeItemButton)
     h.tap(right)
     h.tap(left)
-    advance()
-    expect(h.app.getView().tutorial?.step).toBe('done')
+    advance(40)
+    expect(h.app.getView().tutorial?.step).toBe('combining')
     expect(h.app.getView().tutorial?.snapshot.items.mergeCount).toBe(0)
     expect(h.app.getView().tutorial?.snapshot.stars[0].x).toBeGreaterThan(300)
+    expect(h.app.setGravityTilt(0.25, now)).toBe(false)
+    advance()
+    expect(h.app.getView().tutorial?.step).toBe('tilt')
+    expect(h.setTiltEnabled).toHaveBeenLastCalledWith(true)
+    expect(h.values.has(TUTORIAL_SEEN_KEY)).toBe(false)
+    h.app.setHidden(true)
+    expect(h.app.setGravityTilt(0.25, now)).toBe(false)
+    h.app.setHidden(false)
+    expect(h.app.setGravityTilt(0.25, now)).toBe(true)
+    advance(180)
+    expect(h.app.getView().tutorial?.step).toBe('rolled')
+    expect(h.app.getView().tutorial?.snapshot.stars).toHaveLength(1)
+    expect(h.app.getView().score).toBe(0)
+    expect(h.values.has(TUTORIAL_SEEN_KEY)).toBe(false)
+    h.tap(button)
+    expect(h.app.getView().tutorial?.step).toBe('done')
+    expect(h.setTiltEnabled).toHaveBeenLastCalledWith(false)
     h.tap(button)
     expect(h.values.get(TUTORIAL_SEEN_KEY)).toBe('1')
     expect(h.values.get(HAS_STARTED_KEY)).toBe('1')

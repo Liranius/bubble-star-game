@@ -404,6 +404,9 @@ button:focus-visible {
   .item-reward-overlay {
     display: none;
   }
+  .tutorial-hud--item .item-reward-overlay {
+    display: block;
+  }
 }
 
 .hud-merge-button:disabled {

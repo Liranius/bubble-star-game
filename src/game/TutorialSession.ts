@@ -5,6 +5,8 @@ import { getStarTier, type StarKind } from './starConfig'
 const clover: StarKind = { color: 'mint', tier: 1 }
 const redStar: StarKind = { color: 'coral', tier: 1 }
 const target: StarKind = { color: 'mint', tier: 2 }
+const tiltPositions = [120, 300]
+const rollDistance = 20
 export const PRACTICE_START_SCORE = MERGE_ITEM_SCORE_INTERVAL - getStarTier(clover.tier).score
 export type TutorialMode = 'first' | 'replay'
 export type TutorialStep =
@@ -18,6 +20,8 @@ export type TutorialStep =
   | 'select'
   | 'pair'
   | 'combining'
+  | 'tilt'
+  | 'rolled'
   | 'done'
 
 export interface TutorialFrame {
@@ -30,16 +34,19 @@ export interface TutorialFrame {
 export const canAim = (step: TutorialStep) => step === 'aim' || step === 'match' || step === 'retry'
 export const canUseMagnet = (step: TutorialStep) =>
   step === 'item' || step === 'select' || step === 'pair'
+export const canTilt = (step: TutorialStep) => step === 'tilt' || step === 'rolled'
 
 function stepFor(
-  { stars, now, currentStar, items }: BubbleStarSnapshot,
-  practicingItem: boolean,
+  { stars, currentStar, items }: BubbleStarSnapshot,
+  previous: TutorialStep,
 ): TutorialStep {
-  if (practicingItem) {
-    if (items.mergeCount === 0) {
-      const mergedAt = stars[0]?.scaleStartedAt ?? 0
-      return now - mergedAt < 700 ? 'combining' : 'done'
-    }
+  if (previous === 'done' || previous === 'rolled') return previous
+  if (previous === 'tilt') {
+    const moved = stars.some((star, i) => Math.abs(star.x - tiltPositions[i]) >= rollDistance)
+    return moved || stars.length < tiltPositions.length ? 'rolled' : 'tilt'
+  }
+  if (canUseMagnet(previous) || previous === 'combining') {
+    if (items.mergeCount === 0) return 'combining'
     if (!items.mergeActive) return 'item'
     return items.selectedStarId === null ? 'select' : 'pair'
   }
@@ -50,11 +57,10 @@ function stepFor(
   return stars.length > 1 ? 'retry' : 'match'
 }
 
-// Both exercises use normal game physics and scoring in a separate, disposable world.
+// Exercises use normal game physics and scoring in a separate, disposable world.
 export class TutorialSession {
   private engine: BubbleStarEngine
   private score = PRACTICE_START_SCORE
-  private practicingItem = false
   frame: TutorialFrame
 
   constructor(
@@ -67,7 +73,7 @@ export class TutorialSession {
     this.frame = { mode, snapshot: this.engine.getSnapshot(now), step: 'aim', score: this.score }
   }
 
-  private createBoard(now: number, magnets = 0) {
+  private createBoard(now: number, positions: number[] = [], magnets = 0) {
     const engine = new BubbleStarEngine(
       {
         onNextStar() {},
@@ -82,12 +88,7 @@ export class TutorialSession {
         next: redStar,
         score: this.score,
         magnets,
-        targets: this.practicingItem
-          ? [
-              { star: target, x: 86 },
-              { star: target, x: 334 },
-            ]
-          : [],
+        targets: positions.map((x) => ({ star: target, x })),
       },
     )
     engine.start(now)
@@ -95,9 +96,14 @@ export class TutorialSession {
   }
 
   private refresh(now: number) {
-    const snapshot = this.engine.getSnapshot(now)
-    const step = stepFor(snapshot, this.practicingItem)
-    if (step === 'done' && this.frame.step !== 'done') this.onComplete()
+    let snapshot = this.engine.getSnapshot(now)
+    let step = stepFor(snapshot, this.frame.step)
+    if (step === 'combining' && snapshot.now - (snapshot.stars[0]?.scaleStartedAt ?? 0) >= 1000) {
+      this.engine.destroy()
+      this.engine = this.createBoard(now, tiltPositions)
+      snapshot = this.engine.getSnapshot(now)
+      step = 'tilt'
+    }
     this.frame = {
       mode: this.frame.mode,
       snapshot,
@@ -133,15 +139,29 @@ export class TutorialSession {
     if (this.frame.step !== 'reward') return
     const magnets = this.frame.snapshot.items.mergeCount
     this.engine.destroy()
-    this.practicingItem = true
-    this.engine = this.createBoard(now, magnets)
-    this.refresh(now)
+    this.engine = this.createBoard(now, [86, 334], magnets)
+    this.frame = { ...this.frame, step: 'item', snapshot: this.engine.getSnapshot(now) }
   }
 
   toggleMagnet(now: number) {
     if (!canUseMagnet(this.frame.step)) return
     this.engine.toggleMergeItem()
     this.refresh(now)
+  }
+
+  setGravityTilt(angle: number, now: number) {
+    return canTilt(this.frame.step) && this.engine.setGravityTilt(angle, now)
+  }
+
+  resetGravityTilt() {
+    this.engine.resetGravityTilt()
+  }
+
+  finishTilt() {
+    if (!canTilt(this.frame.step)) return
+    this.resetGravityTilt()
+    this.frame = { ...this.frame, step: 'done' }
+    this.onComplete()
   }
 
   setPaused(paused: boolean, now: number) {

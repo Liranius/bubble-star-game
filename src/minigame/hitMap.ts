@@ -1,5 +1,5 @@
 import { TUTORIAL_FINISH } from '../ui/tutorialBoard'
-import { canUseMagnet, type TutorialStep } from '../game/TutorialSession'
+import { canTilt, canUseMagnet, type TutorialStep } from '../game/TutorialSession'
 import { contains, toBoardPoint, type MiniGameLayout, type Point } from './layout'
 
 export type MiniGameScreen = 'home' | 'playing' | 'settings' | 'game-over' | 'tutorial'
@@ -25,6 +25,7 @@ export type MiniGameHitAction =
   | { kind: 'skip' }
   | { kind: 'finish' }
   | { kind: 'practice-magnet' }
+  | { kind: 'finish-tilt' }
 
 const NONE: MiniGameHitAction = { kind: 'none' }
 
@@ -50,6 +51,12 @@ export const resolveMiniGameHit = (
     if (tutorialStep === 'swap' && contains(layout.swapButton, point)) return { kind: 'swap' }
     if (tutorialStep === 'reward' && contains(TUTORIAL_FINISH, toBoardPoint(layout, point)))
       return { kind: 'practice-magnet' }
+    if (
+      tutorialStep &&
+      canTilt(tutorialStep) &&
+      contains(TUTORIAL_FINISH, toBoardPoint(layout, point))
+    )
+      return { kind: 'finish-tilt' }
     if (tutorialStep && canUseMagnet(tutorialStep) && contains(layout.mergeItemButton, point))
       return { kind: 'merge-item' }
     return contains(layout.board, point) ? { kind: 'board' } : NONE

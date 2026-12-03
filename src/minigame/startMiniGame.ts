@@ -1,4 +1,4 @@
-import { BubbleStarEngine, type BubbleStarEnginePort } from '../game/BubbleStarEngine'
+import { BubbleStarEngine } from '../game/BubbleStarEngine'
 import { createWxStorage } from './wxStorage'
 import { MiniGameApp } from './MiniGameApp'
 import { WxGameSurface } from './WxGameSurface'
@@ -18,7 +18,6 @@ export const startMiniGame = (wxApi: WxApi): MiniGameRuntimeHandle => {
   let app: MiniGameApp | null = null
   let tilt: WxTiltInput | null = null
   let lifecycle: WxLifecycle | null = null
-  let currentEngine: BubbleStarEnginePort | null = null
   let stopSharing: (() => void) | undefined
   let destroyed = false
 
@@ -37,16 +36,12 @@ export const startMiniGame = (wxApi: WxApi): MiniGameRuntimeHandle => {
     audio = new WxToneAudio(wxApi)
     tilt = new WxTiltInput(
       wxApi,
-      (tiltRadians, at) => currentEngine?.setGravityTilt(tiltRadians, at),
-      () => currentEngine?.resetGravityTilt(),
+      (tiltRadians, at) => app?.setGravityTilt(tiltRadians, at),
+      () => app?.resetGravityTilt(),
     )
     app = new MiniGameApp(surface.layout, {
       storage: createWxStorage(wxApi),
-      engineFactory: (events) => {
-        const engine = new BubbleStarEngine(events)
-        currentEngine = engine
-        return engine
-      },
+      engineFactory: (events) => new BubbleStarEngine(events),
       now: Date.now,
       requestFrame: (callback) => wxApi.requestAnimationFrame(callback),
       cancelFrame: (id) => wxApi.cancelAnimationFrame(id),
