@@ -1,5 +1,10 @@
 import { TUTORIAL_FINISH } from '../ui/tutorialBoard'
-import { canTilt, canUseMagnet, type TutorialStep } from '../game/TutorialSession'
+import {
+  canTilt,
+  canUseMagnet,
+  practicingPreview,
+  type TutorialStep,
+} from '../game/TutorialSession'
 import { contains, toBoardPoint, type MiniGameLayout, type Point } from './layout'
 
 export type MiniGameScreen = 'home' | 'playing' | 'settings' | 'game-over' | 'tutorial'
@@ -26,6 +31,7 @@ export type MiniGameHitAction =
   | { kind: 'finish' }
   | { kind: 'practice-magnet' }
   | { kind: 'finish-tilt' }
+  | { kind: 'finish-settings' }
 
 const NONE: MiniGameHitAction = { kind: 'none' }
 
@@ -36,11 +42,13 @@ export const resolveMiniGameHit = (
   mergeItemAvailable = false,
   tutorialStep?: TutorialStep,
 ): MiniGameHitAction => {
-  if (screen === 'settings') {
+  const practice = screen === 'tutorial' && practicingPreview(tutorialStep)
+  if (screen === 'settings' || practice) {
     if (contains(layout.closeButton, point)) return { kind: 'close-settings' }
-    if (contains(layout.soundToggle, point)) return { kind: 'toggle-sound' }
+    if (!practice && contains(layout.soundToggle, point)) return { kind: 'toggle-sound' }
     if (contains(layout.previewToggle, point)) return { kind: 'toggle-preview' }
-    if (contains(layout.tutorialButton, point)) return { kind: 'tutorial' }
+    if (contains(layout.tutorialButton, point))
+      return { kind: practice ? 'finish-settings' : 'tutorial' }
     return NONE
   }
 
@@ -48,6 +56,8 @@ export const resolveMiniGameHit = (
     if (tutorialStep === 'done')
       return contains(TUTORIAL_FINISH, toBoardPoint(layout, point)) ? { kind: 'finish' } : NONE
     if (contains(tutorialSkipRect(layout), point)) return { kind: 'skip' }
+    if (tutorialStep === 'settings' && contains(layout.settingsButton, point))
+      return { kind: 'open-settings' }
     if (tutorialStep === 'swap' && contains(layout.swapButton, point)) return { kind: 'swap' }
     if (tutorialStep === 'reward' && contains(TUTORIAL_FINISH, toBoardPoint(layout, point)))
       return { kind: 'practice-magnet' }

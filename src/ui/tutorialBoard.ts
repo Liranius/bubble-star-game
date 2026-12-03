@@ -3,13 +3,12 @@ import { drawBubbleStarBoard } from '../game/BubbleStarBoardRenderer'
 import {
   canAim,
   canTilt,
-  PRACTICE_START_SCORE,
+  practicingPreview,
   type TutorialFrame,
   type TutorialMode,
   type TutorialStep,
 } from '../game/TutorialSession'
 import { drawBubbleStar } from '../game/starDrawing'
-import { MERGE_ITEM_SCORE_INTERVAL } from '../game/gameItems'
 import { drawMergeItemIcon } from './mergeItemIcon'
 import { getStarTier } from '../game/starConfig'
 import type { Canvas2D } from '../game/canvas2d'
@@ -28,24 +27,43 @@ export const SKIP_NOTICE = '可在「设置 → 新手教学」中重看'
 export const SKIP_NOTICE_MS = 3600
 export const TUTORIAL_HINTS = {
   aim: [1, '瞄准落点', '按住棋盘，左右拖动，松手投放', '虚线会跟着手指移动，帮你瞄准'],
-  swap: [2, '换一颗四叶草', '点击顶部管道，交换两颗气泡', '关闭「展示下一个」后无法交换'],
+  swap: [2, '换一颗四叶草', '点击顶部管道，交换两颗气泡', '管道里露出的就是下一颗气泡'],
   match: [3, '同图案、同大小才能合成', '瞄准刚才那颗，再放一颗', '两颗最大的气泡相碰就会消除'],
   retry: [3, '差一点，再试一次', '对准圈里的四叶草，松手投放', '两颗最大的气泡相碰就会消除'],
-  reward: [
-    4,
-    '获得远距合并磁铁！',
-    `本局每满 ${MERGE_ITEM_SCORE_INTERVAL} 分，获得一个磁铁`,
-    '3 秒内连续合成或消除有加分',
+  reward: [4, '获得远距合并磁铁！', '得分越高，获得的磁铁就越多', '3 秒内连续合成或消除有加分'],
+  item: [5, '隔得远，也能合并', '点击左下角的磁铁', '圆环满了再得一枚，磁铁仅本局有效'],
+  select: [5, '先选一颗气泡', '这颗气泡会留在原地', '第二颗气泡会被吸到这里'],
+  pair: [
+    5,
+    '再选一颗相同的气泡',
+    '它会被吸到第一颗气泡的位置',
+    '图案和大小都要相同，合并成功才消耗磁铁',
   ],
-  item: [5, '隔得远，也能合并', '点击左下角的磁铁', '磁铁只在本局有效，用完可再赚'],
-  select: [5, '选一颗落地的气泡', '先点你希望保留的位置', '再点磁铁可以取消，不会消耗道具'],
-  pair: [5, '再点另一颗四叶草', '选图案和大小都相同的气泡', '点已选气泡可撤销，成功才扣磁铁'],
-  tilt: [6, '倾斜手机，让气泡滚动', '试着向左或向右倾斜手机', '利用重力，让分开的气泡相遇！'],
+  tilt: [6, '倾斜手机，让气泡滚动', '竖握手机，让左边或右边低一些', '倾斜约 15°，保持一会儿'],
   rolled: [6, '倾斜手机，让气泡滚动', '成功！气泡滚起来了', '哪边低，气泡就往哪边滚'],
-  done: [7, '最后，留意危险线', '别让气泡长时间堆过这条线', '正式对局中，点左上角分数可看最高分'],
+  settings: [7, '想挑战更高难度？', '点右下角的齿轮，打开设置', '试试关闭「展示下一个」'],
+  done: [8, '最后，留意危险线', '别让气泡长时间堆过这条线', '正式对局中，点左上角分数可看最高分'],
 } as const
+const TILT_HELP = {
+  ios: [
+    '请检查微信是否被限制访问动作数据',
+    '设置 → 隐私与安全 → 运动与健身',
+    '在「限制动作数据」中移除微信',
+  ],
+  android: [
+    '请检查微信是否被限制访问传感器',
+    '在手机设置中找到微信的权限管理',
+    '允许访问设备动作与方向或传感器',
+  ],
+} as const
+const PREVIEW_ON = ['提前知道下一颗，就能规划落点', '遇到不好放的气泡，还能交换'] as const
+const PREVIEW_OFF = ['看不到下一颗，也无法交换气泡', '每次投放都更考验你的判断！'] as const
+export const previewPracticeHint = (showNext: boolean) => (showNext ? PREVIEW_ON : PREVIEW_OFF)
+export const PREVIEW_PRACTICE_NOTE = '仅供练习，不会更改你的设置'
 export const tutorialHint = (step: TutorialStep) =>
-  step === 'falling' || step === 'combining' ? null : TUTORIAL_HINTS[step]
+  step === 'falling' || step === 'combining' || practicingPreview(step)
+    ? null
+    : TUTORIAL_HINTS[step]
 
 function label(
   ctx: Canvas2D,
@@ -129,7 +147,7 @@ function arrow(ctx: Canvas2D, x: number, y: number, direction: 1 | -1, now: numb
 }
 
 // Draw in the same screen coordinates as the button, outside the clipped board.
-export function drawMagnetArrow(ctx: Canvas2D, slot: Rect, now: number) {
+export function drawTutorialArrow(ctx: Canvas2D, slot: Rect, now: number) {
   arrow(ctx, slot.x + slot.width / 2, slot.y - 24, 1, now)
 }
 
@@ -192,20 +210,25 @@ export function drawTutorialBoard(ctx: Canvas2D, frame: TutorialFrame, reducedMo
         arrow(ctx, star.x, star.y - 73, 1, snapshot.now)
     }
   }
-  const panel = { x: 23, y: 169, width: 374, height: 158 }
+  const help = frame.tiltHelp && frame.tiltHelp !== 'other' ? TILT_HELP[frame.tiltHelp] : null
+  const panel = { x: 23, y: 169, width: 374, height: help ? 188 : 158 }
   fillRoundedPanel(ctx, { ...panel, y: panel.y + 5 }, 24, '#efddb5')
   fillRoundedPanel(ctx, panel, 24, '#fffdf8', '#f2dda9')
   fillRoundedPanel(ctx, { x: 166, y: 151, width: 88, height: 36 }, 18, design.colors.primary)
   label(ctx, `${missed ? 3 : number} / ${TUTORIAL_HINTS.done[0]}`, 210, 169, 18, '#ffffff')
-  label(ctx, missed ? '差一点，再换一颗' : heading, 210, 215, 24, design.colors.ink, 900)
-  label(ctx, hint, 210, 251, 19, '#484960', 700)
+  const title = help ? '暂未收到倾斜数据' : missed ? '差一点，再换一颗' : heading
+  label(ctx, title, 210, 215, 24, design.colors.ink, 900)
+  label(ctx, help?.[0] ?? hint, 210, 251, 19, '#484960', 700)
   ctx.fillStyle = '#efe4cf'
   ctx.fillRect(53, 276, 314, 1.5)
-  label(ctx, tip, 210, 301, 16, '#66627b', 600)
-  if (step === 'reward') {
-    label(ctx, `练习分  ${PRACTICE_START_SCORE}  →  ${frame.score}`, 181, 78, 24, '#277658')
-    drawMergeItemIcon(ctx, 307, 59, 36)
+  if (help) {
+    label(ctx, help[1], 210, 302, 17, '#66627b', 600)
+    label(ctx, help[2], 210, 330, 17, '#66627b', 600)
+  } else {
+    const note = frame.tiltHelp === 'other' ? '暂未收到倾斜数据，可点「下一步」' : tip
+    label(ctx, note, 210, 301, 16, '#66627b', 600)
   }
+  if (step === 'reward') drawMergeItemIcon(ctx, 179, 32, 62)
   if (step === 'item') drawMergeItemIcon(ctx, 171, 377, 78)
   ctx.restore()
 }

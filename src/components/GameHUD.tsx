@@ -4,9 +4,10 @@ import type { ScoreDisplayMode } from '../ui/bubbleStarUiView'
 import { PipePreview } from './PipePreview'
 import { SettingsIcon } from './SettingsIcon'
 import { MergeItemIcon } from './MergeItemIcon'
-import { createGameItemsState, type GameItemsState } from '../game/gameItems'
+import { createGameItemsState, magnetProgress, type GameItemsState } from '../game/gameItems'
 
 export interface GameHUDProps {
+  score: number
   displayedScore: number
   scoreMode: ScoreDisplayMode
   nextStar: StarKind
@@ -24,6 +25,7 @@ export interface GameHUDProps {
 
 export function GameHUD({
   displayedScore,
+  score,
   scoreMode,
   nextStar,
   nextRevealId,
@@ -59,6 +61,7 @@ export function GameHUD({
       />
       <div className="game-utility-bar">
         <MergeItemButton
+          score={score}
           items={items}
           mergeItemButtonRef={mergeItemButtonRef}
           onToggleMergeItem={onToggleMergeItem}
@@ -101,25 +104,41 @@ export function GameHUD({
             </svg>
           </span>
         </button>
-        <button
-          className="hud-settings-button"
-          type="button"
-          aria-label="设置"
-          onClick={onOpenSettings}
-        >
-          <span className="hud-settings-button__face" aria-hidden="true">
-            <SettingsIcon size={25} />
-          </span>
-        </button>
+        <SettingsButton onOpenSettings={onOpenSettings} />
       </div>
     </aside>
   )
 }
+export function SettingsButton({
+  onOpenSettings,
+  buttonRef,
+}: Pick<GameHUDProps, 'onOpenSettings'> & { buttonRef?: Ref<HTMLButtonElement> }) {
+  return (
+    <button
+      ref={buttonRef}
+      className="hud-settings-button"
+      type="button"
+      aria-label="设置"
+      aria-haspopup="dialog"
+      onClick={onOpenSettings}
+    >
+      <span className="hud-settings-button__face" aria-hidden="true">
+        <SettingsIcon size={25} />
+      </span>
+    </button>
+  )
+}
+
 export function MergeItemButton({
   items,
+  score,
   mergeItemButtonRef,
   onToggleMergeItem,
-}: Pick<GameHUDProps, 'mergeItemButtonRef' | 'onToggleMergeItem'> & { items: GameItemsState }) {
+}: Pick<GameHUDProps, 'mergeItemButtonRef' | 'onToggleMergeItem'> & {
+  items: GameItemsState
+  score: number
+}) {
+  const { remaining, fraction } = magnetProgress(score)
   return (
     <button
       ref={mergeItemButtonRef}
@@ -127,13 +146,20 @@ export function MergeItemButton({
       type="button"
       aria-label={`远距合并，剩余 ${items.mergeCount} 个${items.mergeActive ? '，点击取消' : ''}`}
       aria-pressed={items.mergeActive}
-      aria-description="选择两颗已落地、图案和大小都相同的气泡进行合并"
+      aria-description={`再得 ${remaining} 分获得下一枚磁铁。选择两颗已落地、图案和大小都相同的气泡进行合并`}
       disabled={items.mergeCount === 0}
       onClick={onToggleMergeItem}
     >
       <span className="hud-merge-button__face">
         <MergeItemIcon />
       </span>
+      <span
+        className="magnet-progress"
+        aria-hidden="true"
+        style={{
+          background: `conic-gradient(from 75deg, var(--bubble-star-primary) ${fraction * 100}%, #fff9 0)`,
+        }}
+      />
       <span className="hud-item-count" aria-hidden="true">
         {items.mergeCount}
       </span>

@@ -46,7 +46,12 @@ export const startMiniGame = (wxApi: WxApi): MiniGameRuntimeHandle => {
       requestFrame: (callback) => wxApi.requestAnimationFrame(callback),
       cancelFrame: (id) => wxApi.cancelAnimationFrame(id),
       audio,
-      render: (view) => surface?.render(view),
+      render: (view) => {
+        if (view.tutorial?.step === 'tilt' && tilt?.signalMissing(view.now)) {
+          view.tutorial = { ...view.tutorial, tiltHelp: tilt.platform }
+        }
+        surface?.render(view)
+      },
       setTiltEnabled: (enabled) => tilt?.setEnabled(enabled),
     })
     lifecycle = new WxLifecycle(wxApi, app, surface)

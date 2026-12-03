@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { MergeItemButton } from './GameHUD'
+import { MergeItemButton, SettingsButton } from './GameHUD'
+import { SettingsDialog } from './SettingsDialog'
 import { PipePreview } from './PipePreview'
 import { drawItemRewardFlights } from '../ui/itemRewardFlight'
 import { GameAudio } from '../game/audio'
@@ -15,11 +16,12 @@ import {
   TutorialSession,
   canTilt,
   canUseMagnet,
+  practicingPreview,
   type TutorialMode,
   type TutorialFrame,
 } from '../game/TutorialSession'
 import {
-  drawMagnetArrow,
+  drawTutorialArrow,
   drawTutorialBoard,
   tutorialActionLabel,
   TUTORIAL_FINISH,
@@ -51,6 +53,8 @@ export function TutorialBoard({
   const [frame, setFrame] = useState<TutorialFrame | null>(null)
   const step = frame?.step ?? 'aim'
   const magnet = useRef<HTMLButtonElement>(null)
+  const settings = useRef<HTMLButtonElement>(null)
+  const practiceOpen = practicingPreview(step)
   const flight = useRef<HTMLCanvasElement>(null)
   const [hidden, setHidden] = useState(document.hidden)
   const action = tutorialActionLabel(step, mode)
@@ -94,9 +98,10 @@ export function TutorialBoard({
       const snapshot = practice.frame.snapshot
       const layer = flight.current
       const flights = snapshot.rewardFlights
-      const showArrow = practice.frame.step === 'item'
-      if (layer && magnet.current && (showArrow || flights?.length)) {
-        const slot = magnet.current.getBoundingClientRect()
+      const showArrow = practice.frame.step === 'item' || practice.frame.step === 'settings'
+      const target = practice.frame.step === 'settings' ? settings.current : magnet.current
+      if (layer && target && (showArrow || flights?.length)) {
+        const slot = target.getBoundingClientRect()
         const bounds = layer.getBoundingClientRect()
         const overlay = layer.getContext('2d')
         if (overlay && bounds.width > 0 && bounds.height > 0) {
@@ -115,7 +120,7 @@ export function TutorialBoard({
             (-bounds.top * h) / bounds.height,
           )
           overlay.clearRect(bounds.left, bounds.top, bounds.width, bounds.height)
-          if (showArrow) drawMagnetArrow(overlay, slot, reducedMotion?.matches ? 0 : snapshot.now)
+          if (showArrow) drawTutorialArrow(overlay, slot, reducedMotion?.matches ? 0 : snapshot.now)
           if (flights?.length)
             drawItemRewardFlights(overlay, flights, snapshot.now, element.getBoundingClientRect(), {
               x: slot.left + slot.width / 2,
@@ -159,12 +164,12 @@ export function TutorialBoard({
       {hud &&
         frame &&
         createPortal(
-          <div className={`game-hud tutorial-hud tutorial-hud--${step}`}>
+          <div className={`game-hud tutorial-hud tutorial-hud--${step}`} inert={practiceOpen}>
             <span className="hud-score tutorial-heading">新手教学</span>
             <div inert={step !== 'swap'}>
               <PipePreview
                 nextStar={frame.snapshot.nextStar}
-                showNext
+                showNext={step !== 'previewOff'}
                 revealId={0}
                 onSwap={() => session.current?.swap(performance.now())}
               />
@@ -172,11 +177,18 @@ export function TutorialBoard({
             <div className="game-utility-bar tutorial-actions">
               <div inert={!canUseMagnet(step)}>
                 <MergeItemButton
+                  score={frame.score}
                   items={frame.snapshot.items}
                   mergeItemButtonRef={magnet}
                   onToggleMergeItem={() => session.current?.toggleMagnet(performance.now())}
                 />
               </div>
+              {(step === 'settings' || practiceOpen) && (
+                <SettingsButton
+                  buttonRef={settings}
+                  onOpenSettings={() => session.current?.openSettings()}
+                />
+              )}
             </div>
             <canvas
               ref={flight}
@@ -189,8 +201,21 @@ export function TutorialBoard({
           hud,
         )}
 
+      {hud &&
+        practiceOpen &&
+        createPortal(
+          <SettingsDialog
+            settings={{ soundEnabled: !muted, showNext: step === 'previewOn' }}
+            focusEnabled={!paused}
+            onChange={() => session.current?.togglePreview()}
+            onClose={() => session.current?.closeSettings()}
+            onPracticeNext={() => session.current?.finishSettings()}
+          />,
+          hud,
+        )}
       <canvas
         ref={canvas}
+        inert={practiceOpen}
         aria-label="新手教学棋盘"
         aria-describedby="tutorial-hint"
         tabIndex={0}
@@ -245,7 +270,7 @@ export function TutorialBoard({
           event.preventDefault()
         }}
       />
-      <span className="tutorial-hint" id="tutorial-hint" role="status">
+      <span className="tutorial-hint" id="tutorial-hint" role={practiceOpen ? undefined : 'status'}>
         {hint}
       </span>
       {action && (
@@ -269,7 +294,7 @@ export function TutorialBoard({
           {action}
         </button>
       )}
-      {step !== 'done' && (
+      {step !== 'done' && !practiceOpen && (
         <div className="game-utility-bar tutorial-actions">
           <button type="button" onClick={() => onFinish(true)}>
             跳过教学

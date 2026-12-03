@@ -322,7 +322,8 @@ button:focus-visible {
   .item-reward-overlay {
     display: none;
   }
-  .tutorial-hud--item .item-reward-overlay {
+  .tutorial-hud--item .item-reward-overlay,
+  .tutorial-hud--settings .item-reward-overlay {
     display: block;
   }
 }
@@ -355,8 +356,15 @@ button:focus-visible {
 
 .hud-merge-button[aria-pressed='true'] .hud-merge-button__face {
   background: #65d6a4;
-  outline: 3px solid var(--bubble-star-primary);
-  outline-offset: 2px;
+  border-color: var(--bubble-star-primary);
+}
+
+.magnet-progress {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  mask: radial-gradient(closest-side, transparent calc(100% - 3.5px), black calc(100% - 3px));
+  pointer-events: none;
 }
 
 .hud-item-count {
@@ -682,7 +690,7 @@ button:focus-visible {
   pointer-events: auto;
 }
 
-.tutorial-actions > button {
+.tutorial-board .tutorial-actions > button {
   min-height: var(--bubble-star-min-hit-size);
   padding: 0;
   width: 120px;
@@ -712,10 +720,36 @@ button:focus-visible {
 }
 
 .tutorial-hud--swap .pipe-preview__mouth,
+.tutorial-hud--settings .hud-settings-button__face,
 .tutorial-hud--item .hud-merge-button__face {
   outline: 4px solid #ffb037;
   outline-offset: 3px;
   box-shadow: 0 0 0 9px #fff4bc;
+}
+
+.tutorial-hud--previewOn .pipe-preview,
+.tutorial-hud--previewOff .pipe-preview {
+  z-index: 11;
+}
+
+.preview-practice {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  line-height: 1.15;
+  text-align: center;
+  font-size: calc(16px * var(--settings-scale, 1));
+  color: var(--bubble-star-ink);
+}
+
+.preview-practice span {
+  font-size: calc(13px * var(--settings-scale, 1));
+  color: #66627b;
+  font-weight: 600;
+}
+
+.preview-practice + .settings-option {
+  box-shadow: 0 0 0 3px #ffae28;
 }
 
 .settings-option {

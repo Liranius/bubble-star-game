@@ -4,13 +4,14 @@ Bubble Star Game is a browser-based physics puzzle. Drop colorful bubble
 stars, combine matching colors and tiers, build combos, and keep the stack
 below the danger line. The game runs entirely in the browser.
 
-本局每累计 500 分获得一个「远距合并」道具，重新开始时清空。道具位于
+每局前两枚「远距合并」磁铁各需 500 分，从第三枚起每枚比上一枚多攒 250 分。
+磁铁外圈显示下一枚的进度，重新开始时清空。道具位于
 屏幕底部左侧，与设置按钮相对；角标始终显示剩余数量。库存为 0 时磁铁图标变淡。
 获得道具时，图标会从本次合并或消除的得分位置沿抛物线飞入左下角道具栏。
 点击道具后，依次选择两颗已落地、颜色和级别相同的气泡，无视距离合并。
 一阶、二阶配对会将先选中的气泡升阶，并移除后选中的气泡；三阶配对会
 消除两颗。成功配对才扣除一个道具，得分和连击沿用普通合并规则。
-再次点击已选气泡可撤销选择，再次点击道具可取消使用。
+选取时棋盘、危险线和连击计时暂停。再次点击已选气泡可撤销选择，再次点击道具可取消使用。
 
 The first-visit marker, settings, and high score are stored in browser
 `localStorage`. They persist across refreshes for the same browser profile and

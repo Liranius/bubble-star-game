@@ -16,6 +16,11 @@ the WeChat runtime in `src/minigame`, and shared presentation in `src/ui`.
 Validate both targets when changing shared code. Package the Web release
 before building the mini game into `dist/minigame`.
 
+For WeChat test builds, upload locally with robot 1 and a `0.1.xx` version.
+Reserve `1.x.x` for the release workflow on GitHub Actions using robot 2.
+Check the robot and version together before uploading. Track test builds
+separately from the last successful release workflow.
+
 When the repository root contains a `.codegraph/` index, use
 `codegraph_explore` or `codegraph explore` before text search or direct
 file reads to locate or understand code. Without an index, use normal

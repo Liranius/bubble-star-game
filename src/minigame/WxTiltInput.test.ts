@@ -102,6 +102,82 @@ describe('WxTiltInput', () => {
     expect(onTilt.mock.calls.map(([angle]) => angle)).toEqual([-radians(15)])
   })
 
+  it('uses iOS motion when the accelerometer reports no usable samples, then prefers recovered gravity', () => {
+    vi.useFakeTimers()
+    const { raw, wxApi } = createWxMock('ios')
+    const onTilt = vi.fn()
+    const input = new WxTiltInput(wxApi, onTilt, vi.fn())
+    input.setEnabled(true)
+    const sample = raw.onAccelerometerChange.mock.calls[0][0]
+    sample({ x: 0, y: 0, z: 0 })
+    vi.advanceTimersByTime(800)
+    sample({ x: NaN, y: -1, z: 0 })
+    vi.advanceTimersByTime(700)
+    expect(raw.startDeviceMotionListening).toHaveBeenCalledOnce()
+    const motion = raw.onDeviceMotionChange.mock.calls[0][0]
+    motion({ gamma: radians(-18) })
+    motion({ gamma: radians(18) })
+    expect(onTilt.mock.calls.map(([angle]) => angle)).toEqual([-radians(15), radians(15)])
+    sample({ x: 0, y: -1, z: 0 })
+    motion({ gamma: radians(20) })
+    expect(onTilt.mock.calls.map(([angle]) => angle)).toEqual([-radians(15), radians(15), 0])
+    input.destroy()
+    expect(raw.offDeviceMotionChange).toHaveBeenCalledWith(motion)
+    expect(raw.offAccelerometerChange).toHaveBeenCalledWith(sample)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('monitors fresh upright samples, pausing the check while hidden and rearming on resume', () => {
+    vi.useFakeTimers()
+    const { raw, wxApi } = createWxMock()
+    const input = new WxTiltInput(wxApi, vi.fn(), vi.fn())
+    input.setEnabled(true)
+    const sample = raw.onAccelerometerChange.mock.calls[0][0]
+    for (let i = 0; i < 8; i++) {
+      sample({ x: 0, y: -1, z: 0 })
+      vi.advanceTimersByTime(400)
+    }
+    input.setEnabled(false)
+    vi.advanceTimersByTime(5000)
+    expect(raw.startDeviceMotionListening).not.toHaveBeenCalled()
+    input.setEnabled(true)
+    vi.advanceTimersByTime(1500)
+    expect(raw.startDeviceMotionListening).toHaveBeenCalledOnce()
+    expect(raw.startAccelerometer).toHaveBeenCalledOnce()
+    input.destroy()
+  })
+
+  it('keeps delayed primary samples usable when the silent-start fallback fails', () => {
+    vi.useFakeTimers()
+    const { raw, wxApi } = createWxMock()
+    raw.startDeviceMotionListening.mockImplementationOnce((options) => options.fail())
+    const onTilt = vi.fn()
+    const input = new WxTiltInput(wxApi, onTilt, vi.fn())
+    input.setEnabled(true)
+    vi.advanceTimersByTime(5000)
+    expect(raw.startDeviceMotionListening).toHaveBeenCalledOnce()
+    raw.onAccelerometerChange.mock.calls[0][0]({ x: 0.4, y: -0.9, z: 0 })
+    expect(onTilt).toHaveBeenCalledWith(radians(15), Date.now())
+    input.destroy()
+  })
+
+  it('allows motion to recover even when the failed accelerometer never acknowledges stop', () => {
+    vi.useFakeTimers()
+    const { raw, wxApi } = createWxMock()
+    raw.startAccelerometer.mockImplementationOnce((options) => options.fail())
+    raw.stopAccelerometer.mockImplementationOnce(() => undefined)
+    const input = new WxTiltInput(wxApi, vi.fn(), vi.fn())
+    input.setEnabled(true)
+    expect(raw.startDeviceMotionListening).toHaveBeenCalledOnce()
+    vi.advanceTimersByTime(2999)
+    expect(input.signalMissing(Date.now())).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(input.signalMissing(Date.now())).toBe(true)
+    raw.onDeviceMotionChange.mock.calls[0][0]({ gamma: 0 })
+    expect(input.signalMissing(Date.now())).toBe(false)
+    input.destroy()
+  })
+
   it('falls back to device motion exactly once after accelerometer startup failure', () => {
     const { raw, wxApi } = createWxMock()
     raw.startAccelerometer.mockImplementationOnce((options) => options.fail())

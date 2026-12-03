@@ -200,6 +200,7 @@ export function App() {
         >
           {!tutorial && (
             <GameHUD
+              score={score}
               displayedScore={uiView.displayedScore}
               scoreMode={uiView.scoreDisplayMode}
               nextStar={uiView.nextStar}

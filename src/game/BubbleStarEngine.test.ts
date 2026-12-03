@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BubbleStarEngine } from './BubbleStarEngine'
 import engineSource from './BubbleStarEngine.ts?raw'
+import { magnetProgress } from './gameItems'
 import * as starGeneration from './starGeneration'
 import type { StarKind } from './starConfig'
 
@@ -188,9 +189,9 @@ describe('BubbleStarEngine', () => {
     return startAt + tiers.length * 4_000
   }
 
-  it('earns one item at each 500-point threshold and returns detached inventory', () => {
+  it('awards the first two magnets at 500 and 1000 points and returns detached inventory', () => {
     const { engine, events } = startEngine()
-    expect(engine.toggleMergeItem()).toBe(false)
+    expect(engine.toggleMergeItem(1_000)).toBe(false)
     for (let index = 1; index <= 6; index++) scorePair(engine, 3, index * 4_000)
     scorePair(engine, 1, 28_000)
     expect(engine.getSnapshot(28_000).rewardFlights).toBeUndefined()
@@ -211,6 +212,77 @@ describe('BubbleStarEngine', () => {
     fresh.destroy()
   })
 
+  it('uses cumulative thresholds even after spending and carries surplus into the next ring', () => {
+    expect(magnetProgress(490)).toEqual({ earned: 0, remaining: 10, fraction: 0.98 })
+    expect(magnetProgress(1_750)).toEqual({ earned: 3, remaining: 1000, fraction: 0 })
+    expect(magnetProgress(2_750)).toEqual({ earned: 4, remaining: 1250, fraction: 0 })
+    expect(magnetProgress(10_000).earned).toBe(8)
+    expect(magnetProgress(20_000).earned).toBe(12)
+    const { engine, matterEngine } = startEngine()
+    let now = earnItem(engine)
+    const first = starBody(901, 80, { color: 'mint', tier: 1 }, { y: 500 })
+    const second = starBody(902, 340, { color: 'mint', tier: 1 }, { y: 500 })
+    matterEngine.world.bodies.push(first, second)
+    engine.toggleMergeItem(now)
+    engine.selectMergeStarAt(80, 500, now)
+    engine.selectMergeStarAt(340, 500, now)
+    for (let i = 0; i < 15; i++) {
+      now += 4_000
+      scorePair(engine, 3, now)
+    }
+    expect(engine.getSnapshot(now).items.mergeCount).toBe(1)
+    now += 4_000
+    scorePair(engine, 3, now)
+    expect(engine.getSnapshot(now).items.mergeCount).toBe(2)
+    expect(magnetProgress(1790)).toEqual({ earned: 3, remaining: 960, fraction: 0.04 })
+    engine.destroy()
+  })
+
+  it('freezes an existing danger countdown across selection, backgrounding and cancellation', () => {
+    const { engine, events, matterEngine } = startEngine()
+    const now = earnItem(engine)
+    matterEngine.world.bodies.push(
+      starBody(901, 200, { color: 'mint', tier: 1 }, { y: 100, bornAt: 0 }),
+    )
+    engine.step(now)
+    engine.toggleMergeItem(now + 1000)
+    const updates = matter.api.Engine.update.mock.calls.length
+    engine.step(now + 3000)
+    expect(engine.setGravityTilt(0.5, now + 3000)).toBe(false)
+    engine.setPaused(true, now + 4000)
+    engine.setPaused(false, now + 8000)
+    engine.step(now + 11000)
+    expect(matter.api.Engine.update).toHaveBeenCalledTimes(updates)
+    expect(engine.getSnapshot(now + 11000).now).toBe(now + 1000)
+    engine.toggleMergeItem(now + 11000)
+    engine.step(now + 11499)
+    expect(events.onGameOver).not.toHaveBeenCalled()
+    engine.step(now + 11500)
+    expect(events.onGameOver).toHaveBeenCalledOnce()
+    engine.destroy()
+  })
+
+  it('preserves the combo window and starts merge effects on the resumed clock', () => {
+    const { engine, matterEngine, events } = startEngine()
+    const now = earnItem(engine)
+    scorePair(engine, 3, now)
+    const star = { color: 'coral', tier: 1 } as const
+    matterEngine.world.bodies.push(
+      starBody(801, 80, star, { y: 500 }),
+      starBody(802, 340, star, { y: 500 }),
+    )
+    engine.toggleMergeItem(now + 500)
+    engine.selectMergeStarAt(80, 500, now + 6_000)
+    engine.step(now + 12_000)
+    engine.selectMergeStarAt(340, 500, now + 15_000)
+    expect(events.onScore).toHaveBeenLastCalledWith(20)
+    const resumed = engine.getSnapshot(now + 15_100)
+    expect(resumed.now).toBe(now + 600)
+    expect(resumed.mergeAttractions?.[0].bornAt).toBe(now + 500)
+    expect(resumed.items.mergeActive).toBe(false)
+    engine.destroy()
+  })
+
   it.each([false, true])(
     'upgrades the first selected bubble in place across the board (reverse=%s)',
     (reverse) => {
@@ -221,7 +293,7 @@ describe('BubbleStarEngine', () => {
       left.isSleeping = right.isSleeping = true
       matterEngine.world.bodies.push(left, right)
       const [first, second] = reverse ? [right, left] : [left, right]
-      expect(engine.toggleMergeItem()).toBe(true)
+      expect(engine.toggleMergeItem(now)).toBe(true)
       expect(engine.selectMergeStarAt(first.position.x, 500, now)).toBe(true)
       expect(engine.getSnapshot(now).items).toMatchObject({
         mergeCount: 1,
@@ -251,7 +323,7 @@ describe('BubbleStarEngine', () => {
     const first = starBody(801, 80, { color: 'mint', tier }, { y: 500 })
     const second = starBody(802, 340, { color: 'mint', tier }, { y: 500 })
     matterEngine.world.bodies.push(first, second)
-    engine.toggleMergeItem()
+    engine.toggleMergeItem(now)
     engine.selectMergeStarAt(80, 500, now)
     engine.selectMergeStarAt(340, 500, now)
     expect(matterEngine.world.bodies).not.toContain(second)
@@ -276,7 +348,7 @@ describe('BubbleStarEngine', () => {
     const wrongColor = starBody(802, 340, { color: 'gold', tier: 1 }, { y: 500 })
     const wrongTier = starBody(803, 200, { color: 'coral', tier: 2 }, { y: 500 })
     matterEngine.world.bodies.push(first, wrongColor, wrongTier)
-    engine.toggleMergeItem()
+    engine.toggleMergeItem(now)
     expect(falling.landed).toBe(false)
     expect(engine.selectMergeStarAt(falling.x, falling.y, now)).toBe(false)
     expect(engine.selectMergeStarAt(20, 300, now)).toBe(false)
@@ -288,7 +360,7 @@ describe('BubbleStarEngine', () => {
     expect(engine.swapCurrentAndNext()).toBe(false)
     engine.selectMergeStarAt(80, 500, now)
     expect(engine.getSnapshot(now).items.selectedStarId).toBeNull()
-    engine.toggleMergeItem()
+    engine.toggleMergeItem(now)
     expect(engine.getSnapshot(now).items).toEqual({
       mergeCount: 1,
       mergeActive: false,
@@ -297,20 +369,20 @@ describe('BubbleStarEngine', () => {
     engine.destroy()
   })
 
-  it('invalidates a selection consumed by a natural collision without spending an item', () => {
+  it('keeps a magnet selection stable while physics is frozen', () => {
     const { engine, matterEngine } = startEngine()
     const now = earnItem(engine)
     const first = starBody(801, 80, { color: 'coral', tier: 1 }, { y: 500 })
     const second = starBody(802, 100, { color: 'coral', tier: 1 }, { y: 500 })
     matterEngine.world.bodies.push(first, second)
-    engine.toggleMergeItem()
+    engine.toggleMergeItem(now)
     engine.selectMergeStarAt(60, 500, now)
     expect(engine.getSnapshot(now).items.selectedStarId).toBe(first.id)
     collide(engine, first, second, now)
     expect(engine.getSnapshot(now).items).toEqual({
       mergeCount: 1,
       mergeActive: true,
-      selectedStarId: null,
+      selectedStarId: first.id,
     })
     engine.destroy()
   })
@@ -327,10 +399,10 @@ describe('BubbleStarEngine', () => {
     const first = starBody(801, 80, { color: 'coral', tier: 1 }, { y: 500 })
     const second = starBody(802, 340, { color: 'coral', tier: 1 }, { y: 500 })
     matterEngine.world.bodies.push(first, second)
-    engine.toggleMergeItem()
+    engine.toggleMergeItem(now)
     engine.selectMergeStarAt(80, 500, now)
     engine.setPaused(true, now)
-    expect(engine.toggleMergeItem()).toBe(false)
+    expect(engine.toggleMergeItem(now)).toBe(false)
     expect(engine.selectMergeStarAt(340, 500, now)).toBe(false)
     expect(engine.getSnapshot(now).items.mergeCount).toBe(1)
     engine.setPaused(false, now)
@@ -343,7 +415,7 @@ describe('BubbleStarEngine', () => {
       selectedStarId: null,
     })
     engine.destroy()
-    expect(engine.toggleMergeItem()).toBe(false)
+    expect(engine.toggleMergeItem(now)).toBe(false)
     expect(engine.selectMergeStarAt(80, 500, now)).toBe(false)
   })
 

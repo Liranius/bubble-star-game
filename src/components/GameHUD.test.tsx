@@ -5,11 +5,12 @@ import { GameHUD } from './GameHUD'
 afterEach(cleanup)
 
 describe('GameHUD', () => {
-  it('keeps only the count visible in the utility bar while selecting, cancelling or out of stock', () => {
+  it('tracks magnet progress from the run score while showing the high score and inventory', () => {
     const onToggleMergeItem = vi.fn()
     const props = {
-      displayedScore: 500,
-      scoreMode: 'current' as const,
+      score: 1_375,
+      displayedScore: 5_000,
+      scoreMode: 'high' as const,
       nextStar: { color: 'coral' as const, tier: 1 as const },
       nextRevealId: 0,
       showNext: true,
@@ -24,6 +25,7 @@ describe('GameHUD', () => {
     )
     const item = screen.getByRole('button', { name: '远距合并，剩余 2 个' })
     expect(item).toHaveAttribute('aria-pressed', 'false')
+    expect(item.getAttribute('aria-description')).toContain('再得 375 分获得下一枚磁铁')
     expect(item.querySelector('.hud-item-count')).toHaveTextContent('2')
     expect(item.parentElement).toBe(screen.getByRole('button', { name: '设置' }).parentElement)
     fireEvent.click(item)
@@ -58,6 +60,7 @@ describe('GameHUD', () => {
     const onOpenShare = vi.fn()
     render(
       <GameHUD
+        score={30}
         displayedScore={30}
         scoreMode="current"
         nextStar={{ color: 'grape', tier: 3 }}
@@ -98,6 +101,7 @@ describe('GameHUD', () => {
   it('hides all next-star information and disables swap', () => {
     render(
       <GameHUD
+        score={0}
         displayedScore={0}
         scoreMode="current"
         nextStar={{ color: 'grape', tier: 3 }}
