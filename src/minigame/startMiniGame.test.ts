@@ -25,6 +25,7 @@ const createContext = () => ({
   clip: vi.fn(),
   closePath: vi.fn(),
   moveTo: vi.fn(),
+  bezierCurveTo: vi.fn(),
   lineTo: vi.fn(),
   quadraticCurveTo: vi.fn(),
   arc: vi.fn(),
@@ -79,6 +80,11 @@ const createWxHarness = () => {
     offShow: vi.fn(),
     onHide: vi.fn(),
     offHide: vi.fn(),
+    showShareMenu: vi.fn(),
+    onShareAppMessage: vi.fn(),
+    offShareAppMessage: vi.fn(),
+    onShareTimeline: vi.fn(),
+    offShareTimeline: vi.fn(),
     onWindowResize: vi.fn(),
     offWindowResize: vi.fn(),
     startAccelerometer: vi.fn(),
@@ -104,11 +110,24 @@ describe('startMiniGame', () => {
     const { canvas, raw, wxApi } = createWxHarness()
     const resetGravityTilt = vi.spyOn(BubbleStarEngine.prototype, 'resetGravityTilt')
     const destroyEngine = vi.spyOn(BubbleStarEngine.prototype, 'destroy')
+    const startEngine = vi.spyOn(BubbleStarEngine.prototype, 'start')
     const handle = startMiniGame(wxApi)
 
     expect(canvas).toMatchObject({ width: 1170, height: 2532 })
     expect(raw.requestAnimationFrame).toHaveBeenCalledTimes(1)
     expect(raw.startAccelerometer).not.toHaveBeenCalled()
+    expect(raw.showShareMenu).toHaveBeenCalledWith(
+      expect.objectContaining({ menus: ['shareAppMessage', 'shareTimeline'] }),
+    )
+    const shareCard = raw.onShareAppMessage.mock.calls[0][0]
+    const title = '气泡星星｜来合成星星吧'
+    expect(shareCard()).toEqual({ title, imageUrl: 'share-friend.png' })
+    const timelineCard = raw.onShareTimeline.mock.calls[0][0]
+    expect(timelineCard()).toEqual({
+      title,
+      imageUrl: 'share-moments.png',
+      imagePreviewUrl: 'share-moments.png',
+    })
 
     const layout = calculateMiniGameLayout({
       width: 390,
@@ -124,10 +143,30 @@ describe('startMiniGame', () => {
     }
     raw.onTouchStart.mock.calls[0][0]({ changedTouches: [startTouch] })
     raw.onTouchEnd.mock.calls[0][0]({ changedTouches: [startTouch] })
+    expect(raw.startAccelerometer).not.toHaveBeenCalled()
+    const skipTouch = {
+      ...startTouch,
+      clientX: layout.utilityBar.x + layout.utilityBar.width / 2,
+      clientY: layout.utilityBar.y + layout.utilityBar.height / 2,
+    }
+    raw.onTouchStart.mock.calls[0][0]({ changedTouches: [skipTouch] })
+    raw.onTouchEnd.mock.calls[0][0]({ changedTouches: [skipTouch] })
+    expect(startEngine).toHaveBeenCalledTimes(2)
+    expect(destroyEngine).toHaveBeenCalledOnce()
+    destroyEngine.mockClear()
     expect(raw.startAccelerometer).toHaveBeenCalledWith(
       expect.objectContaining({ interval: 'game' }),
     )
     expect(raw.startDeviceMotionListening).not.toHaveBeenCalled()
+
+    raw.onHide.mock.calls[0][0]()
+    expect(shareCard()).toEqual({ title, imageUrl: 'share-friend.png' })
+    raw.onShow.mock.calls[0][0]()
+    expect(startEngine).toHaveBeenCalledTimes(2)
+    expect(destroyEngine).not.toHaveBeenCalled()
+    expect(raw.onShareAppMessage).toHaveBeenCalledOnce()
+    expect(raw.onShareTimeline).toHaveBeenCalledOnce()
+    expect(raw.showShareMenu).toHaveBeenCalledOnce()
 
     handle.destroy()
     handle.destroy()
@@ -142,11 +181,42 @@ describe('startMiniGame', () => {
     )
     expect(raw.offHide).toHaveBeenCalledWith(raw.onHide.mock.calls[0][0])
     expect(raw.offShow).toHaveBeenCalledWith(raw.onShow.mock.calls[0][0])
+    expect(raw.offShareAppMessage).toHaveBeenCalledExactlyOnceWith(shareCard)
+    expect(raw.offShareTimeline).toHaveBeenCalledExactlyOnceWith(timelineCard)
     expect(raw.offWindowResize).toHaveBeenCalledWith(raw.onWindowResize.mock.calls[0][0])
     expect(raw.stopAccelerometer).toHaveBeenCalledTimes(1)
     expect(resetGravityTilt.mock.invocationCallOrder[0]).toBeLessThan(
       destroyEngine.mock.invocationCallOrder[0],
     )
+  })
+
+  it('keeps friend sharing available when the host rejects the timeline menu', () => {
+    const { raw, wxApi } = createWxHarness()
+    const error = new Error('menu unavailable')
+    raw.showShareMenu.mockImplementationOnce(() => {
+      throw error
+    })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const handle = startMiniGame(wxApi)
+    expect(warn).toHaveBeenCalledWith('WeChat share menu unavailable', error)
+    expect(raw.showShareMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({ menus: ['shareAppMessage'] }),
+    )
+    expect(raw.requestAnimationFrame).toHaveBeenCalledOnce()
+    handle.destroy()
+    expect(raw.offShareAppMessage).toHaveBeenCalledWith(raw.onShareAppMessage.mock.calls[0][0])
+  })
+
+  it('enables just the friend menu on hosts without timeline support', () => {
+    const { raw, wxApi } = createWxHarness()
+    delete wxApi.onShareTimeline
+    const handle = startMiniGame(wxApi)
+    expect(raw.showShareMenu).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ menus: ['shareAppMessage'] }),
+    )
+    handle.destroy()
+    expect(raw.offShareTimeline).not.toHaveBeenCalled()
   })
 
   it('routes tilt and reset to the current engine across a restart', () => {
@@ -175,9 +245,10 @@ describe('startMiniGame', () => {
     }
 
     tap(layout.startButton)
+    tap(layout.utilityBar)
     expect(raw.startAccelerometer).toHaveBeenCalledOnce()
     expect(raw.onAccelerometerChange).toHaveBeenCalledOnce()
-    const firstEngine = startEngine.mock.instances[0] as BubbleStarEngine
+    const firstEngine = startEngine.mock.instances[1] as BubbleStarEngine
     raw.onAccelerometerChange.mock.calls[0][0]({
       x: Math.sin((13 * Math.PI) / 180),
       y: -Math.cos((13 * Math.PI) / 180),
@@ -192,7 +263,7 @@ describe('startMiniGame', () => {
 
     ;(firstEngine as unknown as { events: BubbleStarEngineEvents }).events.onGameOver()
     tap(layout.restartButton)
-    const secondEngine = startEngine.mock.instances[1] as BubbleStarEngine
+    const secondEngine = startEngine.mock.instances[2] as BubbleStarEngine
     expect(raw.onAccelerometerChange).toHaveBeenCalledOnce()
     expect(raw.startAccelerometer).toHaveBeenCalledOnce()
     now = 456

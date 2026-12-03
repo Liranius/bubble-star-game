@@ -190,12 +190,13 @@ export const drawBubbleStarBoard = (
   context: Canvas2D,
   snapshot: BubbleStarSnapshot,
   painter: BubbleStarPainter = directBubbleStarPainter,
+  showPreview = !snapshot.gameOver,
 ): void => {
   context.fillStyle = '#fff4d6'
   context.fillRect(0, 0, BUBBLE_STAR_DESIGN_WIDTH, BUBBLE_STAR_DESIGN_HEIGHT)
 
   drawDangerLine(context, snapshot.hasDanger)
-  drawGuide(context, snapshot)
+  if (showPreview) drawGuide(context, snapshot)
 
   const renderStars = snapshot.stars.map((star) => ({
     ...star,
@@ -218,7 +219,7 @@ export const drawBubbleStarBoard = (
     }
   }
 
-  if (!snapshot.gameOver) {
+  if (showPreview) {
     painter.drawComplete(
       context,
       snapshot.previewX,

@@ -5,7 +5,13 @@ import { parse } from 'acorn'
 
 export const MAX_MINIGAME_BYTES = 4 * 1024 * 1024
 
-const REQUIRED_FILES = ['game.js', 'game.json', 'project.config.json']
+const REQUIRED_FILES = [
+  'game.js',
+  'game.json',
+  'project.config.json',
+  'share-friend.png',
+  'share-moments.png',
+]
 const FORBIDDEN_STARTUP_MARKERS = [
   'react-dom',
   'document.getElementById',

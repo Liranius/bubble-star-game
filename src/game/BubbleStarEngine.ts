@@ -109,6 +109,14 @@ export interface BubbleStarEnginePort {
   destroy(): void
 }
 
+interface PracticeSetup {
+  current: StarKind
+  next: StarKind
+  score: number
+  magnets?: number
+  targets?: readonly { star: StarKind; x: number }[]
+}
+
 interface StarBodyData {
   kind: 'star'
   star: StarKind
@@ -149,8 +157,8 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
   private lastGravityTiltAt: number | null = null
   private comboCount = 0
   private comboExpiresAt = Number.NEGATIVE_INFINITY
-  private currentStar = randomStarKind()
-  private nextStar = randomStarKind()
+  private currentStar: StarKind
+  private nextStar: StarKind
   private generationState: GenerationState = { ...INITIAL_GENERATION_STATE }
   private previewX = BUBBLE_STAR_DESIGN_WIDTH / 2
   private lastDropAt = Number.NEGATIVE_INFINITY
@@ -168,7 +176,15 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
   private readonly rewardFlights: ItemRewardFlight[] = []
   private readonly mergeAttractions: ActiveAttraction[] = []
 
-  constructor(private readonly events: BubbleStarEngineEvents) {}
+  constructor(
+    private readonly events: BubbleStarEngineEvents,
+    private readonly practice?: PracticeSetup,
+  ) {
+    this.currentStar = practice?.current ?? randomStarKind()
+    this.nextStar = practice?.next ?? randomStarKind()
+    this.score = practice?.score ?? 0
+    this.items.mergeCount = practice?.magnets ?? 0
+  }
 
   start(realNow: number): void {
     if (this.destroyed || this.engine) return
@@ -225,6 +241,14 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
       boundary.frictionStatic = CONTACT_STATIC_FRICTION
     }
     World.add(engine.world, boundaries)
+    for (const { star, x } of this.practice?.targets ?? []) {
+      this.spawnStar(
+        star,
+        x,
+        BUBBLE_STAR_DESIGN_HEIGHT - getStarTier(star.tier).radius,
+        this.currentNow,
+      )
+    }
 
     Events.on(engine, 'collisionStart', this.handleCollisions)
     this.events.onNextStar(copyStar(this.nextStar), 'initial')
@@ -275,9 +299,13 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     this.events.onSound({ kind: 'drop' })
     this.lastDropAt = now
     this.currentStar = this.nextStar
-    const generated = generateNextStar(this.activeBoardStars(), this.generationState)
-    this.nextStar = generated.star
-    this.generationState = generated.state
+    if (this.practice) {
+      this.nextStar = this.practice.current
+    } else {
+      const generated = generateNextStar(this.activeBoardStars(), this.generationState)
+      this.nextStar = generated.star
+      this.generationState = generated.state
+    }
     this.previewX = this.clampForRadius(this.previewX, getStarTier(this.currentStar.tier).radius)
     this.events.onNextStar(copyStar(this.nextStar), 'generated')
     return true

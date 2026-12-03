@@ -7,6 +7,7 @@ export interface SettingsDialogProps {
   focusEnabled: boolean
   onChange: (settings: GameSettings) => void
   onClose: () => void
+  onTutorial?: () => void
 }
 
 const SETTINGS = [
@@ -14,9 +15,16 @@ const SETTINGS = [
   { key: 'showNext', label: '展示下一个' },
 ] as const
 
-export function SettingsDialog({ settings, focusEnabled, onChange, onClose }: SettingsDialogProps) {
+export function SettingsDialog({
+  settings,
+  focusEnabled,
+  onChange,
+  onClose,
+  onTutorial,
+}: SettingsDialogProps) {
   const dialogRef = useRef<HTMLElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const tutorialRef = useRef<HTMLButtonElement>(null)
   const inputRefs = useRef<Array<HTMLInputElement | null>>([])
 
   useEffect(() => {
@@ -47,7 +55,7 @@ export function SettingsDialog({ settings, focusEnabled, onChange, onClose }: Se
 
     if (!focusEnabled || event.key !== 'Tab') return
 
-    const lastInput = inputRefs.current.at(-1)
+    const lastInput = tutorialRef.current ?? inputRefs.current.at(-1)
     if (event.shiftKey && event.target === closeButtonRef.current) {
       event.preventDefault()
       lastInput?.focus()
@@ -96,6 +104,11 @@ export function SettingsDialog({ settings, focusEnabled, onChange, onClose }: Se
               <span>{label}</span>
             </label>
           ))}
+          {onTutorial && (
+            <button ref={tutorialRef} type="button" className="tutorial-entry" onClick={onTutorial}>
+              新手教学
+            </button>
+          )}
         </div>
       </section>
     </div>

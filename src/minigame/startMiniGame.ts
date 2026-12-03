@@ -6,6 +6,7 @@ import { WxLifecycle } from './WxLifecycle'
 import { WxTiltInput } from './WxTiltInput'
 import { WxToneAudio } from './WxToneAudio'
 import type { WxApi } from './wxApi'
+import { enableMiniGameSharing } from './wxSharing'
 
 export interface MiniGameRuntimeHandle {
   destroy(): void
@@ -18,11 +19,13 @@ export const startMiniGame = (wxApi: WxApi): MiniGameRuntimeHandle => {
   let tilt: WxTiltInput | null = null
   let lifecycle: WxLifecycle | null = null
   let currentEngine: BubbleStarEnginePort | null = null
+  let stopSharing: (() => void) | undefined
   let destroyed = false
 
   const destroy = (): void => {
     if (destroyed) return
     destroyed = true
+    stopSharing?.()
     lifecycle?.destroy()
     tilt?.destroy()
     surface?.destroy()
@@ -60,6 +63,7 @@ export const startMiniGame = (wxApi: WxApi): MiniGameRuntimeHandle => {
     })
     app.start()
     lifecycle.start()
+    stopSharing = enableMiniGameSharing(wxApi)
     return { destroy }
   } catch (error) {
     destroy()

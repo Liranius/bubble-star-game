@@ -1,23 +1,7 @@
-import { useEffect, useState, type CSSProperties } from 'react'
-import {
-  getStarColor,
-  getStarName,
-  getStarTier,
-  type StarKind,
-  type StarTier,
-} from '../game/starConfig'
-
-export const PIPE_PREVIEW_DIAMETERS: Record<StarTier, number> = {
-  1: getStarTier(1).radius * 2,
-  2: getStarTier(2).radius * 2,
-  3: getStarTier(3).radius * 2,
-}
-
-const PIPE_PREVIEW_OFFSETS: Record<StarTier, number> = {
-  1: PIPE_PREVIEW_DIAMETERS[1] / 3,
-  2: PIPE_PREVIEW_DIAMETERS[2] / 2,
-  3: PIPE_PREVIEW_DIAMETERS[3] / 2,
-}
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { getStarColor, getStarName, type StarKind } from '../game/starConfig'
+import { getStarGlyphScale, GLYPH_STROKE_WIDTH, STAR_GLYPHS } from '../game/starGlyph'
+import { getPipePreviewLayout } from '../ui/pipePreview'
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
@@ -73,9 +57,21 @@ export function PipePreview({ nextStar, showNext, revealId, onSwap }: PipePrevie
 
   const revealing = showNext && !reducedMotion && settledRevealId !== revealId
   const color = getStarColor(nextStar.color)
+  const glyph = STAR_GLYPHS[nextStar.color]
+  const paths = useMemo(
+    () =>
+      glyph.layers.map(({ path, fill, strokeWidth }) => ({
+        d: path.map(([op, ...coords]) => op + coords.join(' ')).join(''),
+        fill,
+        strokeWidth,
+      })),
+    [glyph],
+  )
+  const rotation = ((glyph.tilt ?? 0) * 180) / Math.PI
+  const { diameter, offset } = getPipePreviewLayout(nextStar.tier)
   const style = {
-    '--preview-ball-size': `${PIPE_PREVIEW_DIAMETERS[nextStar.tier]}px`,
-    '--preview-ball-offset': `${PIPE_PREVIEW_OFFSETS[nextStar.tier]}px`,
+    '--preview-ball-size': `${diameter}px`,
+    '--preview-ball-offset': `${offset}px`,
     '--star-fill': color.fill,
     '--star-accent': color.accent,
   } as CSSProperties
@@ -95,13 +91,34 @@ export function PipePreview({ nextStar, showNext, revealId, onSwap }: PipePrevie
         data-reveal-id={revealId}
         style={style}
         aria-hidden="true"
-      />
+      >
+        {showNext && (
+          <svg
+            className="pipe-preview__glyph"
+            viewBox={`0 0 ${diameter} ${diameter}`}
+            aria-hidden="true"
+          >
+            <g
+              transform={`translate(${diameter / 2} ${diameter / 2}) scale(${getStarGlyphScale(nextStar.tier)}) rotate(${rotation})`}
+              fill={color.fill}
+              stroke={glyph.stroke}
+              strokeWidth={GLYPH_STROKE_WIDTH}
+              strokeLinejoin="round"
+            >
+              {paths.map((path) => (
+                <path key={path.d} {...path} />
+              ))}
+            </g>
+          </svg>
+        )}
+      </span>
       <span className="pipe-preview__mouth" aria-hidden="true" />
       {showNext && (
         <button
           className="pipe-preview__swap"
           type="button"
           aria-label={`交换当前星星与待命星星：${getStarName(nextStar)}`}
+          aria-description={glyph.name}
           onClick={() => {
             setSettledRevealId(revealId)
             onSwap()

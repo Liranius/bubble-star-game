@@ -28,6 +28,7 @@ const createContext = (): Canvas2D => ({
   clip: vi.fn(),
   closePath: vi.fn(),
   moveTo: vi.fn(),
+  bezierCurveTo: vi.fn(),
   lineTo: vi.fn(),
   quadraticCurveTo: vi.fn(),
   arc: vi.fn(),

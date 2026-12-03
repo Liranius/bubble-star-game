@@ -1,0 +1,171 @@
+import { BUBBLE_STAR_DANGER_LINE_Y, BUBBLE_STAR_DESIGN_HEIGHT } from '../game/BubbleStarEngine'
+import { drawBubbleStarBoard } from '../game/BubbleStarBoardRenderer'
+import {
+  canAim,
+  PRACTICE_START_SCORE,
+  type TutorialFrame,
+  type TutorialMode,
+  type TutorialStep,
+} from '../game/TutorialSession'
+import { drawBubbleStar } from '../game/starDrawing'
+import { MERGE_ITEM_SCORE_INTERVAL } from '../game/gameItems'
+import { drawMergeItemIcon } from './mergeItemIcon'
+import { getStarTier } from '../game/starConfig'
+import type { Canvas2D } from '../game/canvas2d'
+import { fillRoundedPanel } from './bubbleStarCanvasPrimitives'
+import { BUBBLE_STAR_UI_DESIGN as design } from './bubbleStarUiDesign'
+
+export const TUTORIAL_FINISH = { x: 104, y: 383, width: 212, height: 64 }
+export const finishLabel = (mode: TutorialMode) => (mode === 'first' ? '开始挑战' : '继续游戏')
+export const SKIP_NOTICE = '可在「设置 → 新手教学」中重看'
+export const SKIP_NOTICE_MS = 3600
+export const TUTORIAL_HINTS = {
+  aim: [1, '瞄准落点', '按住棋盘，左右拖动，松手投放', '正式对局中，倾斜手机能让气泡滚动'],
+  swap: [2, '换一颗四叶草', '点击顶部管道，交换两颗气泡', '关闭「展示下一个」后无法交换'],
+  match: [3, '同图案、同大小才能合成', '瞄准刚才那颗，再放一颗', '两颗最大的气泡相碰就会消除'],
+  retry: [3, '差一点，再试一次', '对准圈里的四叶草，松手投放', '两颗最大的气泡相碰就会消除'],
+  reward: [
+    4,
+    '获得远距合并磁铁！',
+    `本局每满 ${MERGE_ITEM_SCORE_INTERVAL} 分，获得一个磁铁`,
+    '3 秒内连续合成或消除有加分',
+  ],
+  item: [5, '隔得远，也能合并', '点击左下角的磁铁', '磁铁只在本局有效，用完可再赚'],
+  select: [5, '选一颗落地的气泡', '先点你希望保留的位置', '再点磁铁可以取消，不会消耗道具'],
+  pair: [5, '再点另一颗四叶草', '选图案和大小都相同的气泡', '点已选气泡可撤销，成功才扣磁铁'],
+  done: [
+    6,
+    '合成成功！留意危险线',
+    '别让气泡长时间堆过这条线',
+    '正式对局中，点左上角分数可看最高分',
+  ],
+} as const
+export const tutorialHint = (step: TutorialStep) =>
+  step === 'falling' || step === 'combining' ? null : TUTORIAL_HINTS[step]
+
+function label(
+  ctx: Canvas2D,
+  value: string,
+  x: number,
+  y: number,
+  size: number,
+  fill: string,
+  weight = 800,
+) {
+  ctx.fillStyle = fill
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = `${weight} ${size}px ${design.fontFamily}`
+  ctx.fillText(value, x, y)
+}
+
+function target(ctx: Canvas2D, { step, snapshot }: TutorialFrame) {
+  const first = snapshot.stars[0]
+  const x = first?.x ?? snapshot.previewX
+  const y = first?.y ?? BUBBLE_STAR_DESIGN_HEIGHT - getStarTier(snapshot.currentStar.tier).radius
+  const pulse = (1 + Math.sin(snapshot.now / 230)) / 2
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.fillStyle = 'rgba(60,191,142,0.12)'
+  ctx.strokeStyle = '#218467'
+  ctx.lineWidth = 2.6
+  ctx.setLineDash([6, 5])
+  ctx.beginPath()
+  ctx.arc(0, 0, first ? 30 : 21, 0, Math.PI * 2)
+  if (!first) ctx.fill()
+  ctx.stroke()
+  ctx.setLineDash([])
+  ctx.lineWidth = 3.5
+  ctx.lineJoin = 'round'
+  if (step === 'aim') {
+    for (const side of [-1, 1]) {
+      const dx = side * (38 + 6 * pulse)
+      ctx.beginPath()
+      ctx.moveTo(dx, -7)
+      ctx.lineTo(dx + side * 7, 0)
+      ctx.lineTo(dx, 7)
+      ctx.stroke()
+    }
+  } else {
+    const dy = -46 - pulse * 6
+    ctx.beginPath()
+    ctx.moveTo(-8, dy)
+    ctx.lineTo(0, dy + 7)
+    ctx.lineTo(8, dy)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+function progression(ctx: Canvas2D) {
+  fillRoundedPanel(ctx, { x: 51, y: 353, width: 318, height: 83 }, 28, '#fff9e9')
+  for (const tier of [1, 2, 3] as const) {
+    const x = 91 + (tier - 1) * 79
+    drawBubbleStar(ctx, x, 395, { color: 'mint', tier }, 0, 1, 0.62)
+    label(ctx, '›', x + 38, 393, 26, '#997c4b')
+  }
+  label(ctx, '消除', 329, 395, 19, '#218467')
+}
+
+function arrow(ctx: Canvas2D, x: number, y: number, direction: 1 | -1, now: number) {
+  ctx.save()
+  ctx.translate(x, y + direction * Math.sin(now / 175) * 5)
+  ctx.scale(1, direction)
+  ctx.strokeStyle = design.colors.primary
+  ctx.lineWidth = 5
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.moveTo(0, -16)
+  ctx.lineTo(0, 9)
+  ctx.moveTo(-10, 0)
+  ctx.lineTo(0, 10)
+  ctx.lineTo(10, 0)
+  ctx.stroke()
+  ctx.restore()
+}
+
+export function drawTutorialBoard(ctx: Canvas2D, frame: TutorialFrame) {
+  const { snapshot, step } = frame
+  drawBubbleStarBoard(ctx, snapshot, undefined, canAim(step) || step === 'swap')
+  const info = tutorialHint(step)
+  if (!info) return
+  ctx.save()
+  const [number, heading, hint, tip] = info
+  const missed = step === 'swap' && snapshot.stars.length > 1
+  if (step === 'done') {
+    const y = BUBBLE_STAR_DANGER_LINE_Y
+    ctx.fillStyle = 'rgba(251,137,43,0.14)'
+    ctx.fillRect(0, y - 8, 420, 16)
+    fillRoundedPanel(ctx, { x: 159, y: y - 19, width: 102, height: 38 }, 18, '#b75419')
+    label(ctx, '危险线', 210, y, 19, '#ffffff')
+  } else if (step === 'swap') {
+    arrow(ctx, 210, 25, -1, snapshot.now)
+  } else if (canAim(step)) {
+    target(ctx, frame)
+    if (step !== 'aim') progression(ctx)
+  } else if (step === 'select' || step === 'pair') {
+    for (const star of snapshot.stars) {
+      if (star.id !== snapshot.items.selectedStarId)
+        arrow(ctx, star.x, star.y - 73, 1, snapshot.now)
+    }
+  }
+  const panel = { x: 23, y: 169, width: 374, height: 158 }
+  fillRoundedPanel(ctx, { ...panel, y: panel.y + 5 }, 24, '#efddb5')
+  fillRoundedPanel(ctx, panel, 24, '#fffdf8', '#f2dda9')
+  fillRoundedPanel(ctx, { x: 166, y: 151, width: 88, height: 36 }, 18, design.colors.primary)
+  label(ctx, `${missed ? 3 : number} / 6`, 210, 169, 18, '#ffffff')
+  label(ctx, missed ? '差一点，再换一颗' : heading, 210, 215, 24, design.colors.ink, 900)
+  label(ctx, hint, 210, 251, 19, '#484960', 700)
+  ctx.fillStyle = '#efe4cf'
+  ctx.fillRect(53, 276, 314, 1.5)
+  label(ctx, tip, 210, 301, 16, '#66627b', 600)
+  if (step === 'reward') {
+    label(ctx, `练习分  ${PRACTICE_START_SCORE}  →  ${frame.score}`, 181, 78, 24, '#277658')
+    drawMergeItemIcon(ctx, 307, 59, 36)
+  }
+  if (step === 'item') {
+    drawMergeItemIcon(ctx, 171, 377, 78)
+    arrow(ctx, 49, 587, 1, snapshot.now)
+  }
+  ctx.restore()
+}

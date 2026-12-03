@@ -30,7 +30,15 @@ type WxApiMethod =
   | 'createWebAudioContext'
   | 'showModal'
 
-export interface WxApi extends Pick<WechatMinigame.Wx, WxApiMethod> {
+type WxShareMethod =
+  | 'showShareMenu'
+  | 'onShareAppMessage'
+  | 'offShareAppMessage'
+  | 'onShareTimeline'
+  | 'offShareTimeline'
+
+export interface WxApi
+  extends Pick<WechatMinigame.Wx, WxApiMethod>, Partial<Pick<WechatMinigame.Wx, WxShareMethod>> {
   requestAnimationFrame(callback: (timestamp: number) => void): number
   cancelAnimationFrame(requestId: number): void
 }

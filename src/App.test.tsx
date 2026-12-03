@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GameCanvasHandle, GameCanvasProps } from './components/GameCanvas'
 import { GAME_SETTINGS_KEY } from './game/gameSettings'
 import { HIGH_SCORE_KEY } from './game/scoreStorage'
-import { HAS_STARTED_KEY } from './game/visitStorage'
+import { HAS_STARTED_KEY, TUTORIAL_SEEN_KEY } from './game/visitStorage'
 import { App } from './App'
 
 const canvasProps = vi.hoisted(() => [] as GameCanvasProps[])
@@ -116,8 +116,14 @@ vi.mock('./components/GameCanvas', async () => {
   }
 })
 
+function seedReturningPlayer() {
+  localStorage.setItem(HAS_STARTED_KEY, '1')
+  localStorage.setItem(TUTORIAL_SEEN_KEY, '1')
+}
+
 describe('App', () => {
   beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     localStorage.clear()
     canvasProps.length = 0
     gameMounts.value = 0
@@ -143,7 +149,7 @@ describe('App', () => {
   })
 
   it('connects engine inventory to the item control and clears inventory on restart', () => {
-    localStorage.setItem(HAS_STARTED_KEY, '1')
+    seedReturningPlayer()
     render(<App />)
     expect(screen.getByRole('button', { name: '远距合并，剩余 0 个' })).toBeDisabled()
     act(() =>
@@ -165,15 +171,20 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: '远距合并，剩余 0 个' })).toBeDisabled()
   })
 
-  it('shows home once for a clean player and persists start', async () => {
+  it('keeps the first visit pending until the tutorial is finished or skipped', async () => {
     render(<App />)
     expect(screen.getByRole('heading', { name: '气泡星星' })).toBeInTheDocument()
     expect(screen.getByText('历史最高分')).toHaveTextContent('0')
 
     fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
 
+    await screen.findByLabelText('新手教学棋盘')
+    expect(localStorage.getItem(HAS_STARTED_KEY)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '跳过教学' }))
     await screen.findByLabelText('气泡星星游戏区域')
     expect(localStorage.getItem(HAS_STARTED_KEY)).toBe('1')
+    expect(localStorage.getItem(TUTORIAL_SEEN_KEY)).toBe('1')
+    expect(screen.getByRole('status')).toHaveTextContent('设置 → 新手教学')
   })
 
   it('applies the shared visual contract to both top-level page shells', async () => {
@@ -183,7 +194,7 @@ describe('App', () => {
     expect(homeShell?.style.getPropertyValue('--bubble-star-pipe-width')).toBe('124px')
 
     fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
-    await screen.findByLabelText('气泡星星游戏区域')
+    await screen.findByLabelText('新手教学棋盘')
 
     const playingShell = document.querySelector<HTMLElement>('.page-shell--playing')
     expect(playingShell?.style.getPropertyValue('--bubble-star-primary')).toBe('#7161d9')
@@ -200,7 +211,7 @@ describe('App', () => {
   })
 
   it('waits until game over before offering an update to a returning player', () => {
-    localStorage.setItem(HAS_STARTED_KEY, '1')
+    seedReturningPlayer()
     pwaUpdate.updateAvailable = true
     render(<App />)
     expect(screen.queryByRole('dialog', { name: '发现新版本' })).not.toBeInTheDocument()
@@ -213,7 +224,7 @@ describe('App', () => {
   })
 
   it('restores game over after choosing later', () => {
-    localStorage.setItem(HAS_STARTED_KEY, '1')
+    seedReturningPlayer()
     pwaUpdate.updateAvailable = true
     pwaUpdate.dismissUpdate.mockImplementation(() => {
       pwaUpdate.updateAvailable = false
@@ -284,13 +295,13 @@ describe('App', () => {
     expect(screen.queryByLabelText('气泡星星游戏区域')).not.toBeInTheDocument()
 
     resolvePermission('granted')
-    await screen.findByLabelText('气泡星星游戏区域')
+    await screen.findByLabelText('新手教学棋盘')
   })
 
   it.each(['granted', 'denied', 'unsupported'] as const)(
     'requests on the returning first drop and continues for %s',
     async (status) => {
-      localStorage.setItem(HAS_STARTED_KEY, '1')
+      seedReturningPlayer()
       motionPermission.mockResolvedValue(status)
       render(<App />)
 
@@ -302,7 +313,7 @@ describe('App', () => {
   )
 
   it('continues a returning first drop and remembers unsupported when motion request throws', async () => {
-    localStorage.setItem(HAS_STARTED_KEY, '1')
+    seedReturningPlayer()
     motionPermission.mockImplementation(() => {
       throw new Error('permission API failed')
     })
@@ -324,7 +335,7 @@ describe('App', () => {
         resolvePermission = resolve
       }),
     )
-    localStorage.setItem(HAS_STARTED_KEY, '1')
+    seedReturningPlayer()
     render(<App />)
 
     fireEvent.click(screen.getByRole('button', { name: 'test first drop' }))
@@ -333,6 +344,22 @@ describe('App', () => {
     expect(motionPermission).toHaveBeenCalledTimes(1)
     resolvePermission('granted')
     await waitFor(() => expect(canvasDrop).toHaveBeenCalledTimes(2))
+  })
+
+  it('offers unseen training to returning players, retries after interruption and remembers a skip', () => {
+    localStorage.setItem(HAS_STARTED_KEY, '1')
+    localStorage.setItem(HIGH_SCORE_KEY, '950')
+    const first = render(<App />)
+    expect(screen.getByLabelText('新手教学棋盘')).toBeInTheDocument()
+    first.unmount()
+    expect(localStorage.getItem(TUTORIAL_SEEN_KEY)).toBeNull()
+    const second = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: '跳过教学' }))
+    expect(screen.getByText(/可在「设置/)).toBeInTheDocument()
+    second.unmount()
+    render(<App />)
+    expect(screen.queryByLabelText('新手教学棋盘')).not.toBeInTheDocument()
+    expect(localStorage.getItem(HIGH_SCORE_KEY)).toBe('950')
   })
 
   it('skips home for a legacy player but resets score to zero', () => {
@@ -347,12 +374,13 @@ describe('App', () => {
     render(<App />)
 
     expect(screen.queryByRole('heading', { name: '气泡星星' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '跳过教学' }))
     expect(screen.getByRole('button', { name: /本局分数 0/ })).toHaveTextContent('0')
     expect(localStorage.getItem(HIGH_SCORE_KEY)).toBeNull()
   })
 
   it('persists a record immediately while displaying the current score', () => {
-    localStorage.setItem(HAS_STARTED_KEY, '1')
+    seedReturningPlayer()
     localStorage.setItem(HIGH_SCORE_KEY, '40')
     render(<App />)
 
@@ -365,7 +393,7 @@ describe('App', () => {
   })
 
   it('captures a synchronous final score before showing game over', () => {
-    localStorage.setItem(HAS_STARTED_KEY, '1')
+    seedReturningPlayer()
     render(<App />)
 
     fireEvent.click(screen.getByRole('button', { name: 'test score then game over' }))
@@ -383,6 +411,7 @@ describe('App', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: '关闭设置' }))
     fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
+    fireEvent.click(await screen.findByRole('button', { name: '跳过教学' }))
     await screen.findByLabelText('气泡星星游戏区域')
     fireEvent.click(screen.getByRole('button', { name: '设置' }))
 
@@ -390,8 +419,22 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: '返回首页' })).not.toBeInTheDocument()
   })
 
+  it('keeps the same board paused while replaying the tutorial from settings', () => {
+    seedReturningPlayer()
+    render(<App />)
+    act(() => canvasProps.at(-1)!.onScore(30))
+    fireEvent.click(screen.getByRole('button', { name: '设置' }))
+    fireEvent.click(screen.getByRole('button', { name: '新手教学' }))
+    expect(canvasProps.at(-1)?.paused).toBe(true)
+    expect(screen.getByLabelText('新手教学棋盘')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '跳过教学' }))
+    expect(gameMounts.value).toBe(1)
+    expect(canvasProps.at(-1)?.paused).toBe(false)
+    expect(screen.getByLabelText('本局分数 30，点击查看最高分')).toHaveTextContent('30')
+  })
+
   it('updates settings without rebuilding the game world', () => {
-    localStorage.setItem(HAS_STARTED_KEY, '1')
+    seedReturningPlayer()
     render(<App />)
     expect(gameMounts.value).toBe(1)
 
@@ -418,7 +461,7 @@ describe('App', () => {
   })
 
   it('closes settings before showing the restart-only game-over dialog', () => {
-    localStorage.setItem(HAS_STARTED_KEY, '1')
+    seedReturningPlayer()
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: '设置' }))
     fireEvent.click(screen.getByRole('button', { name: 'test game over' }))
@@ -431,7 +474,7 @@ describe('App', () => {
   })
 
   it('restarts in place with the current score selected and keeps the stored record', () => {
-    localStorage.setItem(HAS_STARTED_KEY, '1')
+    seedReturningPlayer()
     localStorage.setItem(HIGH_SCORE_KEY, '50')
     render(<App />)
 
@@ -452,6 +495,7 @@ describe('App', () => {
   it('forwards granted tilt only while gameplay actions are safe', async () => {
     const view = render(<App />)
     fireEvent.click(screen.getByRole('button', { name: '开始游戏' }))
+    fireEvent.click(await screen.findByRole('button', { name: '跳过教学' }))
     await screen.findByLabelText('气泡星星游戏区域')
     await waitFor(() => expect(tiltOptions.at(-1)?.enabled).toBe(true))
 
@@ -476,7 +520,7 @@ describe('App', () => {
   })
 
   it('pauses the mounted game behind settings and phone landscape', () => {
-    localStorage.setItem(HAS_STARTED_KEY, '1')
+    seedReturningPlayer()
     const view = render(<App />)
     expect(canvasProps.at(-1)?.paused).toBe(false)
 
@@ -492,7 +536,7 @@ describe('App', () => {
   })
 
   it('updates the visible next star and swaps through the game handle', () => {
-    localStorage.setItem(HAS_STARTED_KEY, '1')
+    seedReturningPlayer()
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'test generated next star' }))
     expect(
@@ -506,7 +550,7 @@ describe('App', () => {
   })
 
   it('advances the pipe reveal only for initial and generated updates', () => {
-    localStorage.setItem(HAS_STARTED_KEY, '1')
+    seedReturningPlayer()
     render(<App />)
 
     act(() => {
@@ -522,7 +566,7 @@ describe('App', () => {
   })
 
   it('replays for identical generated stars but not after preview re-enables', () => {
-    localStorage.setItem(HAS_STARTED_KEY, '1')
+    seedReturningPlayer()
     render(<App />)
     const notifyGenerated = () =>
       act(() => {

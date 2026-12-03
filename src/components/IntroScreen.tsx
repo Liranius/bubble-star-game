@@ -12,7 +12,7 @@ export function IntroScreen({ highScore, starting, onOpenSettings, onStart }: In
     <section className="intro-screen" aria-labelledby="intro-title">
       <p className="intro-screen__eyebrow">星光碰碰乐</p>
       <h1 id="intro-title">气泡星星</h1>
-      <p className="intro-screen__instructions">移动位置，点击投放，同色同阶星星即可合成</p>
+      <p className="intro-screen__instructions">移动位置，点击投放，图案和大小相同即可合成</p>
       <p className="intro-screen__record">
         历史最高分 <strong>{highScore}</strong>
       </p>

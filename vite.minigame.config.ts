@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  publicDir: false,
+  publicDir: 'minigame/assets',
   build: {
     outDir: 'dist/minigame',
     emptyOutDir: true,
