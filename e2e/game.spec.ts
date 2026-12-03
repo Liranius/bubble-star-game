@@ -26,6 +26,9 @@ test('a new player can start the game and return to the board after a refresh', 
       position: { x: (bounds.width * x) / 420, y: (bounds.height * 602) / 640 },
     })
   }
+  await expect(page.getByRole('status')).toContainText('倾斜手机，让气泡滚动')
+  await page.getByRole('button', { name: '下一步' }).click()
+  await expect(page.getByRole('status')).toContainText('留意危险线')
   await page.getByRole('button', { name: '开始挑战' }).click()
   const board = page.getByLabel('气泡星星游戏区域')
   await expect(board).toBeVisible()

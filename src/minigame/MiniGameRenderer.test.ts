@@ -294,6 +294,23 @@ const matchingRestoreIndex = (operations: string[], saveIndex: number): number =
 }
 
 describe('MiniGameRenderer', () => {
+  it.each([rect(8, 792, 44, 44), rect(105, 620, 48, 48)])(
+    'centers the tutorial arrow over the actual magnet slot %o',
+    (slot) => {
+      const { context, recording } = createRecordingContext()
+      new MiniGameRenderer().render(
+        context,
+        view({
+          screen: 'playing',
+          layout: { ...layout, mergeItemButton: slot },
+          tutorial: { mode: 'first', step: 'item', snapshot, score: 500 },
+        }),
+      )
+      expect(context.translate).toHaveBeenCalledWith(slot.x + slot.width / 2, slot.y - 24)
+      expect(recording.texts.map((t) => t.value)).toContain('5 / 7')
+    },
+  )
+
   it('draws item stock in the bottom-left slot and keeps the empty slot visible', () => {
     const renderer = new MiniGameRenderer()
     const stocked = createRecordingContext()

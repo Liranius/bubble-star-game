@@ -295,6 +295,8 @@ export function App() {
                 mode={tutorial}
                 hud={tutorialHud}
                 muted={!settings.soundEnabled}
+                motionGranted={motionStatus === 'granted'}
+                ensureMotionPermission={ensureMotionPermission}
                 paused={phoneLandscape}
                 onFinish={finishTutorial}
               />

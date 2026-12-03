@@ -4,7 +4,13 @@ import { directBubbleStarPainter, type BubbleStarPainter } from '../game/BubbleS
 import type { Canvas2D } from '../game/canvas2d'
 import { getPipePreviewLayout } from '../ui/pipePreview'
 import type { TutorialFrame } from '../game/TutorialSession'
-import { drawTutorialBoard, finishLabel, TUTORIAL_FINISH, SKIP_NOTICE } from '../ui/tutorialBoard'
+import {
+  drawMagnetArrow,
+  drawTutorialBoard,
+  tutorialActionLabel,
+  TUTORIAL_FINISH,
+  SKIP_NOTICE,
+} from '../ui/tutorialBoard'
 import { tutorialSkipRect } from './hitMap'
 import { drawItemRewardFlights } from '../ui/itemRewardFlight'
 import { drawMergeItemIcon } from '../ui/mergeItemIcon'
@@ -260,9 +266,8 @@ export class MiniGameRenderer {
       )
       if (view.tutorial) {
         drawTutorialBoard(context, view.tutorial)
-        if (view.tutorial.step === 'done')
-          drawPrimaryButton(context, TUTORIAL_FINISH, finishLabel(view.tutorial.mode))
-        if (view.tutorial.step === 'reward') drawPrimaryButton(context, TUTORIAL_FINISH, '试试磁铁')
+        const action = tutorialActionLabel(view.tutorial.step, view.tutorial.mode)
+        if (action) drawPrimaryButton(context, TUTORIAL_FINISH, action)
       } else if (view.snapshot) drawBubbleStarBoard(context, view.snapshot, this.bubblePainter)
       if (view.showSkipNotice && !view.settingsOpen && !view.gameOver) {
         fillRoundedPanel(
@@ -306,6 +311,7 @@ export class MiniGameRenderer {
       }
       if (step === 'item') {
         fillRoundedPanel(context, slot, slot.width / 2, '#fff4bc', '#ffae28', 4)
+        drawMagnetArrow(context, slot, snapshot.now)
       }
       this.drawItems(context, view)
       if (snapshot.rewardFlights?.length)
