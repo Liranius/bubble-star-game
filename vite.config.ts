@@ -2,6 +2,14 @@ import react from '@vitejs/plugin-react'
 import { configDefaults, defineConfig } from 'vitest/config'
 import { VitePWA, type VitePWAOptions } from 'vite-plugin-pwa'
 
+const publicGameUrl = process.env.PUBLIC_GAME_URL || '/bubble-star-game/'
+if (
+  process.env.PUBLIC_GAME_URL &&
+  !/^https:\/\/[a-z0-9.-]+\/bubble-star-game\/$/i.test(publicGameUrl)
+) {
+  throw new Error('PUBLIC_GAME_URL must be an HTTPS site URL ending in /bubble-star-game/')
+}
+
 export const pwaOptions = {
   registerType: 'prompt',
   includeAssets: ['favicon.ico', 'pwa-icon.svg', 'pwa-64x64.png', 'apple-touch-icon-180x180.png'],
@@ -49,7 +57,16 @@ export const pwaOptions = {
 
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? '/bubble-star-game/' : '/',
-  plugins: [react(), VitePWA(pwaOptions)],
+  plugins: [
+    react(),
+    {
+      name: 'game-share-url',
+      transformIndexHtml(html) {
+        return html.replaceAll('%PUBLIC_GAME_URL%', publicGameUrl)
+      },
+    },
+    VitePWA(pwaOptions),
+  ],
   test: {
     css: true,
     environment: 'jsdom',

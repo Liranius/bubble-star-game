@@ -14,6 +14,8 @@ concurrency:
 
 jobs:
   checks:
+    env:
+      PUBLIC_GAME_URL: ${{ vars.PUBLIC_GAME_URL }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -74,6 +76,7 @@ jobs:
         env:
           RELEASE_SHA: ${{ github.sha }}
         run: |
+          test -n "$PUBLIC_GAME_URL"
           pnpm run build:release
           node scripts/verify-release.mjs .artifacts/release "$RELEASE_SHA"
 

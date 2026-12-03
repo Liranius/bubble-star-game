@@ -118,6 +118,7 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
     RELEASE_SHA: '${{ github.sha }}',
   })
   assert.deepEqual(shellCommands(stepByName.get('Build verified release')?.run), [
+    'test -n "$PUBLIC_GAME_URL"',
     'pnpm run build:release',
     'node scripts/verify-release.mjs .artifacts/release "$RELEASE_SHA"',
   ])

@@ -97,7 +97,7 @@ const deployExecutable = withoutCommentLines(deploy)
 const requirements = [
   [nginx, 'location ^~ /bubble-star-game/assets/', 'immutable asset location'],
   [nginx, 'location /bubble-star-game/', 'SPA location'],
-  [nginx, '/srv/example/your-game/current/web/', 'isolated static root'],
+  [nginx, '__APP_ROOT__/current/web/', 'isolated static root'],
   [nginx, 'try_files $uri $uri/ /bubble-star-game/index.html;', 'SPA fallback'],
   [nginx, 'Cache-Control "public, max-age=31536000, immutable"', 'immutable asset caching'],
   [nginx, 'Cache-Control "no-cache"', 'SPA no-cache policy'],
@@ -111,9 +111,9 @@ const requirements = [
   [bootstrapExecutable, 'jq', 'manifest parser dependency'],
   [bootstrapExecutable, 'curl', 'HTTP probe dependency'],
   [bootstrapExecutable, 'coreutils', 'checksum dependency'],
-  [bootstrapExecutable, '/srv/example/your-game/releases', 'release directory'],
-  [bootstrapExecutable, '/etc/nginx/snippets/example-game.conf', 'snippet install'],
-  [bootstrapExecutable, 'include /etc/nginx/snippets/apps/*.conf;', 'wildcard reminder'],
+  [bootstrapExecutable, '$app_root/releases', 'release directory'],
+  [bootstrapExecutable, '${NGINX_SNIPPET:?', 'snippet install'],
+  [bootstrapExecutable, 'include $nginx_dir/*.conf;', 'wildcard reminder'],
   [bootstrapExecutable, 'trap cleanup_nginx_backup EXIT', 'Nginx backup cleanup trap'],
   [bootstrapExecutable, 'local status=$?', 'cleanup status preservation'],
   [bootstrapExecutable, 'trap - EXIT', 'cleanup trap recursion guard'],
@@ -145,6 +145,12 @@ const requirements = [
     '-o GlobalKnownHostsFile=/dev/null',
     'isolated global known-hosts configuration',
   ],
+  [
+    deployExecutable,
+    "APP_ROOT='$DEPLOY_APP_ROOT' PRODUCTION_URL='$PUBLIC_GAME_URL'",
+    'deployment configuration',
+  ],
+  [bootstrapExecutable, 's|__APP_ROOT__|$app_root|g', 'rendered Nginx root'],
   [deployExecutable, 'infra/deploy/remote-apply.sh', 'remote activation upload'],
   [deployExecutable, 'scripts/verify-release.mjs', 'release verification'],
   [deployExecutable, 'mktemp -d', 'unique remote upload directory'],
@@ -361,13 +367,25 @@ if (!infraOnly) {
     requireText(uploadStep, expected, `release upload contract ${expected}`)
   }
 
-  for (const secret of ['DEPLOY_HOST', 'DEPLOY_USER', 'DEPLOY_SSH_KEY', 'DEPLOY_KNOWN_HOSTS']) {
+  for (const secret of [
+    'DEPLOY_HOST',
+    'DEPLOY_USER',
+    'DEPLOY_SSH_KEY',
+    'DEPLOY_KNOWN_HOSTS',
+    'DEPLOY_APP_ROOT',
+  ]) {
     if (!deployWorkflowExecutable.includes(`secrets.${secret}`)) {
       throw new Error(`deploy workflow is missing secret: ${secret}`)
     }
   }
   const preflight = namedWorkflowStep(deployWorkflowExecutable, 'Validate deployment secrets')
-  for (const secret of ['DEPLOY_HOST', 'DEPLOY_USER', 'DEPLOY_SSH_KEY', 'DEPLOY_KNOWN_HOSTS']) {
+  for (const secret of [
+    'DEPLOY_HOST',
+    'DEPLOY_USER',
+    'DEPLOY_SSH_KEY',
+    'DEPLOY_KNOWN_HOSTS',
+    'DEPLOY_APP_ROOT',
+  ]) {
     requireText(
       preflight,
       `${secret}: \${{ secrets.${secret} }}`,
@@ -409,6 +427,8 @@ if (!infraOnly) {
   for (const expected of [
     'DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}',
     'DEPLOY_USER: ${{ secrets.DEPLOY_USER }}',
+    'DEPLOY_APP_ROOT: ${{ secrets.DEPLOY_APP_ROOT }}',
+    'PUBLIC_GAME_URL: ${{ vars.PUBLIC_GAME_URL }}',
     'DEPLOY_IDENTITY_FILE: ${{ steps.ssh.outputs.identity_file }}',
     'DEPLOY_KNOWN_HOSTS_FILE: ${{ steps.ssh.outputs.known_hosts_file }}',
     'bash infra/deploy/deploy.sh',

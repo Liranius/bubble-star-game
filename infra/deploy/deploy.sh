@@ -31,6 +31,15 @@ sha=$2
   exit 1
 }
 
+[[ "${DEPLOY_APP_ROOT:-}" =~ ^(/[A-Za-z0-9_-][A-Za-z0-9_.-]*){2,}$ ]] || {
+  echo "DEPLOY_APP_ROOT must be an absolute application directory" >&2
+  exit 1
+}
+[[ "${PUBLIC_GAME_URL:-}" =~ ^https://[A-Za-z0-9.-]+/bubble-star-game/$ ]] || {
+  echo "PUBLIC_GAME_URL must be the HTTPS game URL" >&2
+  exit 1
+}
+
 validate_ssh_file() {
   local path=$1
   local label=$2
@@ -100,4 +109,4 @@ remote_script="$remote_dir/remote-apply.sh"
 scp "${ssh_options[@]}" "$archive" "$remote:$remote_archive"
 scp "${ssh_options[@]}" "$remote_apply" "$remote:$remote_script"
 ssh "${ssh_options[@]}" "$remote" \
-  "bash '$remote_script' '$remote_archive' '$sha'"
+  "APP_ROOT='$DEPLOY_APP_ROOT' PRODUCTION_URL='$PUBLIC_GAME_URL' bash '$remote_script' '$remote_archive' '$sha'"

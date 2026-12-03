@@ -9,8 +9,8 @@ sha_pattern='^[0-9a-f]{40}$'
 
 archive=$1
 sha=$2
-app_root=${APP_ROOT:-/srv/example/your-game}
-production_url=${PRODUCTION_URL:-https://example.com/bubble-star-game/}
+app_root=${APP_ROOT:?APP_ROOT is required}
+production_url=${PRODUCTION_URL:?PRODUCTION_URL is required}
 curl_bin=${CURL_BIN:-curl}
 diff_bin=${DIFF_BIN:-diff}
 find_bin=${FIND_BIN:-find}

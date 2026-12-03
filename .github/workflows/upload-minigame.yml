@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Optional X.Y.Z (blank starts at 1.0.1, then increments only the last successful patch)
+        description: Optional X.Y.Z (blank advances the last upload or uses the configured starting version)
         required: false
         type: string
       description:
@@ -51,6 +51,9 @@ on:
 permissions:
   contents: read
   deployments: read
+
+env:
+  WECHAT_INITIAL_VERSION: ${{ vars.WECHAT_INITIAL_VERSION }}
 
 concurrency:
   group: wechat-minigame-upload

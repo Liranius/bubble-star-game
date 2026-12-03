@@ -41,12 +41,14 @@ jobs:
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_APP_ROOT: ${{ secrets.DEPLOY_APP_ROOT }}
+          PUBLIC_GAME_URL: ${{ vars.PUBLIC_GAME_URL }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           missing=0
           for variable in \
-            DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS DEPLOY_APP_ROOT PUBLIC_GAME_URL; do
             if [[ -z "${!variable:-}" ]]; then
               echo "::error title=Missing deployment secret::$variable is empty"
               missing=1
@@ -80,6 +82,8 @@ jobs:
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_APP_ROOT: ${{ secrets.DEPLOY_APP_ROOT }}
+          PUBLIC_GAME_URL: ${{ vars.PUBLIC_GAME_URL }}
           DEPLOY_IDENTITY_FILE: ${{ steps.ssh.outputs.identity_file }}
           DEPLOY_KNOWN_HOSTS_FILE: ${{ steps.ssh.outputs.known_hosts_file }}
         run: >-

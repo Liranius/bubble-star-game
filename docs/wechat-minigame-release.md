@@ -78,7 +78,7 @@ pnpm run verify:minigame-build
 
 在 GitHub Actions 页面选择“Upload WeChat Mini Game”，从 `main` 点击 Run workflow，即可用默认参数上传开发版本。
 
-- **版本号**可在 `version` 中手填 `X.Y.Z`（三段非负整数，无前导零），也可以留空。首次留空上传 `1.0.1`。之后留空只将上次成功上传的 patch 加一，保留 major 和 minor。例如 `1.0.3` 上传成功后，下次留空上传 `1.0.4`。
+- **版本号**可在 `version` 中手填 `X.Y.Z`（三段非负整数，无前导零），也可以留空。首次留空上传采用 Actions 仓库变量 `WECHAT_INITIAL_VERSION`，未配置时使用 `1.0.1`。迁移仓库后请将该变量设为下一个可用版本。之后留空只将上次成功上传的 patch 加一，保留 major 和 minor。例如 `1.0.3` 上传成功后，下次留空上传 `1.0.4`。
 - **重试**时，失败的上传不占版本号。重跑最近一次成功的工作流沿用原号。如果其后已有新的成功上传，请从 `main` 发起新运行。成功版本可在 GitHub 的 `wechat-upload` 环境中核对，部署链接的 `wechat_version` 参数记录了该次版本。
 - **版本说明**自动写入「上传者：CI（GitHub Actions）」。可选的 `description` 追加在署名后，上限 77 个 UTF-16 代码单元，与署名合计最多 100 个。
 - **上传者栏**由微信按机器人编号显示。CI 默认使用机器人 2。表单支持 1–30，正式发版时请核对 `robot` 为 2。工作流的上传任务名称同时显示版本号和机器人编号。

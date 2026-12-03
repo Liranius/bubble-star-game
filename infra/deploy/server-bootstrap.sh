@@ -1,9 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-app_root=/srv/example/your-game
-releases=/srv/example/your-game/releases
-nginx_target=/etc/nginx/snippets/example-game.conf
+app_root=${DEPLOY_APP_ROOT:?DEPLOY_APP_ROOT is required}
+[[ "$app_root" =~ ^(/[A-Za-z0-9_-][A-Za-z0-9_.-]*){2,}$ ]] || {
+  echo "Expected an absolute, dedicated application directory" >&2
+  exit 1
+}
+releases="$app_root/releases"
+nginx_target=${NGINX_SNIPPET:?NGINX_SNIPPET is required}
+[[ "$nginx_target" =~ ^/etc/nginx/snippets/([A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.conf$ ]] || {
+  echo "Expected a .conf file under /etc/nginx/snippets" >&2
+  exit 1
+}
+nginx_dir=$(dirname "$nginx_target")
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo_root=$(cd "$script_dir/../.." && pwd)
 
@@ -48,11 +57,13 @@ install -d -o "$DEPLOY_USER" -g "$deploy_group" -m 0755 \
   "$releases"
 chown -R "$DEPLOY_USER:$deploy_group" "$app_root"
 
-install -d -o root -g root -m 0755 /etc/nginx/snippets/apps
+install -d -o root -g root -m 0755 "$nginx_dir"
 nginx_backup=
+rendered=$(mktemp)
 cleanup_nginx_backup() {
   local status=$?
   trap - EXIT
+  rm -f -- "$rendered" || true
   if [[ -n "$nginx_backup" ]]; then
     rm -f -- "$nginx_backup" >/dev/null 2>&1 || true
   fi
@@ -64,8 +75,8 @@ if [[ -e "$nginx_target" ]]; then
   nginx_backup=$(mktemp)
   cp --preserve=mode,ownership "$nginx_target" "$nginx_backup"
 fi
-install -o root -g root -m 0644 \
-  "$repo_root/infra/nginx/bubble-star-game.conf" "$nginx_target"
+sed "s|__APP_ROOT__|$app_root|g" "$repo_root/infra/nginx/bubble-star-game.conf" > "$rendered"
+install -o root -g root -m 0644 "$rendered" "$nginx_target"
 
 if ! nginx -t; then
   if [[ -n "$nginx_backup" ]]; then
@@ -78,4 +89,4 @@ if ! nginx -t; then
 fi
 
 echo "Bootstrap complete. Ensure the existing HTTPS server block contains:"
-echo "  include /etc/nginx/snippets/apps/*.conf;"
+echo "  include $nginx_dir/*.conf;"

@@ -64,7 +64,7 @@ test('matches the mini game board, controls and safe areas after viewport change
   }
 })
 
-const gameUrl = 'https://example.com/bubble-star-game/'
+const gameUrl = process.env.PUBLIC_GAME_URL || 'http://127.0.0.1:4174/bubble-star-game/'
 
 test('system sharing uses the canonical URL and cancellation leaves the dialog usable', async ({
   page,
@@ -119,7 +119,7 @@ test('the installed app and covers remain available offline with manual sharing'
   await page.reload()
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
     'content',
-    gameUrl + 'share-social.jpg',
+    (process.env.PUBLIC_GAME_URL || '/bubble-star-game/') + 'share-social.jpg',
   )
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
     'content',
@@ -127,7 +127,7 @@ test('the installed app and covers remain available offline with manual sharing'
   )
   await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute(
     'content',
-    gameUrl + 'share-social.jpg',
+    (process.env.PUBLIC_GAME_URL || '/bubble-star-game/') + 'share-social.jpg',
   )
   await expect(page.getByLabel('新手教学棋盘')).toBeVisible()
   await page.getByRole('button', { name: '跳过教学' }).click()

@@ -775,6 +775,9 @@ test('both jobs calculate the same optional version before the SDK is invoked', 
 
 test('blank starts at 1.0.1 and only advances the previous successful patch', () => {
   assert.equal(nextVersion('', null, '10'), '1.0.1')
+  assert.equal(nextVersion('', null, '10', '1.0.5'), '1.0.5')
+  assert.throws(() => nextVersion('', null, '10', '1.0'), /Invalid initial/)
+  assert.equal(nextVersion('', { runId: '9', version: '1.0.6' }, '10', '1.0.5'), '1.0.7')
   assert.equal(nextVersion('', { runId: '10', version: '1.0.1' }, '13'), '1.0.2')
   assert.equal(nextVersion(' 2.3.7 ', { runId: '10', version: '1.0.1' }, '13'), '2.3.7')
   const manual = { runId: '13', version: '2.3.7' }

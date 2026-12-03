@@ -18,8 +18,8 @@ The first-visit marker, settings, and high score are stored in browser
 origin, but they are not synced to an account or shared between development
 and production origins. Clearing site data removes them.
 
-The planned, fixed production URL (after the first successful deployment) is:
-[https://example.com/bubble-star-game/](https://example.com/bubble-star-game/)
+Set the Actions variable `PUBLIC_GAME_URL` to the public HTTPS address ending in
+`/bubble-star-game/`. Local builds default to the current site origin.
 
 ## Local development
 
@@ -140,10 +140,11 @@ existing non-root account that GitHub Actions will use over SSH, and run the
 bootstrap from the repository root:
 
 ```bash
-sudo env DEPLOY_USER=deploy bash infra/deploy/server-bootstrap.sh
+sudo env DEPLOY_USER=deploy DEPLOY_APP_ROOT=/srv/example/your-game \
+  NGINX_SNIPPET=/etc/nginx/snippets/apps/example-game.conf bash infra/deploy/server-bootstrap.sh
 ```
 
-Replace `deploy` with the actual deployment account. The script must run as
+Replace the example account, dedicated application directory and snippet path with the values for your server. The script must run as
 root. It installs missing runtime packages, prepares
 `/srv/example/your-game/releases`, grants the deployment account ownership of
 the application tree, installs the Nginx snippet, and validates Nginx. It does
@@ -169,8 +170,13 @@ they do not need root access, another Nginx edit, or a reload.
 
 ## GitHub repository Secrets
 
-Configure these four Actions repository Secrets:
+Set `PUBLIC_GAME_URL` as an Actions repository variable. When importing a repository
+without its deployment history, set `WECHAT_INITIAL_VERSION` to the next unused release
+version. Successful uploads take precedence over this setting.
 
+Configure these five Actions repository Secrets:
+
+- `DEPLOY_APP_ROOT` (the absolute application directory used for bootstrap)
 - `DEPLOY_HOST`
 - `DEPLOY_USER`
 - `DEPLOY_SSH_KEY`
@@ -280,13 +286,13 @@ Run `sudo nginx -t` and follow the reported file and line. Confirm that the
 existing HTTPS server block has exactly one effective wildcard include for
 `/etc/nginx/snippets/apps/*.conf` and that the committed game snippet is
 installed at
-`/etc/nginx/snippets/example-game.conf`. The bootstrap restores the
+`/etc/nginx/snippets/apps/example-game.conf`. The bootstrap restores the
 previous game snippet if its validation fails; reload only after `nginx -t`
 succeeds.
 
 ### Production returns 404
 
-Check the fixed URL including its trailing slash. On the server, verify that
+Check `PUBLIC_GAME_URL` including its trailing slash. On the server, verify that
 `/srv/example/your-game/current` is a valid link to an installed SHA directory
 and that `current/web/index.html` exists. Confirm that the wildcard include is
 inside the active HTTPS server block and that Nginx was successfully reloaded

@@ -76,7 +76,7 @@ export function lastSuccessfulUpload(
   return null
 }
 
-export function nextVersion(requested, previous, runId) {
+export function nextVersion(requested, previous, runId, initialVersion = '1.0.1') {
   const manual = requested.trim()
   if (manual && !VERSION.test(manual))
     throw new Error('Enter a numeric X.Y.Z version without leading zeroes')
@@ -85,7 +85,10 @@ export function nextVersion(requested, previous, runId) {
   }
   if (previous?.runId === runId) return previous.version
   if (manual) return manual
-  if (!previous) return '1.0.1'
+  if (!previous) {
+    if (!VERSION.test(initialVersion)) throw new Error('Invalid initial WeChat version')
+    return initialVersion
+  }
   const [major, minor, patch] = previous.version.split('.')
   return `${major}.${minor}.${BigInt(patch) + 1n}`
 }
@@ -99,6 +102,7 @@ if (import.meta.main) {
     process.env.REQUESTED_VERSION ?? '',
     previous,
     process.env.GITHUB_RUN_ID,
+    process.env.WECHAT_INITIAL_VERSION || '1.0.1',
   )
   if (process.env.EXPECTED_VERSION && version !== process.env.EXPECTED_VERSION) {
     throw new Error(
