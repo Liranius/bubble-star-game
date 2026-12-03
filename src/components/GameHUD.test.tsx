@@ -16,6 +16,7 @@ describe('GameHUD', () => {
       onToggleScore: vi.fn(),
       onSwap: vi.fn(),
       onOpenSettings: vi.fn(),
+      onOpenShare: vi.fn(),
       onToggleMergeItem,
     }
     const { rerender } = render(
@@ -54,6 +55,7 @@ describe('GameHUD', () => {
     const onToggleScore = vi.fn()
     const onSwap = vi.fn()
     const onOpenSettings = vi.fn()
+    const onOpenShare = vi.fn()
     render(
       <GameHUD
         displayedScore={30}
@@ -64,6 +66,7 @@ describe('GameHUD', () => {
         onToggleScore={onToggleScore}
         onSwap={onSwap}
         onOpenSettings={onOpenSettings}
+        onOpenShare={onOpenShare}
       />,
     )
 
@@ -82,6 +85,10 @@ describe('GameHUD', () => {
     expect(settingsFace?.querySelector('svg')).toHaveAttribute('width', '25')
     fireEvent.click(score)
     fireEvent.click(swap)
+    const share = screen.getByRole('button', { name: '分享游戏' })
+    expect(share.nextElementSibling).toBe(settings)
+    fireEvent.click(share)
+    expect(onOpenShare).toHaveBeenCalledWith(share)
     fireEvent.click(settings)
     expect(onToggleScore).toHaveBeenCalledOnce()
     expect(onSwap).toHaveBeenCalledOnce()
@@ -99,6 +106,7 @@ describe('GameHUD', () => {
         onToggleScore={vi.fn()}
         onSwap={vi.fn()}
         onOpenSettings={vi.fn()}
+        onOpenShare={vi.fn()}
       />,
     )
 

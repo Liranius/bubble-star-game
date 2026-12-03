@@ -21,6 +21,19 @@ describe('UpdateDialog', () => {
     expect(screen.getByRole('button', { name: '稍后' })).toBeInTheDocument()
   })
 
+  it('blocks duplicate actions during takeover and offers a retry if it fails', () => {
+    const props = createProps()
+    const view = render(<UpdateDialog {...props} status="updating" />)
+    fireEvent.click(screen.getByRole('button', { name: '更新中…' }))
+    fireEvent.click(screen.getByRole('button', { name: '稍后' }))
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(props.onUpdate).not.toHaveBeenCalled()
+    expect(props.onDismiss).not.toHaveBeenCalled()
+    view.rerender(<UpdateDialog {...props} status="failed" />)
+    fireEvent.click(screen.getByRole('button', { name: '重试更新' }))
+    expect(props.onUpdate).toHaveBeenCalledOnce()
+  })
+
   it('dispatches update and dismissal actions', () => {
     const props = createProps()
     render(<UpdateDialog {...props} />)

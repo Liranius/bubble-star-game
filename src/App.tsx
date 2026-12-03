@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { GameCanvas, type GameCanvasHandle } from './components/GameCanvas'
 import { GameHUD } from './components/GameHUD'
 import { GameOverDialog } from './components/GameOverDialog'
-import { IntroScreen } from './components/IntroScreen'
 import { OrientationGate } from './components/OrientationGate'
 import { SettingsDialog } from './components/SettingsDialog'
+import { ShareGame } from './components/ShareGame'
 import { TutorialBoard } from './components/TutorialBoard'
 import { SKIP_NOTICE, SKIP_NOTICE_MS } from './ui/tutorialBoard'
 import type { TutorialMode } from './game/TutorialSession'
@@ -14,13 +14,9 @@ import { readGameSettings, writeGameSettings, type GameSettings } from './game/g
 import { readHighScore, recordHighScore, writeHighScore } from './game/scoreStorage'
 import type { StarKind } from './game/starConfig'
 import { createGameItemsState } from './game/gameItems'
-import {
-  readHasStarted,
-  writeHasStarted,
-  readTutorialSeen,
-  markTutorialSeen,
-} from './game/visitStorage'
+import { readTutorialSeen, markTutorialSeen } from './game/visitStorage'
 import { usePhoneLandscape } from './hooks/usePhoneLandscape'
+import { useGameViewport } from './hooks/useGameViewport'
 import {
   requestDeviceMotionPermission,
   useDeviceTilt,
@@ -32,11 +28,17 @@ import { getBrowserStorage } from './platform/keyValueStorage'
 import { bubbleStarCssVariables } from './ui/bubbleStarCssVariables'
 import { createBubbleStarUiView, type ScoreDisplayMode } from './ui/bubbleStarUiView'
 
-type AppScreen = 'home' | 'playing'
-
 export function App() {
-  const [startedAtMount] = useState(() => readHasStarted(getBrowserStorage()))
-  const [screen, setScreen] = useState<AppScreen>(() => (startedAtMount ? 'playing' : 'home'))
+  const { shell, style: viewportStyle, background } = useGameViewport()
+  const backdrop = (
+    <canvas className="page-background" aria-hidden="true" width={0} height={0} ref={background} />
+  )
+  const [hidden, setHidden] = useState(document.hidden)
+  useEffect(() => {
+    const sync = () => setHidden(document.hidden)
+    document.addEventListener('visibilitychange', sync)
+    return () => document.removeEventListener('visibilitychange', sync)
+  }, [])
   const [settings, setSettings] = useState(() => readGameSettings(getBrowserStorage()))
   const [highScore, setHighScore] = useState(() => readHighScore(getBrowserStorage()))
   const highScoreRef = useRef(highScore)
@@ -48,8 +50,9 @@ export function App() {
   const [nextRevealId, setNextRevealId] = useState(0)
   const [gameOver, setGameOver] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [shareTrigger, setShareTrigger] = useState<HTMLButtonElement | null>(null)
   const [tutorial, setTutorial] = useState<TutorialMode | null>(() =>
-    startedAtMount && !readTutorialSeen(getBrowserStorage()) ? 'first' : null,
+    readTutorialSeen(getBrowserStorage()) ? null : 'first',
   )
   const [tutorialHud, setTutorialHud] = useState<HTMLDivElement | null>(null)
   const [skipNotice, setSkipNotice] = useState(false)
@@ -59,27 +62,24 @@ export function App() {
     return () => window.clearTimeout(id)
   }, [skipNotice])
   const [restartKey, setRestartKey] = useState(0)
-  const [starting, setStarting] = useState(false)
   const [motionStatus, setMotionStatus] = useState<MotionPermissionStatus>('idle')
   const motionStatusRef = useRef<MotionPermissionStatus>('idle')
   const motionRequestRef = useRef<Promise<void> | null>(null)
   const phoneLandscape = usePhoneLandscape()
-  const { updateAvailable, applyUpdate, dismissUpdate } = usePwaUpdate()
+  const { updateAvailable, updateStatus, applyUpdate, dismissUpdate } = usePwaUpdate()
+  const [updateRequested, setUpdateRequested] = useState(false)
+  const updateDialogOpen = updateAvailable && (gameOver || updateRequested) && !phoneLandscape
+  const modalOpen = gameOver || settingsOpen || !!shareTrigger || updateDialogOpen
   const gameCanvasRef = useRef<GameCanvasHandle>(null)
   const rewardCanvasRef = useRef<HTMLCanvasElement>(null)
   const mergeItemButtonRef = useRef<HTMLButtonElement>(null)
   const gameSlotRef = useRef<HTMLDivElement>(null)
   const gameCardRef = useRef<HTMLDivElement>(null)
   const motionActive =
-    screen === 'playing' &&
-    !tutorial &&
-    motionStatus === 'granted' &&
-    !phoneLandscape &&
-    !gameOver &&
-    !settingsOpen
+    !hidden && !modalOpen && !tutorial && motionStatus === 'granted' && !phoneLandscape
 
   useGameCardFallbackSize({
-    enabled: screen === 'playing',
+    enabled: true,
     slotRef: gameSlotRef,
     cardRef: gameCardRef,
   })
@@ -141,22 +141,6 @@ export function App() {
     }
   }
 
-  const handleStart = async (forceTutorial = false) => {
-    if (starting) return
-    setStarting(true)
-    await ensureMotionPermission()
-    if (forceTutorial || !readTutorialSeen(getBrowserStorage())) setTutorial('first')
-    else writeHasStarted(getBrowserStorage())
-    scoreRef.current = 0
-    setScore(0)
-    setItems(createGameItemsState())
-    setScoreDisplayMode('current')
-    setGameOver(false)
-    setSettingsOpen(false)
-    setScreen('playing')
-    setStarting(false)
-  }
-
   const handleRestart = () => {
     scoreRef.current = 0
     setScore(0)
@@ -178,11 +162,8 @@ export function App() {
     writeGameSettings(nextSettings, getBrowserStorage())
   }
 
-  const updateDialogOpen =
-    updateAvailable && !phoneLandscape && !settingsOpen && (screen === 'home' || gameOver)
-  const modalOpen = gameOver || settingsOpen || updateDialogOpen
   const uiView = createBubbleStarUiView({
-    screen,
+    screen: 'playing',
     settingsOpen,
     gameOver,
     score,
@@ -196,45 +177,16 @@ export function App() {
     snapshot: null,
     fatalError: null,
   })
-  const uiStyle = bubbleStarCssVariables as CSSProperties
-
-  if (screen === 'home') {
-    return (
-      <main className="page-shell page-shell--intro" style={uiStyle}>
-        <div
-          inert={phoneLandscape || settingsOpen || updateDialogOpen || undefined}
-          aria-hidden={phoneLandscape || settingsOpen || updateDialogOpen || undefined}
-        >
-          <IntroScreen
-            highScore={uiView.highScore}
-            starting={starting}
-            onOpenSettings={() => setSettingsOpen(true)}
-            onStart={() => void handleStart()}
-          />
-        </div>
-        {settingsOpen && (
-          <SettingsDialog
-            settings={uiView.settings}
-            focusEnabled={!phoneLandscape}
-            onChange={handleSettingsChange}
-            onTutorial={() => void handleStart(true)}
-            onClose={() => setSettingsOpen(false)}
-          />
-        )}
-        {updateDialogOpen && (
-          <UpdateDialog
-            focusEnabled={!phoneLandscape}
-            onUpdate={() => void applyUpdate()}
-            onDismiss={dismissUpdate}
-          />
-        )}
-        {phoneLandscape && <OrientationGate />}
-      </main>
-    )
-  }
+  const uiStyle = { ...bubbleStarCssVariables, ...viewportStyle } as CSSProperties
 
   return (
-    <main className="page-shell page-shell--playing" style={uiStyle}>
+    <main
+      ref={shell}
+      data-layout={viewportStyle && 'shared'}
+      className="page-shell page-shell--playing"
+      style={uiStyle}
+    >
+      {backdrop}
       <div
         className="app-shell"
         inert={phoneLandscape || undefined}
@@ -257,6 +209,8 @@ export function App() {
                 setScoreDisplayMode((mode) => (mode === 'current' ? 'high' : 'current'))
               }
               onSwap={() => gameCanvasRef.current?.swapCurrentAndNext()}
+              onOpenUpdate={updateAvailable ? () => setUpdateRequested(true) : undefined}
+              onOpenShare={setShareTrigger}
               onOpenSettings={() => setSettingsOpen(true)}
               items={items}
               mergeItemButtonRef={mergeItemButtonRef}
@@ -275,9 +229,9 @@ export function App() {
                 <GameCanvas
                   ref={gameCanvasRef}
                   restartKey={restartKey}
-                  muted={!uiView.settings.soundEnabled}
+                  muted={hidden || !uiView.settings.soundEnabled}
                   previewEnabled={uiView.settings.showNext}
-                  paused={phoneLandscape || settingsOpen || updateDialogOpen || !!tutorial}
+                  paused={hidden || phoneLandscape || modalOpen || !!tutorial}
                   beforeFirstDrop={ensureMotionPermission}
                   onScore={handleScore}
                   onNextStar={handleNextStar}
@@ -306,17 +260,17 @@ export function App() {
                 {SKIP_NOTICE}
               </div>
             )}
-            {gameOver && !updateDialogOpen && (
-              <GameOverDialog
-                score={uiView.score}
-                highScore={uiView.highScore}
-                focusEnabled={!phoneLandscape}
-                onRestart={handleRestart}
-              />
-            )}
           </div>
         </div>
       </div>
+      {gameOver && !updateDialogOpen && (
+        <GameOverDialog
+          score={uiView.score}
+          highScore={uiView.highScore}
+          focusEnabled={!phoneLandscape}
+          onRestart={handleRestart}
+        />
+      )}
       <canvas
         ref={rewardCanvasRef}
         className="item-reward-overlay"
@@ -325,6 +279,9 @@ export function App() {
         aria-hidden="true"
         hidden={modalOpen || phoneLandscape || !!tutorial}
       />
+      {shareTrigger && !phoneLandscape && (
+        <ShareGame opener={shareTrigger} onClose={() => setShareTrigger(null)} />
+      )}
       {settingsOpen && !gameOver && (
         <SettingsDialog
           settings={uiView.settings}
@@ -342,7 +299,12 @@ export function App() {
         <UpdateDialog
           focusEnabled={!phoneLandscape}
           onUpdate={() => void applyUpdate()}
-          onDismiss={dismissUpdate}
+          inGame={!gameOver}
+          status={updateStatus}
+          onDismiss={() => {
+            setUpdateRequested(false)
+            if (gameOver) dismissUpdate()
+          }}
         />
       )}
       {phoneLandscape && <OrientationGate />}

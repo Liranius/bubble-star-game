@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GravityAngleFilter, ThreeStateTiltMapper } from './threeStateTilt'
+import { GravityAngleFilter, ThreeStateTiltMapper } from '../game/threeStateTilt'
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180
 

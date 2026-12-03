@@ -1,11 +1,23 @@
 // Run node scripts/render-share-covers.mjs from the repository root with Playwright Chromium.
-// Keep rendering offline so the game only ships the two PNGs.
-import { writeFile } from 'node:fs/promises'
+// Pass --web to render the PWA link preview and shareable QR poster.
+import { readFile, writeFile } from 'node:fs/promises'
 import { chromium } from '@playwright/test'
+import { JSDOM } from 'jsdom'
+import qrcode from 'qrcode-generator'
 import { build } from 'vite'
 import { STAR_TIERS } from '../src/game/starConfig.ts'
 
-function renderCovers(tiers) {
+async function gameCode() {
+  const { document } = new JSDOM(await readFile('index.html', 'utf8')).window
+  const url = document.querySelector('link[rel="canonical"]').href
+  const code = qrcode(0, 'M')
+  code.addData(url)
+  code.make()
+  const cells = Array.from({ length: code.getModuleCount() }, (_, i) => i)
+  return cells.map((row) => cells.map((col) => code.isDark(row, col)))
+}
+
+function renderCovers({ tiers, qr }) {
   const canvas = globalThis.document.createElement('canvas')
   const ctx = canvas.getContext('2d')
   function backdrop(width, height, from, to) {
@@ -169,6 +181,108 @@ function renderCovers(tiers) {
     return canvas.toDataURL()
   }
 
+  function social() {
+    backdrop(1200, 630, '#dff3ff', '#f1e5ff')
+    light(40, 0, 560, '#bfeaff')
+    light(1070, 30, 480, '#dbcdff')
+    light(1070, 650, 470, '#ffdcd9')
+    light(190, 610, 420, '#ffe2b9')
+    light(600, 335, 585, '#fffff2')
+    light(600, 375, 365, '#fff9dd')
+
+    // Keep the title and merging pair within the central square for cropped cards.
+    ctx.save()
+    ctx.translate(306, -39)
+    ctx.scale(1.1, 1.1)
+    title()
+    ctx.restore()
+    stroke('M-48 536 Q128 571 280 479 M918 308 Q1110 257 1255 97', '#ffffffae', 12)
+    stroke('M-48 574 Q108 600 229 538 M965 319 Q1120 265 1260 144', '#ffffff99', 4)
+    bubble(136, 171, 90, 'sky', 2, -0.14)
+    bubble(237, 365, 51, 'gold', 1, 0.14)
+    bubble(1034, 445, 97, 'coral', 2, 0.24)
+    bubble(962, 134, 65, 'grape', 2, 0.1)
+    bubble(443, 422, 157, 'mint', 2, -0.2)
+    bubble(751, 350, 157, 'mint', 2, 0.21)
+    sparkle(597, 386, 40, '#ff9a37', '#fffcd3')
+    sparkle(562, 324, 13, '#ffbb46')
+    sparkle(633, 447, 15, '#ffffff')
+    sparkle(333, 141, 27, '#f8a145', '#fffdd3')
+    sparkle(865, 77, 19, '#f8a145', '#fffdd3')
+    sparkle(832, 551, 28, '#faac54', '#fffdd3')
+    sparkle(1127, 329, 12, '#ffffff')
+    sparkle(119, 420, 19, '#ffffff')
+    dot(858, 533, 5, '#f8ac7c')
+    dot(349, 173, 4, '#ffffff')
+    return canvas.toDataURL('image/jpeg', 0.94)
+  }
+
+  function poster() {
+    backdrop(1080, 1350, '#cbecff', '#eadfff')
+    light(1030, 220, 560, '#e1d6ff')
+    light(90, 1150, 660, '#ffdebb')
+    light(840, 1300, 580, '#ffd9e1')
+    light(540, 560, 710, '#ffffef')
+    light(535, 658, 390, '#fff8d9')
+    ctx.save()
+    ctx.translate(183, -2)
+    ctx.scale(1.35, 1.35)
+    title()
+    ctx.restore()
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = '#514b91'
+    ctx.font = 'bold 43px "Microsoft YaHei", "Noto Sans CJK SC", sans-serif'
+    ctx.fillText('倾斜手机，让气泡滚起来', 540, 339)
+    stroke('M-30 891 Q51 894 144 837 M932 546 Q1020 505 1100 431', '#ffffffce', 15)
+    stroke('M-30 935 Q64 920 127 876 M984 555 Q1073 509 1114 456', '#ffffffa8', 6)
+    bubble(123, 367, 85, 'sky', 2, -0.13)
+    bubble(135, 593, 47, 'gold', 1, 0.12)
+    bubble(964, 307, 78, 'grape', 2, 0.1)
+    bubble(922, 914, 91, 'coral', 2, 0.18)
+    bubble(346, 789, 203, 'mint', 2, -0.24)
+    bubble(722, 623, 203, 'mint', 2, 0.22)
+    sparkle(535, 704, 46, '#ff972f', '#fffbc4')
+    sparkle(480, 640, 17, '#ffb347')
+    sparkle(584, 766, 17, '#ffffff')
+    sparkle(332, 501, 33, '#ffb046', '#fffcd2')
+    sparkle(701, 932, 42, '#ffb046', '#fffcc6')
+    sparkle(764, 884, 15, '#ffffff')
+    sparkle(860, 117, 30, '#ffb046', '#fffcd2')
+    sparkle(167, 196, 22, '#ffffff')
+
+    ctx.beginPath()
+    ctx.roundRect(88, 1061, 904, 214, 55)
+    ctx.fillStyle = '#8271ae42'
+    ctx.fill()
+    ctx.beginPath()
+    ctx.roundRect(88, 1046, 904, 214, 55)
+    ctx.fillStyle = '#fffdf9'
+    ctx.fill()
+    ctx.textAlign = 'left'
+    ctx.fillStyle = '#383968'
+    ctx.font = '900 54px "Microsoft YaHei", "Noto Sans CJK SC", sans-serif'
+    ctx.fillText('你能连续合成几次？', 154, 1115)
+    ctx.font = 'bold 35px "Microsoft YaHei", "Noto Sans CJK SC", sans-serif'
+    ctx.fillStyle = '#7161d9'
+    ctx.fillText('扫码就能玩', 155, 1191)
+    stroke('M370 1192 H466 L448 1174 M466 1192 L448 1210', '#7161d9', 7)
+    const unit = Math.floor(216 / (qr.length + 8))
+    const side = unit * (qr.length + 8)
+    const x = Math.round(835 - side / 2)
+    const y = Math.round(1153 - side / 2)
+    ctx.fillStyle = 'white'
+    ctx.fillRect(x, y, side, side)
+    ctx.fillStyle = '#252441'
+    qr.forEach((row, i) =>
+      row.forEach((dark, j) => {
+        if (dark) ctx.fillRect(x + (j + 4) * unit, y + (i + 4) * unit, unit, unit)
+      }),
+    )
+    return canvas.toDataURL('image/jpeg', 0.95)
+  }
+
+  if (qr) return { social: social(), poster: poster() }
   return { friend: friend(), moments: moments() }
 }
 
@@ -184,9 +298,14 @@ const browser = await chromium.launch()
 try {
   const page = await browser.newPage()
   await page.addScriptTag({ content: bundle.output.find((file) => file.type === 'chunk').code })
-  const covers = await page.evaluate(renderCovers, STAR_TIERS)
+  const web = process.argv.includes('--web')
+  const covers = await page.evaluate(renderCovers, {
+    tiers: STAR_TIERS,
+    qr: web ? await gameCode() : null,
+  })
   for (const [name, data] of Object.entries(covers)) {
-    await writeFile(`minigame/assets/share-${name}.png`, Buffer.from(data.split(',')[1], 'base64'))
+    const path = web ? `public/share-${name}.jpg` : `minigame/assets/share-${name}.png`
+    await writeFile(path, Buffer.from(data.split(',')[1], 'base64'))
   }
 } finally {
   await browser.close()

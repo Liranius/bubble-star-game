@@ -477,49 +477,55 @@ describe('BubbleStarGame', () => {
     expect(engine.dropAt).not.toHaveBeenCalled()
   })
 
-  it('starts the mouse permission gate synchronously and captures its pointer', () => {
-    const gate = vi.fn(() => new Promise<void>(() => undefined))
-    const { canvas, game, setPointerCapture } = startGame({ beforeFirstDrop: gate })
+  it.each(['touch', 'mouse', 'pen'])(
+    'aims on drag and drops once on %s release',
+    async (pointerType) => {
+      const deferred = createDeferred<void>()
+      const gate = vi.fn(() => deferred.promise)
+      const { canvas, engine, game, setPointerCapture, releasePointerCapture } = startGame({
+        beforeFirstDrop: gate,
+      })
 
-    canvas.dispatchEvent(
-      pointerEvent('pointerdown', {
-        clientX: 210,
-        pointerId: 3,
-        pointerType: 'mouse',
-      }),
-    )
+      canvas.dispatchEvent(
+        pointerEvent('pointerdown', {
+          clientX: 100,
+          pointerId: 7,
+          pointerType,
+        }),
+      )
+      expect(setPointerCapture).toHaveBeenCalledWith(7)
+      canvas.dispatchEvent(pointerEvent('pointermove', { clientX: 212, pointerId: 7, pointerType }))
+      canvas.dispatchEvent(pointerEvent('pointerup', { clientX: 30, pointerId: 8, pointerType }))
+      expect(engine.movePreview).toHaveBeenLastCalledWith(212)
+      expect(gate).not.toHaveBeenCalled()
+      expect(engine.dropAt).not.toHaveBeenCalled()
 
-    expect(gate).toHaveBeenCalledOnce()
-    expect(setPointerCapture).toHaveBeenCalledWith(3)
-    game.destroy()
-  })
+      canvas.dispatchEvent(
+        pointerEvent('pointerup', {
+          clientX: 300,
+          pointerId: 7,
+          pointerType,
+        }),
+      )
+      expect(gate).toHaveBeenCalledOnce()
+      expect(releasePointerCapture).toHaveBeenCalledWith(7)
+      deferred.resolve()
+      await flushPromises()
+      expect(engine.dropAt).toHaveBeenCalledWith(300, expect.any(Number))
+      game.destroy()
+    },
+  )
 
-  it('drops a captured touch at pointerup and releases the pointer', async () => {
-    const deferred = createDeferred<void>()
-    const gate = vi.fn(() => deferred.promise)
-    const { canvas, engine, game, releasePointerCapture } = startGame({ beforeFirstDrop: gate })
-
-    canvas.dispatchEvent(
-      pointerEvent('pointerdown', {
-        clientX: 100,
-        pointerId: 7,
-        pointerType: 'touch',
-      }),
-    )
-    expect(gate).not.toHaveBeenCalled()
-
-    canvas.dispatchEvent(
-      pointerEvent('pointerup', {
-        clientX: 300,
-        pointerId: 7,
-        pointerType: 'touch',
-      }),
-    )
-    expect(gate).toHaveBeenCalledOnce()
-    expect(releasePointerCapture).toHaveBeenCalledWith(7)
-    deferred.resolve()
-    await flushPromises()
-    expect(engine.dropAt).toHaveBeenCalledWith(300, expect.any(Number))
+  it('cancels a drag after capture loss and accepts a fresh pointer', () => {
+    const { canvas, engine, game } = startGame()
+    const point = { clientX: 140, pointerId: 4, pointerType: 'mouse' }
+    canvas.dispatchEvent(pointerEvent('pointerdown', point))
+    canvas.dispatchEvent(pointerEvent('lostpointercapture', point))
+    canvas.dispatchEvent(pointerEvent('pointerup', point))
+    expect(engine.dropAt).not.toHaveBeenCalled()
+    canvas.dispatchEvent(pointerEvent('pointerdown', point))
+    canvas.dispatchEvent(pointerEvent('pointerup', point))
+    expect(engine.dropAt).toHaveBeenCalledOnce()
     game.destroy()
   })
 
@@ -556,6 +562,9 @@ describe('BubbleStarGame', () => {
       }),
     )
 
+    canvas.dispatchEvent(
+      pointerEvent('pointerup', { clientX: 140, pointerId: 1, pointerType: 'mouse' }),
+    )
     expect(engine.movePreview).toHaveBeenCalledWith(100)
     expect(engine.dropAt).toHaveBeenCalledWith(100, expect.any(Number))
     game.destroy()
@@ -627,7 +636,13 @@ describe('BubbleStarGame', () => {
 
     expect(cancelAnimationFrame).toHaveBeenCalledWith(41)
     expect(resize.disconnect).toHaveBeenCalledOnce()
-    expect(remove).toHaveBeenCalledTimes(4)
+    expect(remove.mock.calls.map(([type]) => type).sort()).toEqual([
+      'lostpointercapture',
+      'pointercancel',
+      'pointerdown',
+      'pointermove',
+      'pointerup',
+    ])
     expect(engine.destroy).toHaveBeenCalledBefore(audio.destroy)
   })
 })

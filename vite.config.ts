@@ -40,7 +40,7 @@ export const pwaOptions = {
   workbox: {
     cleanupOutdatedCaches: true,
     navigateFallback: 'index.html',
-    globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+    globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,webmanifest}'],
   },
   devOptions: {
     enabled: false,

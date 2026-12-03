@@ -90,7 +90,7 @@ describe('playing layout styles', () => {
   })
 
   it('uses shared variables for every parity-critical Web surface', () => {
-    expect(rule('.intro-screen')).toContain('var(--bubble-star-home-radius)')
+    expect(styles).not.toContain('.intro-screen')
     expect(rule('.pipe-preview')).toContain('var(--bubble-star-pipe-width)')
     expect(rule('.pipe-preview__stem')).toContain('var(--bubble-star-pipe-stem-background)')
     expect(rule('.hud-settings-button__face')).toContain('var(--bubble-star-settings-background)')
@@ -124,7 +124,7 @@ describe('playing layout styles', () => {
     const appShell = compact(rule('.page-shell--playing .app-shell'))
     const score = compact(rule('.hud-score'))
     const stem = compact(rule('.pipe-preview__stem'))
-    const settingsButton = compact(rule('.settings-button'))
+    const settingsButton = compact(rule('.hud-settings-button'))
     const dialogHeader = compact(rule('.settings-dialog header'))
     const dialogClose = compact(rule('.settings-dialog header button'))
     const dialogCloseFace = compact(rule('.settings-dialog__close-face'))
@@ -139,7 +139,7 @@ describe('playing layout styles', () => {
     expect(stem).toContain(
       'height: calc(var(--pipe-mouth-top) + var(--bubble-star-pipe-stem-extension))',
     )
-    expect(settingsButton).toContain('min-height: var(--bubble-star-settings-button-height)')
+    expect(settingsButton).toContain('height: var(--bubble-star-min-hit-size)')
     expect(dialogHeader).toContain('var(--bubble-star-dialog-header-control-size)')
     expect(dialogClose).toContain('width: var(--bubble-star-min-hit-size)')
     expect(dialogClose).toContain('height: var(--bubble-star-min-hit-size)')

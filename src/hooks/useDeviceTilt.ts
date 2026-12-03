@@ -1,11 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import {
-  FUSED_TILT_STALE_MS,
-  FusedTiltController,
-  type DeviceGravitySample,
-} from '../game/fusedTilt'
+import { GravityAngleFilter, ThreeStateTiltMapper } from '../game/threeStateTilt'
 
-const DEGREES_TO_RADIANS = Math.PI / 180
+const STALE_MS = 500
 
 export type MotionPermissionStatus = 'idle' | 'granted' | 'denied' | 'unsupported'
 
@@ -14,12 +10,12 @@ interface DeviceMotionConstructor {
 }
 
 export async function requestDeviceMotionPermission(): Promise<MotionPermissionStatus> {
-  if (typeof DeviceMotionEvent === 'undefined') return 'unsupported'
-  const requestPermission = (DeviceMotionEvent as unknown as DeviceMotionConstructor)
-    .requestPermission
+  const sensor = window.DeviceMotionEvent ?? window.DeviceOrientationEvent
+  if (!sensor) return 'unsupported'
+  const requestPermission = (sensor as unknown as DeviceMotionConstructor).requestPermission
   if (!requestPermission) return 'granted'
   try {
-    return await requestPermission.call(DeviceMotionEvent)
+    return await requestPermission.call(sensor)
   } catch {
     return 'denied'
   }
@@ -50,50 +46,54 @@ export function useDeviceTilt({
   useEffect(() => {
     if (!enabled) return
 
-    const controller = new FusedTiltController()
-    let staleTimer: number | null = null
+    const filter = new GravityAngleFilter()
+    const mapper = new ThreeStateTiltMapper()
+    let staleTimer: number | undefined
+    let usingGravity = false
 
-    const clearStaleTimer = () => {
-      if (staleTimer === null) return
-      window.clearTimeout(staleTimer)
-      staleTimer = null
-    }
-
-    const emitChangedState = (at: number) => {
-      const result = controller.advance(at)
+    function emit(angle: number, at: number) {
+      const result = mapper.pushAngle(angle)
       if (result.changed) onTiltRef.current(result.angle, at)
-    }
-
-    const scheduleStaleCheck = () => {
-      clearStaleTimer()
+      window.clearTimeout(staleTimer)
       staleTimer = window.setTimeout(() => {
-        staleTimer = null
-        emitChangedState(performance.now())
-      }, FUSED_TILT_STALE_MS)
+        usingGravity = false
+        filter.reset()
+        if (mapper.pushAngle(0).changed) onTiltRef.current(0, performance.now())
+      }, STALE_MS)
     }
 
-    const handleMotion = (event: DeviceMotionEvent) => {
-      const at = performance.now()
-      const gamma = event.rotationRate?.gamma
-      if (typeof gamma === 'number' && Number.isFinite(gamma)) {
-        controller.pushGyroscope(gamma * DEGREES_TO_RADIANS, at)
-      } else {
-        controller.disableGyroscope(at)
-      }
-
+    function handleMotion(event: DeviceMotionEvent) {
       const gravity = event.accelerationIncludingGravity
-      const sample: DeviceGravitySample = {
-        x: typeof gravity?.x === 'number' ? -gravity.x : gravity?.x,
-        y: gravity?.y,
-        z: gravity?.z,
-      }
-      if (controller.pushAcceleration(sample, at)) scheduleStaleCheck()
-      emitChangedState(at)
+      if (!gravity) return
+      const at = performance.now()
+      // Normalize browser gravity into the same right-down, upright coordinate system as WeChat.
+      const { x, y, z } = gravity
+      const polarity = typeof y === 'number' && y < 0 ? -1 : 1
+      const angle = filter.push(
+        {
+          x: typeof x === 'number' ? -x * polarity : x,
+          y: typeof y === 'number' ? y * polarity : y,
+          z,
+        },
+        at,
+      )
+      if (angle === null) return
+      usingGravity = true
+      emit(angle, at)
     }
 
+    function handleOrientation(event: DeviceOrientationEvent) {
+      if (usingGravity || event.gamma === null || !Number.isFinite(event.gamma)) return
+      emit((event.gamma * Math.PI) / 180, performance.now())
+    }
+
+    let motionRegistered = false
     try {
       window.addEventListener('devicemotion', handleMotion)
+      motionRegistered = true
+      window.addEventListener('deviceorientation', handleOrientation)
     } catch {
+      if (motionRegistered) window.removeEventListener('devicemotion', handleMotion)
       onResetRef.current()
       onUnavailableRef.current?.()
       return
@@ -101,8 +101,8 @@ export function useDeviceTilt({
 
     return () => {
       window.removeEventListener('devicemotion', handleMotion)
-      clearStaleTimer()
-      controller.reset()
+      window.removeEventListener('deviceorientation', handleOrientation)
+      window.clearTimeout(staleTimer)
       onResetRef.current()
     }
   }, [enabled])
