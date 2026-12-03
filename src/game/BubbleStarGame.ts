@@ -133,7 +133,7 @@ export class BubbleStarGame {
 
   toggleMergeItem(): boolean {
     this.cancelActivePointer()
-    return this.engine?.toggleMergeItem() ?? false
+    return this.engine?.toggleMergeItem(performance.now()) ?? false
   }
 
   setGravityTilt(tiltRadians: number, realNow = performance.now()): boolean {

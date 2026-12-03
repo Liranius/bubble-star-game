@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import type { GameSettings } from '../game/gameSettings'
 import { SettingsIcon } from './SettingsIcon'
+import { PREVIEW_PRACTICE_NOTE, previewPracticeHint } from '../ui/tutorialBoard'
 
 export interface SettingsDialogProps {
   settings: GameSettings
@@ -8,6 +9,7 @@ export interface SettingsDialogProps {
   onChange: (settings: GameSettings) => void
   onClose: () => void
   onTutorial?: () => void
+  onPracticeNext?: () => void
 }
 
 const SETTINGS = [
@@ -21,11 +23,13 @@ export function SettingsDialog({
   onChange,
   onClose,
   onTutorial,
+  onPracticeNext,
 }: SettingsDialogProps) {
   const dialogRef = useRef<HTMLElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const tutorialRef = useRef<HTMLButtonElement>(null)
   const inputRefs = useRef<Array<HTMLInputElement | null>>([])
+  const practice = !!onPracticeNext
 
   useEffect(() => {
     const previousFocus =
@@ -36,7 +40,8 @@ export function SettingsDialog({
 
   useEffect(() => {
     if (focusEnabled) {
-      closeButtonRef.current?.focus()
+      const initialFocus = practice ? inputRefs.current[1] : closeButtonRef.current
+      initialFocus?.focus()
       return
     }
 
@@ -44,7 +49,7 @@ export function SettingsDialog({
     if (activeElement instanceof HTMLElement && dialogRef.current?.contains(activeElement)) {
       activeElement.blur()
     }
-  }, [focusEnabled])
+  }, [focusEnabled, practice])
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === 'Escape') {
@@ -85,28 +90,42 @@ export function SettingsDialog({
           </button>
         </header>
         <div className="settings-dialog__options">
-          {SETTINGS.map(({ key, label }, index) => (
-            <label className="settings-option" key={key}>
-              <input
-                ref={(input) => {
-                  inputRefs.current[index] = input
-                }}
-                type="checkbox"
-                checked={settings[key]}
-                onChange={(event) =>
-                  onChange({
-                    ...settings,
-                    [key]: event.currentTarget.checked,
-                  })
-                }
-              />
-              <span className="settings-option__check" aria-hidden="true" />
-              <span>{label}</span>
-            </label>
-          ))}
-          {onTutorial && (
-            <button ref={tutorialRef} type="button" className="tutorial-entry" onClick={onTutorial}>
-              新手教学
+          {SETTINGS.map(({ key, label }, index) =>
+            practice && key === 'soundEnabled' ? (
+              <div key={key} className="preview-practice" role="status">
+                {previewPracticeHint(settings.showNext).map((line) => (
+                  <strong key={line}>{line}</strong>
+                ))}
+                <span>{PREVIEW_PRACTICE_NOTE}</span>
+              </div>
+            ) : (
+              <label className="settings-option" key={key}>
+                <input
+                  ref={(input) => {
+                    inputRefs.current[index] = input
+                  }}
+                  type="checkbox"
+                  checked={settings[key]}
+                  onChange={(event) =>
+                    onChange({
+                      ...settings,
+                      [key]: event.currentTarget.checked,
+                    })
+                  }
+                />
+                <span className="settings-option__check" aria-hidden="true" />
+                <span>{label}</span>
+              </label>
+            ),
+          )}
+          {(onTutorial || onPracticeNext) && (
+            <button
+              ref={tutorialRef}
+              type="button"
+              className="tutorial-entry"
+              onClick={onPracticeNext ?? onTutorial}
+            >
+              {onPracticeNext ? '下一步' : '新手教学'}
             </button>
           )}
         </div>

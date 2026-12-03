@@ -3,16 +3,19 @@ import { drawBubbleStarBoard } from '../game/BubbleStarBoardRenderer'
 import { directBubbleStarPainter, type BubbleStarPainter } from '../game/BubbleStarPainter'
 import type { Canvas2D } from '../game/canvas2d'
 import { getPipePreviewLayout } from '../ui/pipePreview'
-import type { TutorialFrame } from '../game/TutorialSession'
+import { practicingPreview, type TutorialFrame } from '../game/TutorialSession'
 import {
-  drawMagnetArrow,
+  drawTutorialArrow,
   drawTutorialBoard,
+  previewPracticeHint,
+  PREVIEW_PRACTICE_NOTE,
   tutorialActionLabel,
   TUTORIAL_FINISH,
   SKIP_NOTICE,
 } from '../ui/tutorialBoard'
 import { tutorialSkipRect } from './hitMap'
 import { drawItemRewardFlights } from '../ui/itemRewardFlight'
+import { magnetProgress } from '../game/gameItems'
 import { drawMergeItemIcon } from '../ui/mergeItemIcon'
 import {
   clipRoundedRect,
@@ -137,7 +140,8 @@ export class MiniGameRenderer {
     }
 
     if (view.gameOver) this.drawGameOver(context, view)
-    if (view.settingsOpen) this.drawSettings(context, view)
+    if (view.settingsOpen || practicingPreview(view.tutorial?.step))
+      this.drawSettings(context, view)
     if (view.fatalError) this.drawFatalError(context, view)
   }
 
@@ -291,10 +295,7 @@ export class MiniGameRenderer {
       900,
     )
 
-    if ((view.tutorial || view.settings.showNext) && pipe.width > 0 && pipe.height > 0) {
-      this.drawNextStar(context, view)
-    }
-    drawPipe(context, pipe)
+    if (!practicingPreview(view.tutorial?.step)) this.drawPipePreview(context, view)
 
     if (view.tutorial) {
       const { step, snapshot } = view.tutorial
@@ -309,17 +310,27 @@ export class MiniGameRenderer {
           4,
         )
       }
-      if (step === 'item') {
-        fillRoundedPanel(context, slot, slot.width / 2, '#fff4bc', '#ffae28', 4)
-        drawMagnetArrow(context, slot, snapshot.now)
+      if (step === 'item' || step === 'settings') {
+        const target = step === 'item' ? slot : settingsButton
+        fillRoundedPanel(
+          context,
+          target,
+          step === 'item' ? slot.width / 2 : DESIGN.radius.hudSettings,
+          '#fff4bc',
+          '#ffae28',
+          4,
+        )
+        drawTutorialArrow(context, target, snapshot.now)
       }
+      if (step === 'settings' || practicingPreview(step))
+        this.drawSettingsButton(context, settingsButton)
       this.drawItems(context, view)
       if (snapshot.rewardFlights?.length)
         drawItemRewardFlights(context, snapshot.rewardFlights, snapshot.now, board, {
           x: centerX(slot),
           y: centerY(slot),
         })
-      if (view.tutorial.step !== 'done') {
+      if (step !== 'done' && !practicingPreview(step)) {
         const skip = tutorialSkipRect(view.layout)
         drawRaisedButton(context, skip, 18, COLORS.paper, DESIGN.shadow.raised, 3)
         text(context, '跳过教学', centerX(skip), centerY(skip), 16)
@@ -327,6 +338,18 @@ export class MiniGameRenderer {
       return
     }
 
+    this.drawSettingsButton(context, settingsButton)
+    this.drawItems(context, view)
+    if (view.snapshot?.rewardFlights?.length) {
+      const slot = view.layout.mergeItemButton
+      drawItemRewardFlights(context, view.snapshot.rewardFlights, view.snapshot.now, board, {
+        x: centerX(slot),
+        y: centerY(slot),
+      })
+    }
+  }
+
+  private drawSettingsButton(context: Canvas2D, settingsButton: Rect): void {
     const visualSize = Math.min(
       DESIGN.control.hudSettingsVisualSize,
       settingsButton.width,
@@ -358,14 +381,6 @@ export class MiniGameRenderer {
       },
       COLORS.ink,
     )
-    this.drawItems(context, view)
-    if (view.snapshot?.rewardFlights?.length) {
-      const slot = view.layout.mergeItemButton
-      drawItemRewardFlights(context, view.snapshot.rewardFlights, view.snapshot.now, board, {
-        x: centerX(slot),
-        y: centerY(slot),
-      })
-    }
   }
 
   private drawItems(context: Canvas2D, view: MiniGameView): void {
@@ -398,6 +413,28 @@ export class MiniGameRenderer {
     )
     drawMergeItemIcon(context, rect.x + (size - 28) / 2, rect.y + (size - 28) / 2, 28)
     context.restore()
+    const { fraction } = magnetProgress(view.tutorial?.score ?? view.score)
+    const start = -Math.PI / 12
+    const radius = Math.min(mergeItemButton.width, mergeItemButton.height) / 2 - 1.5
+    context.save()
+    context.lineWidth = 3
+    for (const [part, color] of [
+      [1, 'rgba(255,255,255,0.6)'],
+      [fraction, COLORS.primary],
+    ] as const) {
+      if (!part || radius <= 0) continue
+      context.strokeStyle = color
+      context.beginPath()
+      context.arc(
+        centerX(mergeItemButton),
+        centerY(mergeItemButton),
+        radius,
+        start,
+        start + 2 * Math.PI * part,
+      )
+      context.stroke()
+    }
+    context.restore()
     const badge = {
       x: centerX(mergeItemButton) + 8,
       y: mergeItemButton.y - 4,
@@ -406,6 +443,13 @@ export class MiniGameRenderer {
     }
     fillRoundedPanel(context, badge, 10, available ? COLORS.primary : '#626b75')
     text(context, String(count), centerX(badge), centerY(badge), 12, '#fff')
+  }
+
+  private drawPipePreview(context: Canvas2D, view: MiniGameView): void {
+    const { pipe } = view.layout
+    const showNext = view.tutorial ? view.tutorial.step !== 'previewOff' : view.settings.showNext
+    if (showNext && pipe.width > 0 && pipe.height > 0) this.drawNextStar(context, view)
+    drawPipe(context, pipe)
   }
 
   private drawNextStar(context: Canvas2D, view: MiniGameView): void {
@@ -485,6 +529,8 @@ export class MiniGameRenderer {
 
   private drawSettings(context: Canvas2D, view: MiniGameView): void {
     this.drawOverlay(context, view, COLORS.modalOverlay)
+    const practice = practicingPreview(view.tutorial?.step)
+    if (practice) this.drawPipePreview(context, view)
     const { closeButton, previewToggle, settingsDialog, soundToggle } = view.layout
     const settingsScale = Math.max(
       0,
@@ -529,9 +575,26 @@ export class MiniGameRenderer {
       COLORS.ink,
       500,
     )
-    drawOption(context, soundToggle, '开启音效', view.settings.soundEnabled)
-    drawOption(context, previewToggle, '展示下一个', view.settings.showNext)
-    drawPrimaryButton(context, view.layout.tutorialButton, '新手教学')
+    const showNext = practice ? view.tutorial?.step === 'previewOn' : view.settings.showNext
+    if (practice) {
+      const x = centerX(soundToggle)
+      const y = centerY(soundToggle)
+      const [first, second] = previewPracticeHint(showNext)
+      text(context, first, x, y - 20 * settingsScale, 16 * settingsScale, COLORS.ink, 800)
+      text(context, second, x, y, 16 * settingsScale, COLORS.ink, 800)
+      text(
+        context,
+        PREVIEW_PRACTICE_NOTE,
+        x,
+        y + 19 * settingsScale,
+        13 * settingsScale,
+        '#66627b',
+        600,
+      )
+      fillRoundedPanel(context, previewToggle, DESIGN.radius.option, '#fff4bc', '#ffae28', 6)
+    } else drawOption(context, soundToggle, '开启音效', view.settings.soundEnabled)
+    drawOption(context, previewToggle, '展示下一个', showNext)
+    drawPrimaryButton(context, view.layout.tutorialButton, practice ? '下一步' : '新手教学')
   }
 
   private drawFatalError(context: Canvas2D, view: MiniGameView): void {

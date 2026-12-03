@@ -19,7 +19,7 @@ import { BASE_GRAVITY, TiltGravityController, type GravityVector } from './tiltG
 import { getWaitingStarY } from './waitingStarLayout'
 import {
   createGameItemsState,
-  MERGE_ITEM_SCORE_INTERVAL,
+  magnetProgress,
   ITEM_REWARD_FLIGHT_MS,
   type ItemRewardFlight,
   type GameItemsState,
@@ -99,7 +99,7 @@ export interface BubbleStarEnginePort {
   movePreview(designX: number): void
   dropAt(designX: number, realNow: number): boolean
   swapCurrentAndNext(): boolean
-  toggleMergeItem(): boolean
+  toggleMergeItem(realNow: number): boolean
   selectMergeStarAt(designX: number, designY: number, realNow: number): boolean
   setGravityTilt(tiltRadians: number, realNow: number): boolean
   resetGravityTilt(): void
@@ -260,7 +260,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
 
     const now = this.gameNow(realNow)
     this.currentNow = now
-    if (!this.paused) {
+    if (this.pauseStartedAt === null) {
       const elapsed = this.lastFrameAt === null ? 0 : Math.max(0, now - this.lastFrameAt)
       this.lastFrameAt = now
       this.physicsAccumulatorMs += Math.min(elapsed, MAX_ACCUMULATED_PHYSICS_MS)
@@ -326,7 +326,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     return true
   }
 
-  toggleMergeItem(): boolean {
+  toggleMergeItem(realNow: number): boolean {
     if (
       !this.engine ||
       this.destroyed ||
@@ -336,6 +336,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     )
       return false
     this.items.mergeActive = !this.items.mergeActive
+    this.syncPauseClock(realNow)
     this.items.selectedStarId = null
     this.publishItems()
     return true
@@ -373,9 +374,9 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     }
     if (!getStarCollisionResult(starData(first)!.star, starData(target)!.star)) return false
 
-    this.currentNow = this.gameNow(realNow)
     this.items.mergeCount -= 1
     this.items.mergeActive = false
+    this.syncPauseClock(realNow)
     this.items.selectedStarId = null
     this.resolvePair(first, target, this.currentNow, true)
     this.wakeActiveStars()
@@ -388,9 +389,9 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
   }
 
   private awardScore(delta: number, x: number, y: number, now: number): void {
-    const previousRewards = Math.floor(this.score / MERGE_ITEM_SCORE_INTERVAL)
+    const previousRewards = magnetProgress(this.score).earned
     this.score += delta
-    const rewards = Math.floor(this.score / MERGE_ITEM_SCORE_INTERVAL) - previousRewards
+    const rewards = magnetProgress(this.score).earned - previousRewards
     if (rewards > 0) {
       this.items.mergeCount += rewards
       for (let i = 0; i < rewards; i++) {
@@ -402,7 +403,8 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
   }
 
   setGravityTilt(tiltRadians: number, realNow: number): boolean {
-    if (!this.engine || this.destroyed || this.gameOver || this.paused) return false
+    if (!this.engine || this.destroyed || this.gameOver || this.pauseStartedAt !== null)
+      return false
     const accepted = this.tiltGravity.setTarget(tiltRadians, realNow)
     if (!accepted) return false
     const nextState = gravityTiltStateFor(tiltRadians)
@@ -429,8 +431,14 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
 
   setPaused(paused: boolean, realNow: number): void {
     if (this.destroyed || this.paused === paused) return
-    if (paused) {
-      this.paused = true
+    this.paused = paused
+    this.syncPauseClock(realNow)
+  }
+
+  // A modal or background pause can overlap a magnet selection. Count that time only once.
+  private syncPauseClock(realNow: number): void {
+    if (this.paused || this.items.mergeActive) {
+      if (this.pauseStartedAt !== null) return
       this.pauseStartedAt = realNow
       this.currentNow = this.gameNow(realNow)
       this.physicsAccumulatorMs = 0
@@ -438,11 +446,9 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
       return
     }
 
-    if (this.pauseStartedAt !== null) {
-      this.totalPausedMs += Math.max(0, realNow - this.pauseStartedAt)
-    }
+    if (this.pauseStartedAt === null) return
+    this.totalPausedMs += Math.max(0, realNow - this.pauseStartedAt)
     this.pauseStartedAt = null
-    this.paused = false
     this.currentNow = this.gameNow(realNow)
     this.lastFrameAt = this.currentNow
     this.physicsAccumulatorMs = 0
@@ -628,7 +634,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
 
   private readonly handleCollisions = (event: Matter.IEventCollision<Matter.Engine>): void => {
     const engine = this.engine
-    if (!engine || this.destroyed || this.gameOver || this.paused) return
+    if (!engine || this.destroyed || this.gameOver || this.pauseStartedAt !== null) return
     const now = this.currentNow
     this.collisionLedger.beginBatch()
     let boardChanged = false

@@ -15,17 +15,31 @@ test('a new player can start the game and return to the board after a refresh', 
   await page.getByRole('button', { name: /交换当前星星/ }).click()
   await expect(page.getByRole('status')).toContainText('瞄准刚才那颗')
   await practice.click()
+  await expect(page.getByRole('status')).toContainText('得分越高，获得的磁铁就越多')
   await page.getByRole('button', { name: '试试磁铁' }).click()
   await page.getByRole('button', { name: /远距合并，剩余 1 个/ }).click()
-  await expect(page.getByRole('status')).toContainText('希望保留的位置')
+  await expect(page.getByRole('status')).toContainText('这颗气泡会留在原地')
   const bounds = await practice.boundingBox()
   if (!bounds) throw Error('Missing tutorial board')
-  for (const x of [86, 334]) {
-    await practice.click({
+  const selectBubble = (x: number) =>
+    practice.click({
       position: { x: (bounds.width * x) / 420, y: (bounds.height * 602) / 640 },
     })
-  }
+  await selectBubble(86)
+  await expect(page.getByRole('status')).toContainText('它会被吸到第一颗气泡的位置')
+  await selectBubble(334)
   await expect(page.getByRole('status')).toContainText('倾斜手机，让气泡滚动')
+  await page.getByRole('button', { name: '下一步' }).click()
+  await expect(page.getByRole('status')).toContainText('右下角的齿轮')
+  await page.getByRole('button', { name: '设置', exact: true }).click()
+  const preview = page.getByRole('checkbox', { name: '展示下一个' })
+  await expect(preview).toBeChecked()
+  await expect(page.getByRole('status')).toContainText('提前知道下一颗，就能规划落点')
+  await page.getByText('展示下一个', { exact: true }).click()
+  await expect(preview).not.toBeChecked()
+  await expect(page.getByRole('status')).toContainText('看不到下一颗，也无法交换气泡')
+  await expect(page.getByRole('status')).toContainText('每次投放都更考验你的判断！')
+  await expect(page.locator('.pipe-preview__glyph')).toHaveCount(0)
   await page.getByRole('button', { name: '下一步' }).click()
   await expect(page.getByRole('status')).toContainText('留意危险线')
   await page.getByRole('button', { name: '开始挑战' }).click()
@@ -33,6 +47,7 @@ test('a new player can start the game and return to the board after a refresh', 
   await expect(board).toBeVisible()
   await page.getByRole('button', { name: '设置', exact: true }).click()
   await expect(page.getByRole('dialog', { name: '设置' })).toBeVisible()
+  await expect(preview).toBeChecked()
   await page.getByRole('button', { name: '新手教学' }).click()
   await expect(practice).toBeVisible()
   await page.getByRole('button', { name: '跳过教学' }).click()

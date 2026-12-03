@@ -255,6 +255,9 @@ export class MiniGameApp {
       case 'finish-tilt':
         this.tutorial?.finishTilt()
         break
+      case 'finish-settings':
+        this.tutorial?.finishSettings()
+        break
       case 'finish':
       case 'skip':
         if (action.kind === 'skip') {
@@ -277,16 +280,24 @@ export class MiniGameApp {
         break
       case 'merge-item':
         if (this.tutorial) this.tutorial.toggleMagnet(this.dependencies.now())
-        else this.engine?.toggleMergeItem()
+        else this.engine?.toggleMergeItem(this.dependencies.now())
         break
       case 'toggle-score':
         this.view.scoreDisplayMode = this.view.scoreDisplayMode === 'current' ? 'high' : 'current'
         break
       case 'open-settings':
+        if (this.tutorial) {
+          this.tutorial.openSettings()
+          break
+        }
         this.view.settingsOpen = true
         this.syncPause()
         break
       case 'close-settings':
+        if (this.tutorial) {
+          this.tutorial.closeSettings()
+          break
+        }
         this.view.settingsOpen = false
         this.syncPause()
         break
@@ -297,6 +308,10 @@ export class MiniGameApp {
         })
         break
       case 'toggle-preview':
+        if (this.tutorial) {
+          this.tutorial.togglePreview()
+          break
+        }
         const showNext = !this.view.settings.showNext
         if (showNext) this.view.nextRevealStartedAt = null
         this.updateSettings({

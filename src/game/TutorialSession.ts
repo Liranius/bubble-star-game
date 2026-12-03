@@ -1,5 +1,5 @@
 import { BubbleStarEngine, type BubbleStarSnapshot, type GameSoundEvent } from './BubbleStarEngine'
-import { MERGE_ITEM_SCORE_INTERVAL } from './gameItems'
+import { FIRST_MAGNET_SCORE } from './gameItems'
 import { getStarTier, type StarKind } from './starConfig'
 
 const clover: StarKind = { color: 'mint', tier: 1 }
@@ -7,7 +7,7 @@ const redStar: StarKind = { color: 'coral', tier: 1 }
 const target: StarKind = { color: 'mint', tier: 2 }
 const tiltPositions = [120, 300]
 const rollDistance = 20
-export const PRACTICE_START_SCORE = MERGE_ITEM_SCORE_INTERVAL - getStarTier(clover.tier).score
+const PRACTICE_START_SCORE = FIRST_MAGNET_SCORE - getStarTier(clover.tier).score
 export type TutorialMode = 'first' | 'replay'
 export type TutorialStep =
   | 'aim'
@@ -22,11 +22,15 @@ export type TutorialStep =
   | 'combining'
   | 'tilt'
   | 'rolled'
+  | 'settings'
+  | 'previewOn'
+  | 'previewOff'
   | 'done'
 
 export interface TutorialFrame {
   snapshot: BubbleStarSnapshot
   step: TutorialStep
+  tiltHelp?: 'ios' | 'android' | 'other'
   mode: TutorialMode
   score: number
 }
@@ -35,12 +39,20 @@ export const canAim = (step: TutorialStep) => step === 'aim' || step === 'match'
 export const canUseMagnet = (step: TutorialStep) =>
   step === 'item' || step === 'select' || step === 'pair'
 export const canTilt = (step: TutorialStep) => step === 'tilt' || step === 'rolled'
+export const practicingPreview = (step?: TutorialStep) =>
+  step === 'previewOn' || step === 'previewOff'
 
 function stepFor(
   { stars, currentStar, items }: BubbleStarSnapshot,
   previous: TutorialStep,
 ): TutorialStep {
-  if (previous === 'done' || previous === 'rolled') return previous
+  if (
+    previous === 'done' ||
+    previous === 'rolled' ||
+    previous === 'settings' ||
+    practicingPreview(previous)
+  )
+    return previous
   if (previous === 'tilt') {
     const moved = stars.some((star, i) => Math.abs(star.x - tiltPositions[i]) >= rollDistance)
     return moved || stars.length < tiltPositions.length ? 'rolled' : 'tilt'
@@ -145,7 +157,7 @@ export class TutorialSession {
 
   toggleMagnet(now: number) {
     if (!canUseMagnet(this.frame.step)) return
-    this.engine.toggleMergeItem()
+    this.engine.toggleMergeItem(now)
     this.refresh(now)
   }
 
@@ -160,6 +172,27 @@ export class TutorialSession {
   finishTilt() {
     if (!canTilt(this.frame.step)) return
     this.resetGravityTilt()
+    this.frame = { ...this.frame, step: 'settings' }
+  }
+
+  openSettings() {
+    if (this.frame.step === 'settings') this.frame = { ...this.frame, step: 'previewOn' }
+  }
+
+  closeSettings() {
+    if (practicingPreview(this.frame.step)) this.frame = { ...this.frame, step: 'settings' }
+  }
+
+  togglePreview() {
+    if (!practicingPreview(this.frame.step)) return
+    this.frame = {
+      ...this.frame,
+      step: this.frame.step === 'previewOn' ? 'previewOff' : 'previewOn',
+    }
+  }
+
+  finishSettings() {
+    if (!practicingPreview(this.frame.step)) return
     this.frame = { ...this.frame, step: 'done' }
     this.onComplete()
   }

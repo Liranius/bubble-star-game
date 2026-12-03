@@ -31,7 +31,7 @@ describe('merge items with Matter physics', () => {
       const middle = board.spawnStar(star, 210, 550, 1_000)
       const second = board.spawnStar(star, 355, 550, 1_000)
       board.items.mergeCount = 1
-      game.toggleMergeItem()
+      game.toggleMergeItem(1_000)
       game.selectMergeStarAt(65, 550, 1_000)
       game.selectMergeStarAt(355, 550, 1_000)
       const mode = tier === 3 ? 'clear' : 'merge'
@@ -103,7 +103,7 @@ describe('merge items with Matter physics', () => {
       ),
     ).toBe(true)
     internal.items.mergeCount = 1
-    game.toggleMergeItem()
+    game.toggleMergeItem(1_017)
     game.selectMergeStarAt(first.position.x, first.position.y, 1_017)
     game.selectMergeStarAt(second.position.x, second.position.y, 1_017)
     expect(first.circleRadius).toBe(38)

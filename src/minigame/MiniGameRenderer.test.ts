@@ -294,6 +294,28 @@ const matchingRestoreIndex = (operations: string[], saveIndex: number): number =
 }
 
 describe('MiniGameRenderer', () => {
+  it.each([
+    ['ios', '在「限制动作数据」中移除微信', '允许访问设备动作与方向或传感器'],
+    ['android', '允许访问设备动作与方向或传感器', '在「限制动作数据」中移除微信'],
+  ] as const)(
+    'shows only the %s instructions when tilt data is missing',
+    (tiltHelp, expected, other) => {
+      const { context, recording } = createRecordingContext()
+      new MiniGameRenderer().render(
+        context,
+        view({
+          screen: 'playing',
+          tutorial: { mode: 'first', step: 'tilt', tiltHelp, snapshot, score: 500 },
+        }),
+      )
+      const labels = recording.texts.map((t) => t.value)
+      expect(labels).toContain('暂未收到倾斜数据')
+      expect(labels).toContain(expected)
+      expect(labels).not.toContain(other)
+      expect(labels).toContain('下一步')
+    },
+  )
+
   it.each([rect(8, 792, 44, 44), rect(105, 620, 48, 48)])(
     'centers the tutorial arrow over the actual magnet slot %o',
     (slot) => {
@@ -307,7 +329,7 @@ describe('MiniGameRenderer', () => {
         }),
       )
       expect(context.translate).toHaveBeenCalledWith(slot.x + slot.width / 2, slot.y - 24)
-      expect(recording.texts.map((t) => t.value)).toContain('5 / 7')
+      expect(recording.texts.map((t) => t.value)).toContain('5 / 8')
     },
   )
 
