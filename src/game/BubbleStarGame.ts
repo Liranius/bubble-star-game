@@ -11,10 +11,13 @@ import {
 } from './BubbleStarEngine'
 import type { StarKind } from './starConfig'
 import type { GameItemsState } from './gameItems'
+import { writeRun, type SavedRun } from './runStorage'
+import { getBrowserStorage } from '../platform/keyValueStorage'
 
 export type { NextStarUpdateReason } from './BubbleStarEngine'
 
 export interface BubbleStarGameOptions {
+  savedRun?: SavedRun
   onScore: (delta: number) => void
   onNextStar: (star: StarKind, reason: NextStarUpdateReason) => void
   onGameOver: () => void
@@ -41,6 +44,7 @@ export class BubbleStarGame {
   private firstDropGateConsumed = false
   private firstDropPending = false
   private mergeActive = false
+  private mergeInFlight = false
   private activeRewardCanvas: HTMLCanvasElement | null = null
 
   constructor(
@@ -50,6 +54,7 @@ export class BubbleStarGame {
     this.previewEnabled = options.previewEnabled
     this.audio = new GameAudio(options.muted)
     this.engine = new BubbleStarEngine({
+      onSave: (run) => writeRun(getBrowserStorage(), run),
       onScore: (delta) => this.options.onScore(delta),
       onNextStar: (star, reason) => this.options.onNextStar(star, reason),
       onGameOver: () => {
@@ -59,6 +64,7 @@ export class BubbleStarGame {
       onSound: this.handleSound,
       onItemsChange: (items) => {
         this.mergeActive = items.mergeActive
+        this.mergeInFlight = !!items.mergeInFlight
         this.options.onItemsChange?.(items)
       },
     })
@@ -86,7 +92,12 @@ export class BubbleStarGame {
 
     this.resizeCanvas()
     const realNow = performance.now()
-    engine.start(realNow)
+    if (this.options.savedRun) {
+      this.paused = true
+      engine.start(realNow, this.options.savedRun)
+    } else engine.start(realNow)
+    window.addEventListener('pagehide', this.saveProgress)
+    document.addEventListener('visibilitychange', this.saveIfHidden)
     if (this.paused) engine.setPaused(true, realNow)
     this.animationFrameId = requestAnimationFrame(this.animate)
   }
@@ -104,6 +115,8 @@ export class BubbleStarGame {
     }
     this.resizeObserver?.disconnect()
     this.resizeObserver = null
+    window.removeEventListener('pagehide', this.saveProgress)
+    document.removeEventListener('visibilitychange', this.saveIfHidden)
 
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown)
     this.canvas.removeEventListener('pointermove', this.handlePointerMove)
@@ -120,6 +133,12 @@ export class BubbleStarGame {
 
   setMuted(muted: boolean): void {
     this.audio.setMuted(muted)
+  }
+
+  readonly saveProgress = () => this.engine?.saveRun(performance.now())
+
+  private readonly saveIfHidden = () => {
+    if (document.hidden) this.saveProgress()
   }
 
   setPreviewEnabled(enabled: boolean): void {
@@ -152,7 +171,7 @@ export class BubbleStarGame {
   }
 
   dropAt(clientX: number): void {
-    if (this.mergeActive) return
+    if (this.mergeActive || this.mergeInFlight) return
     if (!this.options.beforeFirstDrop || this.firstDropGateConsumed) {
       this.commitDrop(clientX)
       return
@@ -214,7 +233,7 @@ export class BubbleStarGame {
   }
 
   private readonly handlePointerDown = (event: PointerEvent): void => {
-    if (this.destroyed || this.gameOver || this.paused) return
+    if (this.destroyed || this.gameOver || this.paused || this.mergeInFlight) return
     if (this.activePointerId !== null || event.button > 0) return
     event.preventDefault()
     this.activePointerId = event.pointerId
@@ -347,7 +366,7 @@ export class BubbleStarGame {
     drawItemRewardFlights(
       ctx,
       snapshot.rewardFlights,
-      snapshot.now,
+      snapshot.animationNow ?? snapshot.now,
       {
         x: rect.left - bounds.left + offsetX,
         y: rect.top - bounds.top + offsetY,

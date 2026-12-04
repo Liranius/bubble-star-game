@@ -25,6 +25,7 @@ export interface ItemRewardFlight {
 export interface GameItemsState {
   mergeCount: number
   mergeActive: boolean
+  mergeInFlight?: boolean
   selectedStarId: number | null
 }
 

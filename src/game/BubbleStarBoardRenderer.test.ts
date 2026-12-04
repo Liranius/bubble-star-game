@@ -141,17 +141,39 @@ const snapshot = (): BubbleStarSnapshot => ({
 })
 
 describe('drawBubbleStarBoard', () => {
-  it('highlights only landed matches and marks the first selected bubble', () => {
+  it('shows a brief explanation when a magnet has no usable pair', () => {
+    const context = createRecordingContext()
+    drawBubbleStarBoard(context, { ...snapshot(), noMatchNotice: true }, undefined, false)
+    expect(context.fillText).toHaveBeenCalledWith('暂时没有可以合并的气泡', 210, 556)
+  })
+
+  it.each([null, 1])('highlights only eligible matches with selection %s', (selectedStarId) => {
     const context = createRecordingContext()
     const painter = { drawGlow: vi.fn(), drawEntity: vi.fn(), drawComplete: vi.fn() }
     drawBubbleStarBoard(
       context,
       {
         ...snapshot(),
-        items: { mergeCount: 1, mergeActive: true, selectedStarId: 1 },
+        items: { mergeCount: 1, mergeActive: true, selectedStarId },
         stars: [
-          { id: 1, x: 80, y: 500, angle: 0, star: { color: 'coral', tier: 1 }, landed: true },
-          { id: 2, x: 340, y: 500, angle: 0, star: { color: 'coral', tier: 1 }, landed: true },
+          {
+            id: 1,
+            x: 80,
+            y: 500,
+            angle: 0,
+            star: { color: 'coral', tier: 1 },
+            landed: true,
+            canMerge: true,
+          },
+          {
+            id: 2,
+            x: 340,
+            y: 500,
+            angle: 0,
+            star: { color: 'coral', tier: 1 },
+            landed: true,
+            canMerge: true,
+          },
           { id: 3, x: 210, y: 500, angle: 0, star: { color: 'gold', tier: 1 }, landed: true },
           { id: 4, x: 80, y: 70, angle: 0, star: { color: 'coral', tier: 1 }, landed: false },
         ],
@@ -162,43 +184,46 @@ describe('drawBubbleStarBoard', () => {
     expect(context.arc).toHaveBeenCalledWith(340, 500, 29, 0, Math.PI * 2)
     expect(context.arc).not.toHaveBeenCalledWith(210, 500, 29, 0, Math.PI * 2)
     expect(context.arc).not.toHaveBeenCalledWith(80, 70, 29, 0, Math.PI * 2)
-    expect(context.fillText).toHaveBeenCalledWith('1', 80, 476)
+    if (selectedStarId) expect(context.fillText).toHaveBeenCalledWith('1', 80, 476)
   })
 
-  it('draws the second bubble accelerating towards the first and keeps a cleared target visible until impact', () => {
+  it('draws the real target once and flies the other bubble to its edge while game time is frozen', () => {
     const context = createRecordingContext()
     const painter = { drawGlow: vi.fn(), drawEntity: vi.fn(), drawComplete: vi.fn() }
     const star = { color: 'coral', tier: 3 } as const
     const state: BubbleStarSnapshot = {
       ...snapshot(),
-      gameOver: true,
+      stars: [{ id: 1, x: 80, y: 420, star, angle: 0 }],
       mergeAttractions: [
         {
           from: { x: 340, y: 500, angle: 0.5 },
           to: { x: 80, y: 420, angle: 0 },
           star,
-          mode: 'clear',
           bornAt: 1_000,
         },
       ],
     }
-    drawBubbleStarBoard(context, state, painter)
-    expect(painter.drawComplete).toHaveBeenCalledWith(context, 80, 420, star, 0)
+    drawBubbleStarBoard(context, state, painter, false)
+    expect(painter.drawEntity).toHaveBeenCalledExactlyOnceWith(context, 80, 420, star, 0, 1, 1)
+    expect(painter.drawComplete).toHaveBeenCalledTimes(1)
     expect(painter.drawComplete).toHaveBeenLastCalledWith(context, 340, 500, star, 0.5, 1, 1)
 
-    drawBubbleStarBoard(context, { ...state, now: 1_000 + MERGE_ATTRACTION_MS / 2 }, painter)
-    expect(painter.drawComplete).toHaveBeenLastCalledWith(
+    drawBubbleStarBoard(
       context,
-      275,
-      480,
-      star,
-      0.5,
-      1,
-      expect.any(Number),
+      { ...state, animationNow: 1_000 + MERGE_ATTRACTION_MS / 2 },
+      painter,
+      false,
     )
-    painter.drawComplete.mockClear()
-    drawBubbleStarBoard(context, { ...state, now: 1_000 + MERGE_ATTRACTION_MS }, painter)
-    expect(painter.drawComplete).not.toHaveBeenCalled()
+    const half = painter.drawComplete.mock.calls.at(-1)!
+    drawBubbleStarBoard(
+      context,
+      { ...state, animationNow: 1_000 + MERGE_ATTRACTION_MS },
+      painter,
+      false,
+    )
+    const end = painter.drawComplete.mock.calls.at(-1)!
+    expect(340 - half[1]).toBeCloseTo((340 - end[1]) / 4)
+    expect(Math.hypot(end[1] - 80, end[2] - 420)).toBeCloseTo(54 * (1 + end[6]))
   })
 
   it('paints every glow before every entity and completes the waiting star last', () => {

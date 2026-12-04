@@ -43,8 +43,17 @@ describe('GameHUD', () => {
     )
     expect(item.parentElement?.textContent).toBe('2')
     rerender(
+      <GameHUD
+        {...props}
+        items={{ mergeCount: 2, mergeActive: false, mergeInFlight: true, selectedStarId: null }}
+      />,
+    )
+    expect(item).toBeDisabled()
+    expect(screen.getByRole('button', { name: /交换当前星星/ })).toBeDisabled()
+    rerender(
       <GameHUD {...props} items={{ mergeCount: 0, mergeActive: false, selectedStarId: null }} />,
     )
+    expect(screen.getByRole('button', { name: /交换当前星星/ })).toBeEnabled()
     expect(item).toBeDisabled()
     expect(item.querySelector('.hud-item-count')).toHaveTextContent('0')
     expect(item.parentElement?.textContent).toBe('0')

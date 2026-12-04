@@ -13,6 +13,7 @@ import {
 } from './effects'
 import { directBubbleStarPainter, type BubbleStarPainter } from './BubbleStarPainter'
 import { getStarTier } from './starConfig'
+import { fillRoundedPanel } from '../ui/bubbleStarCanvasPrimitives'
 
 const drawDangerLine = (context: Canvas2D, hasDanger: boolean): void => {
   context.save()
@@ -31,7 +32,7 @@ const drawDangerLine = (context: Canvas2D, hasDanger: boolean): void => {
 }
 
 const drawGuide = (context: Canvas2D, snapshot: BubbleStarSnapshot): void => {
-  if (snapshot.gameOver || snapshot.items.mergeActive) return
+  if (snapshot.gameOver || snapshot.items.mergeActive || snapshot.items.mergeInFlight) return
   context.save()
   context.setLineDash([5, 9])
   context.lineWidth = 1.5
@@ -51,7 +52,7 @@ const drawItemSelection = (context: Canvas2D, snapshot: BubbleStarSnapshot): voi
   const selected = snapshot.stars.find((star) => star.id === snapshot.items.selectedStarId)
   context.save()
   for (const star of snapshot.stars) {
-    if (!star.landed) continue
+    if (!star.canMerge) continue
     if (
       selected &&
       (star.star.color !== selected.star.color || star.star.tier !== selected.star.tier)
@@ -85,18 +86,20 @@ const drawMergeAttractions = (
   painter: BubbleStarPainter,
 ): void => {
   if (!snapshot.mergeAttractions) return
-  for (const { from, to, star, mode, bornAt } of snapshot.mergeAttractions) {
-    const progress = (snapshot.now - bornAt) / MERGE_ATTRACTION_MS
-    if (progress < 0 || progress >= 1) continue
-
-    // For a clear, both bodies are already gone. Keep the receiving bubble visible until impact.
-    if (mode === 'clear') painter.drawComplete(context, to.x, to.y, star, to.angle)
+  for (const { from, to, star, bornAt } of snapshot.mergeAttractions) {
+    const elapsed = (snapshot.animationNow ?? snapshot.now) - bornAt
+    const progress = Math.min(1, Math.max(0, elapsed / MERGE_ATTRACTION_MS))
     const dx = to.x - from.x
     const dy = to.y - from.y
-    const travel = progress * progress
-    const scale = 1 - 0.45 * travel
+    // The receiving bubble stays on the board. Meet its edge at the end of the flight.
+    const endScale = 0.55
+    const contact = getStarTier(star.tier).radius * (1 + endScale)
+    const distance = Math.hypot(dx, dy)
+    const path = distance > contact ? 1 - contact / distance : 0
+    const travel = progress * progress * path
+    const scale = 1 - (1 - endScale) * progress * progress
     if (progress > 0.15) {
-      const trail = (progress - 0.1) ** 2
+      const trail = (progress - 0.1) ** 2 * path
       painter.drawComplete(
         context,
         from.x + dx * trail,
@@ -234,4 +237,14 @@ export const drawBubbleStarBoard = (
   drawEffects(context, snapshot)
   drawComboFeedback(context, snapshot)
   drawItemSelection(context, snapshot)
+  if (snapshot.noMatchNotice) {
+    context.save()
+    fillRoundedPanel(context, { x: 84, y: 534, width: 252, height: 44 }, 22, 'rgba(48,44,81,0.93)')
+    context.fillStyle = '#fff'
+    context.font = 'bold 18px sans-serif'
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
+    context.fillText('暂时没有可以合并的气泡', 210, 556)
+    context.restore()
+  }
 }

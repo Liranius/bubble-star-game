@@ -312,6 +312,18 @@ describe('BubbleStarGame', () => {
     },
   )
 
+  it('ignores a gesture starting during attraction even if released after impact', () => {
+    const { engine, game, canvas } = startGame({})
+    const point = { clientX: 60, clientY: 290, pointerId: 1, pointerType: 'touch' }
+    engine.events.onItemsChange?.({ ...engine.snapshot.items, mergeInFlight: true })
+    canvas.dispatchEvent(pointerEvent('pointerdown', point))
+    engine.events.onItemsChange?.(engine.snapshot.items)
+    canvas.dispatchEvent(pointerEvent('pointerup', point))
+    expect(engine.dropAt).not.toHaveBeenCalled()
+    expect(engine.selectMergeStarAt).not.toHaveBeenCalled()
+    game.destroy()
+  })
+
   it('starts the engine with the host clock, preview setting, resize, and one frame', () => {
     vi.spyOn(performance, 'now').mockReturnValue(1_234)
     const { canvas, engine, game } = startGame({ previewEnabled: false })

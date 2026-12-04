@@ -5,6 +5,7 @@ import type {
 } from '../game/BubbleStarEngine'
 import { DEFAULT_GAME_SETTINGS, readGameSettings, writeGameSettings } from '../game/gameSettings'
 import { readHighScore, recordHighScore, writeHighScore } from '../game/scoreStorage'
+import { readRun, writeRun, type SavedRun } from '../game/runStorage'
 import type { StarKind } from '../game/starConfig'
 import { canTilt, TutorialSession } from '../game/TutorialSession'
 import {
@@ -14,6 +15,7 @@ import {
   markTutorialSeen,
 } from '../game/visitStorage'
 import { SKIP_NOTICE_MS } from '../ui/tutorialBoard'
+import { getPipeBubble } from '../ui/pipePreview'
 import type { KeyValueStorage } from '../platform/keyValueStorage'
 import { createBubbleStarUiView } from '../ui/bubbleStarUiView'
 import { resolveMiniGameHit, type MiniGameHitAction, type MiniGameScreen } from './hitMap'
@@ -50,6 +52,7 @@ export class MiniGameApp {
   private view: MiniGameViewState
   private engine: BubbleStarEnginePort | null = null
   private tutorial: TutorialSession | null = null
+  private resume: MiniGameView['resume']
   private skipNoticeUntil = 0
   private started = false
   private destroyed = false
@@ -91,7 +94,13 @@ export class MiniGameApp {
     this.view.screen = readHasStarted(this.dependencies.storage) ? 'playing' : 'home'
     this.dependencies.audio.setMuted(!this.view.settings.soundEnabled)
 
-    if (this.view.screen === 'playing') {
+    const saved = readRun(this.dependencies.storage)
+    if (saved) {
+      this.view.screen = 'playing'
+      this.view.score = saved.score
+      this.resume = 'resume'
+      this.createEngine(saved)
+    } else if (this.view.screen === 'playing') {
       if (readTutorialSeen(this.dependencies.storage)) this.createEngine()
       else this.openTutorial()
     }
@@ -122,16 +131,38 @@ export class MiniGameApp {
     if (this.started) this.publish()
   }
 
-  touchStart(touch: MiniGameTouch): void {
-    if (!this.canAcceptTouch() || this.activeTouchId !== null) return
-    this.activeTouchId = touch.identifier
-    this.activeTouchAction = resolveMiniGameHit(
+  private hitTest(touch: MiniGameTouch): MiniGameHitAction {
+    const tutorial = this.tutorial?.frame
+    const showNext = tutorial ? tutorial.step !== 'previewOff' : this.view.settings.showNext
+    const bubble = showNext
+      ? getPipeBubble(
+          this.view.layout.pipe,
+          (tutorial?.snapshot.nextStar ?? this.view.nextStar).tier,
+          tutorial ? null : this.view.nextRevealStartedAt,
+          this.view.now,
+        )
+      : null
+    return resolveMiniGameHit(
       this.view.layout,
       this.hitScreen(),
       touch,
       !this.tutorial && (this.view.snapshot?.items.mergeCount ?? 0) > 0,
-      this.tutorial?.frame.step,
+      tutorial?.step,
+      bubble,
     )
+  }
+
+  touchStart(touch: MiniGameTouch): void {
+    if (!this.canAcceptTouch() || this.activeTouchId !== null) return
+    this.activeTouchAction = this.hitTest(touch)
+    if (
+      this.view.snapshot?.items.mergeInFlight &&
+      ['board', 'swap', 'merge-item'].includes(this.activeTouchAction.kind)
+    ) {
+      this.clearActiveTouch()
+      return
+    }
+    this.activeTouchId = touch.identifier
     if (this.activeTouchAction.kind === 'board') this.movePreview(touch)
   }
 
@@ -168,13 +199,7 @@ export class MiniGameApp {
       return
     }
 
-    const endAction = resolveMiniGameHit(
-      this.view.layout,
-      this.hitScreen(),
-      touch,
-      (this.view.snapshot?.items.mergeCount ?? 0) > 0,
-      this.tutorial?.frame.step,
-    )
+    const endAction = this.hitTest(touch)
     if (action.kind === 'none' || endAction.kind !== action.kind) return
     this.activate(action)
   }
@@ -213,6 +238,7 @@ export class MiniGameApp {
   }
 
   private hitScreen(): MiniGameScreen {
+    if (this.resume) return this.resume
     if (this.tutorial) return 'tutorial'
     if (this.view.settingsOpen) return 'settings'
     if (this.view.gameOver) return 'game-over'
@@ -319,7 +345,19 @@ export class MiniGameApp {
           showNext,
         })
         break
+      case 'resume':
+        this.resume = undefined
+        this.syncPause()
+        break
+      case 'confirm-restart':
+        this.resume = 'confirm-restart'
+        break
+      case 'cancel-restart':
+        this.resume = 'resume'
+        break
       case 'restart':
+        this.resume = undefined
+        writeRun(this.dependencies.storage, null)
         this.view.score = 0
         this.view.scoreDisplayMode = 'current'
         this.view.gameOver = false
@@ -341,10 +379,13 @@ export class MiniGameApp {
     this.engine?.setPreviewEnabled(settings.showNext)
   }
 
-  private createEngine(): void {
+  private createEngine(saved?: SavedRun): void {
     this.destroyEngine()
     const generation = ++this.engineGeneration
     const events: BubbleStarEngineEvents = {
+      onSave: (run) => {
+        if (this.isCurrentEngine(generation)) writeRun(this.dependencies.storage, run)
+      },
       onScore: (delta) => {
         if (!this.isCurrentEngine(generation)) return
         const score = this.view.score + delta
@@ -381,9 +422,13 @@ export class MiniGameApp {
       this.engine = engine
       this.enginePaused = false
       engine.setPreviewEnabled(this.view.settings.showNext)
-      engine.start(this.dependencies.now())
-      this.syncPause()
-      this.refreshSnapshot(this.dependencies.now())
+      const now = this.dependencies.now()
+      if (saved) {
+        engine.start(now, saved)
+        this.view.nextRevealStartedAt = null
+      } else engine.start(now)
+      this.syncPause(now)
+      this.refreshSnapshot(now)
     } catch (error) {
       this.destroyEngine()
       this.view.fatalError = error instanceof Error ? error.message : '未知错误'
@@ -404,13 +449,18 @@ export class MiniGameApp {
     return this.engine !== null && generation === this.engineGeneration
   }
 
-  private syncPause(): void {
+  private syncPause(now = this.dependencies.now()): void {
     const engine = this.engine
     if (!engine) return
-    const paused = this.hidden || this.view.settingsOpen || this.view.gameOver || !!this.tutorial
+    const paused =
+      this.hidden ||
+      this.view.settingsOpen ||
+      this.view.gameOver ||
+      !!this.tutorial ||
+      !!this.resume
     if (paused === this.enginePaused) return
     this.enginePaused = paused
-    engine.setPaused(paused, this.dependencies.now())
+    engine.setPaused(paused, now)
   }
 
   private syncTiltAvailability(): void {
@@ -420,6 +470,7 @@ export class MiniGameApp {
       this.view.screen === 'playing' &&
       (this.tutorial ? canTilt(this.tutorial.frame.step) : this.engine !== null) &&
       !this.hidden &&
+      !this.resume &&
       !this.view.settingsOpen &&
       !this.view.gameOver
     if (enabled === this.tiltEnabled) return
@@ -442,6 +493,7 @@ export class MiniGameApp {
     const { layout, ...input } = this.view
     return {
       ...createBubbleStarUiView(input),
+      resume: this.resume,
       tutorial: this.tutorial?.frame,
       showSkipNotice: this.view.now < this.skipNoticeUntil,
       layout,

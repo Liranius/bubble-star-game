@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { GameCanvas, type GameCanvasHandle } from './components/GameCanvas'
 import { GameHUD } from './components/GameHUD'
 import { GameOverDialog } from './components/GameOverDialog'
+import { ResumeDialog } from './components/ResumeDialog'
+import { readRun, writeRun } from './game/runStorage'
 import { OrientationGate } from './components/OrientationGate'
 import { SettingsDialog } from './components/SettingsDialog'
 import { ShareGame } from './components/ShareGame'
@@ -42,9 +44,11 @@ export function App() {
   const [settings, setSettings] = useState(() => readGameSettings(getBrowserStorage()))
   const [highScore, setHighScore] = useState(() => readHighScore(getBrowserStorage()))
   const highScoreRef = useRef(highScore)
-  const [score, setScore] = useState(0)
+  const [savedRun, setSavedRun] = useState(() => readRun(getBrowserStorage()))
+  const [resumeOpen, setResumeOpen] = useState(!!savedRun)
+  const [score, setScore] = useState(savedRun?.score ?? 0)
   const [items, setItems] = useState(createGameItemsState)
-  const scoreRef = useRef(0)
+  const scoreRef = useRef(score)
   const [scoreDisplayMode, setScoreDisplayMode] = useState<ScoreDisplayMode>('current')
   const [nextStar, setNextStar] = useState<StarKind>({ color: 'coral', tier: 1 })
   const [nextRevealId, setNextRevealId] = useState(0)
@@ -52,7 +56,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [shareTrigger, setShareTrigger] = useState<HTMLButtonElement | null>(null)
   const [tutorial, setTutorial] = useState<TutorialMode | null>(() =>
-    readTutorialSeen(getBrowserStorage()) ? null : 'first',
+    savedRun || readTutorialSeen(getBrowserStorage()) ? null : 'first',
   )
   const [tutorialHud, setTutorialHud] = useState<HTMLDivElement | null>(null)
   const [skipNotice, setSkipNotice] = useState(false)
@@ -69,7 +73,7 @@ export function App() {
   const { updateAvailable, updateStatus, applyUpdate, dismissUpdate } = usePwaUpdate()
   const [updateRequested, setUpdateRequested] = useState(false)
   const updateDialogOpen = updateAvailable && (gameOver || updateRequested) && !phoneLandscape
-  const modalOpen = gameOver || settingsOpen || !!shareTrigger || updateDialogOpen
+  const modalOpen = resumeOpen || gameOver || settingsOpen || !!shareTrigger || updateDialogOpen
   const gameCanvasRef = useRef<GameCanvasHandle>(null)
   const rewardCanvasRef = useRef<HTMLCanvasElement>(null)
   const mergeItemButtonRef = useRef<HTMLButtonElement>(null)
@@ -142,6 +146,9 @@ export function App() {
   }
 
   const handleRestart = () => {
+    writeRun(getBrowserStorage(), null)
+    setSavedRun(null)
+    setResumeOpen(false)
     scoreRef.current = 0
     setScore(0)
     setItems(createGameItemsState())
@@ -228,6 +235,7 @@ export function App() {
                 aria-hidden={modalOpen || !!tutorial || undefined}
               >
                 <GameCanvas
+                  savedRun={savedRun ?? undefined}
                   ref={gameCanvasRef}
                   restartKey={restartKey}
                   muted={hidden || !uiView.settings.soundEnabled}
@@ -264,6 +272,14 @@ export function App() {
           </div>
         </div>
       </div>
+      {resumeOpen && savedRun && !phoneLandscape && (
+        <ResumeDialog
+          score={savedRun.score}
+          magnets={savedRun.magnets}
+          onResume={() => void ensureMotionPermission().then(() => setResumeOpen(false))}
+          onRestart={handleRestart}
+        />
+      )}
       {gameOver && !updateDialogOpen && (
         <GameOverDialog
           score={uiView.score}
@@ -299,7 +315,10 @@ export function App() {
       {updateDialogOpen && (
         <UpdateDialog
           focusEnabled={!phoneLandscape}
-          onUpdate={() => void applyUpdate()}
+          onUpdate={() => {
+            gameCanvasRef.current?.saveProgress()
+            void applyUpdate()
+          }}
           inGame={!gameOver}
           status={updateStatus}
           onDismiss={() => {

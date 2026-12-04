@@ -122,10 +122,16 @@ export function TutorialBoard({
           overlay.clearRect(bounds.left, bounds.top, bounds.width, bounds.height)
           if (showArrow) drawTutorialArrow(overlay, slot, reducedMotion?.matches ? 0 : snapshot.now)
           if (flights?.length)
-            drawItemRewardFlights(overlay, flights, snapshot.now, element.getBoundingClientRect(), {
-              x: slot.left + slot.width / 2,
-              y: slot.top + slot.height / 2,
-            })
+            drawItemRewardFlights(
+              overlay,
+              flights,
+              snapshot.animationNow ?? snapshot.now,
+              element.getBoundingClientRect(),
+              {
+                x: slot.left + slot.width / 2,
+                y: slot.top + slot.height / 2,
+              },
+            )
           drawingOverlay = true
         }
       } else if (layer && drawingOverlay) {

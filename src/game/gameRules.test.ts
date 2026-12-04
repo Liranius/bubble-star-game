@@ -58,6 +58,18 @@ describe('game rules', () => {
     expect(danger.update(1, true, 4500)).toBe(true)
   })
 
+  it('caps support loss protection for a continuous crossing and clears it on landing', () => {
+    const danger = new DangerTracker(1500)
+    danger.update(1, true, 0)
+    danger.allowFall(1, 1490, 400)
+    expect(danger.update(1, true, 1500)).toBe(false)
+    danger.allowFall(1, 1850, 400)
+    expect(danger.update(1, true, 1900)).toBe(true)
+    danger.update(1, false, 1901)
+    expect(danger.update(1, true, 2000)).toBe(false)
+    expect(danger.update(1, true, 3500)).toBe(true)
+  })
+
   it('tracks interleaved bodies independently when one leaves the danger line', () => {
     const danger = new DangerTracker(1500)
     expect(danger.update(1, true, 1000)).toBe(false)

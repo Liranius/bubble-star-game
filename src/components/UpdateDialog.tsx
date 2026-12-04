@@ -71,7 +71,7 @@ export function UpdateDialog({
           {failed
             ? '更新失败，请重试或稍后再更新。'
             : inGame
-              ? '更新会结束本局并重载游戏。'
+              ? '更新前会自动保存本局，重载后可继续游戏。'
               : '更新后将重新载入游戏。'}
         </p>
         <div className="dialog-actions update-dialog__actions">

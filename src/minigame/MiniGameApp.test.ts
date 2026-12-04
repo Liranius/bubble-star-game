@@ -6,6 +6,8 @@ import type {
 } from '../game/BubbleStarEngine'
 import { GAME_SETTINGS_KEY } from '../game/gameSettings'
 import { HIGH_SCORE_KEY } from '../game/scoreStorage'
+import { readRun, writeRun, type SavedRun } from '../game/runStorage'
+import { resumeButtons } from './hitMap'
 import { HAS_STARTED_KEY, TUTORIAL_SEEN_KEY } from '../game/visitStorage'
 import type { KeyValueStorage } from '../platform/keyValueStorage'
 import { MiniGameApp, type MiniGameTouch } from './MiniGameApp'
@@ -190,6 +192,59 @@ const createHarness = ({
 }
 
 describe('MiniGameApp', () => {
+  it('keeps a recovered board paused through hide/show and confirms discarding it', () => {
+    const run: SavedRun = {
+      version: 1,
+      score: 1000,
+      magnets: 2,
+      current: { color: 'mint', tier: 1 },
+      next: { color: 'coral', tier: 2 },
+      previewX: 210,
+      misses: 0,
+      cooldown: 0,
+      combo: 0,
+      comboRemaining: 0,
+      bubbles: [],
+      magnet: null,
+    }
+    const { primary, secondary } = resumeButtons(layout)
+    for (const restart of [true, false]) {
+      const h = createHarness({ highScore: 1800 })
+      writeRun(h.storage, run)
+      h.app.start()
+      expect(h.app.getView()).toMatchObject({ resume: 'resume', score: 1000 })
+      const engine = h.engines[0]
+      expect(engine.start).toHaveBeenCalledWith(100, run)
+      h.tap(layout.board)
+      h.app.setHidden(true)
+      h.app.setHidden(false)
+      expect(engine.dropAt).not.toHaveBeenCalled()
+      expect(engine.setPaused).toHaveBeenCalledExactlyOnceWith(true, 100)
+      expect(h.setTiltEnabled).not.toHaveBeenCalledWith(true)
+      h.tap(secondary)
+      expect(h.app.getView().resume).toBe('confirm-restart')
+      h.tap(secondary)
+      expect(h.app.getView().resume).toBe('resume')
+      expect(readRun(h.storage)).toEqual(run)
+      if (restart) h.tap(secondary)
+      h.tap(primary)
+      expect(h.app.getView().resume).toBeUndefined()
+      expect(h.app.getView().highScore).toBe(1800)
+      if (restart) {
+        expect(engine.destroy).toHaveBeenCalledOnce()
+        expect(h.app.getView().score).toBe(0)
+        h.engineEvents[0].onSave?.(run)
+        expect(readRun(h.storage)).toBeNull()
+      } else {
+        expect(engine.setPaused).toHaveBeenLastCalledWith(false, 100)
+        h.engineEvents[0].onScore(10)
+        expect(h.app.getView().score).toBe(1010)
+        expect(readRun(h.storage)).toEqual(run)
+      }
+      h.app.destroy()
+    }
+  })
+
   it('shows an unread tutorial to existing players even with preview off, retaining their settings on skip', () => {
     const h = createHarness({ settings: { showNext: false, soundEnabled: false }, highScore: 800 })
     h.values.delete(TUTORIAL_SEEN_KEY)
@@ -262,7 +317,13 @@ describe('MiniGameApp', () => {
     h.tap(layout.mergeItemButton)
     h.tap(right)
     h.tap(left)
-    advance(40)
+    advance(10)
+    expect(h.app.getView().tutorial?.step).toBe('combining')
+    expect(h.app.getView().tutorial?.snapshot.items).toMatchObject({
+      mergeInFlight: true,
+      mergeCount: 1,
+    })
+    advance(30)
     expect(h.app.getView().tutorial?.step).toBe('combining')
     expect(h.app.getView().tutorial?.snapshot.items.mergeCount).toBe(0)
     expect(h.app.getView().tutorial?.snapshot.stars[0].x).toBeGreaterThan(300)
@@ -357,6 +418,29 @@ describe('MiniGameApp', () => {
     harness.tap(layout.board)
     expect(engine.dropAt).toHaveBeenCalledOnce()
     harness.app.destroy()
+  })
+
+  it('discards board, swap and magnet taps that begin while the second bubble is flying', () => {
+    const h = createHarness()
+    h.app.start()
+    const engine = h.engines[0]
+    const state = snapshot()
+    state.items = { mergeCount: 2, mergeActive: false, selectedStarId: null, mergeInFlight: true }
+    engine.getSnapshot.mockReturnValue(state)
+    h.runNextFrame()
+    h.tap(layout.swapButton)
+    h.tap(layout.mergeItemButton)
+    const point = touch(1, center(layout.board))
+    h.app.touchStart(point)
+    state.items.mergeInFlight = false
+    h.runNextFrame()
+    h.app.touchEnd(point)
+    expect(engine.swapCurrentAndNext).not.toHaveBeenCalled()
+    expect(engine.toggleMergeItem).not.toHaveBeenCalled()
+    expect(engine.dropAt).not.toHaveBeenCalled()
+    h.tap(layout.board)
+    expect(engine.dropAt).toHaveBeenCalledOnce()
+    h.app.destroy()
   })
 
   it('cancels item touch gestures on interruption and ignores a release outside the board', () => {
@@ -546,6 +630,22 @@ describe('MiniGameApp', () => {
     expect(harness.engines[0].step).toHaveBeenLastCalledWith(epoch + 32)
     expect(harness.engines[0].getSnapshot).toHaveBeenLastCalledWith(epoch + 32)
   })
+
+  it.each([true, false])(
+    'routes taps on the exposed preview only when visible (showNext=%s)',
+    (showNext) => {
+      const h = createHarness({ settings: { soundEnabled: true, showNext } })
+      h.app.start()
+      h.engineEvents[0].onNextStar({ color: 'mint', tier: 3 }, 'generated')
+      h.setNow(2_000)
+      h.runNextFrame()
+      h.tap(rect(199, 229, 2, 2))
+      expect(h.engines[0].swapCurrentAndNext).toHaveBeenCalledTimes(showNext ? 1 : 0)
+      expect(h.engines[0].dropAt).toHaveBeenCalledTimes(showNext ? 0 : 1)
+      h.tap(rect(246, 229, 2, 2))
+      expect(h.engines[0].dropAt).toHaveBeenCalledTimes(showNext ? 1 : 2)
+    },
+  )
 
   it('timestamps generated next stars, preserves swap timing, and forwards sound events', () => {
     const harness = createHarness()

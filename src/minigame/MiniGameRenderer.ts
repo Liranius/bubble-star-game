@@ -2,7 +2,7 @@ import { BUBBLE_STAR_DESIGN_HEIGHT, BUBBLE_STAR_DESIGN_WIDTH } from '../game/Bub
 import { drawBubbleStarBoard } from '../game/BubbleStarBoardRenderer'
 import { directBubbleStarPainter, type BubbleStarPainter } from '../game/BubbleStarPainter'
 import type { Canvas2D } from '../game/canvas2d'
-import { getPipePreviewLayout } from '../ui/pipePreview'
+import { getPipeBubble } from '../ui/pipePreview'
 import { practicingPreview, type TutorialFrame } from '../game/TutorialSession'
 import {
   drawTutorialArrow,
@@ -13,7 +13,7 @@ import {
   TUTORIAL_FINISH,
   SKIP_NOTICE,
 } from '../ui/tutorialBoard'
-import { tutorialSkipRect } from './hitMap'
+import { resumeButtons, tutorialSkipRect } from './hitMap'
 import { drawItemRewardFlights } from '../ui/itemRewardFlight'
 import { magnetProgress } from '../game/gameItems'
 import { drawMergeItemIcon } from '../ui/mergeItemIcon'
@@ -32,6 +32,7 @@ import type { MiniGameLayout, Rect } from './layout'
 
 export type MiniGameViewState = BubbleStarUiViewInput & { layout: MiniGameLayout }
 export type MiniGameView = BubbleStarUiView & {
+  resume?: 'resume' | 'confirm-restart'
   layout: MiniGameLayout
   tutorial?: TutorialFrame
   showSkipNotice?: boolean
@@ -140,6 +141,7 @@ export class MiniGameRenderer {
     }
 
     if (view.gameOver) this.drawGameOver(context, view)
+    if (view.resume) this.drawResume(context, view)
     if (view.settingsOpen || practicingPreview(view.tutorial?.step))
       this.drawSettings(context, view)
     if (view.fatalError) this.drawFatalError(context, view)
@@ -326,10 +328,16 @@ export class MiniGameRenderer {
         this.drawSettingsButton(context, settingsButton)
       this.drawItems(context, view)
       if (snapshot.rewardFlights?.length)
-        drawItemRewardFlights(context, snapshot.rewardFlights, snapshot.now, board, {
-          x: centerX(slot),
-          y: centerY(slot),
-        })
+        drawItemRewardFlights(
+          context,
+          snapshot.rewardFlights,
+          snapshot.animationNow ?? snapshot.now,
+          board,
+          {
+            x: centerX(slot),
+            y: centerY(slot),
+          },
+        )
       if (step !== 'done' && !practicingPreview(step)) {
         const skip = tutorialSkipRect(view.layout)
         drawRaisedButton(context, skip, 18, COLORS.paper, DESIGN.shadow.raised, 3)
@@ -342,10 +350,16 @@ export class MiniGameRenderer {
     this.drawItems(context, view)
     if (view.snapshot?.rewardFlights?.length) {
       const slot = view.layout.mergeItemButton
-      drawItemRewardFlights(context, view.snapshot.rewardFlights, view.snapshot.now, board, {
-        x: centerX(slot),
-        y: centerY(slot),
-      })
+      drawItemRewardFlights(
+        context,
+        view.snapshot.rewardFlights,
+        view.snapshot.animationNow ?? view.snapshot.now,
+        board,
+        {
+          x: centerX(slot),
+          y: centerY(slot),
+        },
+      )
     }
   }
 
@@ -386,7 +400,7 @@ export class MiniGameRenderer {
   private drawItems(context: Canvas2D, view: MiniGameView): void {
     const items = (view.tutorial?.snapshot ?? view.snapshot)?.items
     const count = items?.mergeCount ?? 0
-    const available = count > 0
+    const available = count > 0 && !items?.mergeInFlight
     const { mergeItemButton } = view.layout
     const size = Math.min(
       DESIGN.control.hudSettingsVisualSize,
@@ -454,19 +468,21 @@ export class MiniGameRenderer {
 
   private drawNextStar(context: Canvas2D, view: MiniGameView): void {
     const { pipe } = view.layout
-    const pipeScale = Math.max(0, pipe.width / 124)
     const nextStar = view.tutorial?.snapshot.nextStar ?? view.nextStar
-    const preview = getPipePreviewLayout(nextStar.tier)
-    const diameter = preview.diameter * pipeScale
-    const restingY = pipe.y + pipe.height - preview.offset * pipeScale + diameter / 2
     const startedAt = view.tutorial ? null : view.nextRevealStartedAt
-    const elapsed = startedAt === null ? DESIGN.animation.pipeRevealMs : view.now - startedAt
-    const revealing = elapsed >= 0 && elapsed < DESIGN.animation.pipeRevealMs
-    const progress = Math.min(1, Math.max(0, elapsed / DESIGN.animation.pipeRevealMs))
+    const bubble = getPipeBubble(pipe, nextStar.tier, startedAt, view.now)
 
     context.save()
-    if (revealing) context.translate(0, -diameter * (1 - progress))
-    this.bubblePainter.drawComplete(context, centerX(pipe), restingY, nextStar, 0, 1, pipeScale)
+    if (bubble.translateY) context.translate(0, bubble.translateY)
+    this.bubblePainter.drawComplete(
+      context,
+      bubble.x,
+      bubble.restingY,
+      nextStar,
+      0,
+      1,
+      bubble.scale,
+    )
     context.restore()
   }
 
@@ -476,6 +492,63 @@ export class MiniGameRenderer {
     context.fillStyle = color
     context.fillRect(viewport.x, viewport.y, viewport.width, viewport.height)
     context.restore()
+  }
+
+  private drawResume(context: Canvas2D, view: MiniGameView): void {
+    this.drawOverlay(context, view, COLORS.gameOverOverlay)
+    const { dialog, gameOverScoreCard, gameOverHighScoreCard } = view.layout
+    const { primary, secondary } = resumeButtons(view.layout)
+    const confirm = view.resume === 'confirm-restart'
+    const scale = Math.min(
+      1,
+      dialog.width / DESIGN.layout.maxDialogWidth,
+      dialog.height / DESIGN.layout.gameOverDialogHeight,
+    )
+    drawDialog(context, dialog)
+    text(
+      context,
+      confirm ? '确定重新开始？' : '发现未完成的对局',
+      centerX(dialog),
+      dialog.y + 49 * scale,
+      25 * scale,
+      COLORS.primary,
+      900,
+    )
+    if (confirm) {
+      text(
+        context,
+        '重新开始将清除本局进度。',
+        centerX(dialog),
+        centerY(gameOverScoreCard) - 14 * scale,
+        17 * scale,
+      )
+      text(
+        context,
+        '最高纪录会保留。',
+        centerX(dialog),
+        centerY(gameOverScoreCard) + 14 * scale,
+        17 * scale,
+      )
+    } else {
+      this.drawScoreCard(context, gameOverScoreCard, '本局分数', view.score)
+      this.drawScoreCard(
+        context,
+        gameOverHighScoreCard,
+        '剩余磁铁',
+        view.snapshot?.items.mergeCount ?? 0,
+      )
+    }
+    drawPrimaryButton(context, primary, confirm ? '确认重开' : '继续游戏')
+    drawRaisedButton(context, secondary, 18, COLORS.cream, COLORS.subtleBorder, 4)
+    text(
+      context,
+      confirm ? '取消' : '重新开始',
+      centerX(secondary),
+      centerY(secondary),
+      Math.min(20, secondary.height * 0.38),
+      COLORS.ink,
+      900,
+    )
   }
 
   private drawGameOver(context: Canvas2D, view: MiniGameView): void {

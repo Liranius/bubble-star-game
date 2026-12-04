@@ -10,10 +10,21 @@ below the danger line. The game runs entirely in the browser.
 获得道具时，图标会从本次合并或消除的得分位置沿抛物线飞入左下角道具栏。
 点击道具后，依次选择两颗已落地、颜色和级别相同的气泡，无视距离合并。
 一阶、二阶配对会将先选中的气泡升阶，并移除后选中的气泡；三阶配对会
-消除两颗。成功配对才扣除一个道具，得分和连击沿用普通合并规则。
-选取时棋盘、危险线和连击计时暂停。再次点击已选气泡可撤销选择，再次点击道具可取消使用。
+消除两颗。第二颗气泡飞向第一颗，吸附持续 300 毫秒。两颗接触时才扣除道具、升阶或消除，并结算得分、连击、音效和奖励。
+选取和吸附时棋盘、危险线和连击计时暂停。吸附期间不能投放、交换或再次使用磁铁。碰撞结算后，仍压线的气泡从头计时，连续压线 1.5 秒才会结束游戏。
+再次点击已选气泡可撤销选择，再次点击道具可取消使用，取消后危险线计时从暂停处继续。
+只有存在已落地配对对象的气泡会显示绿色虚线。没有可用配对时会提示玩家，棋盘继续运行且不扣道具。
+选取期间可以改变手机倾斜方向，棋盘恢复后按最新方向滚动。选择下一组气泡时，已获得的道具仍会飞入道具栏。
 
-The first-visit marker, settings, and high score are stored in browser
+危险线计时和新气泡保护期按物理模拟时间计算。普通合并或消除移走支撑时，上方压线气泡有 0.4 秒下落时间。
+这段时间与原倒计时重叠，同一次连续压线最多延长 0.4 秒。其他位置的消除不延长倒计时。
+开启“展示下一个”时，点击管道或从管口露出的预览气泡都可以交换。
+
+正式对局投出第一颗气泡后，微信小游戏和 PWA 会在本机保存进度。投放、交换、合并、操作磁铁或切到后台时立即保存，棋盘运动时每秒补存一次。
+重新打开时先暂停棋盘，点「继续游戏」后恢复压线、连击和吸附计时。确认重开或游戏结束会清除本局进度，保留最高纪录。教学不会覆盖对局。
+系统直接终止应用时，最后一次保存后的运动可能回退。清除本地数据或更换设备后无法恢复。
+
+The unfinished round, first-visit marker, settings, and high score are stored in browser
 `localStorage`. They persist across refreshes for the same browser profile and
 origin, but they are not synced to an account or shared between development
 and production origins. Clearing site data removes them.

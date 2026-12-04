@@ -16,7 +16,6 @@ export interface MergeAttraction {
   from: BubblePose
   to: BubblePose
   star: StarKind
-  mode: 'merge' | 'clear'
   bornAt: number
 }
 

@@ -18,6 +18,7 @@ const initiallyPrefersReducedMotion = () => {
 export interface PipePreviewProps {
   nextStar: StarKind
   showNext: boolean
+  disabled?: boolean
   revealId: number
   onSwap: () => void
 }
@@ -43,7 +44,7 @@ function PreviewFilm({ star, diameter }: { star: StarKind; diameter: number }) {
   return <canvas className="pipe-preview__film" ref={canvas} aria-hidden="true" />
 }
 
-export function PipePreview({ nextStar, showNext, revealId, onSwap }: PipePreviewProps) {
+export function PipePreview({ nextStar, showNext, disabled, revealId, onSwap }: PipePreviewProps) {
   const [settledRevealId, setSettledRevealId] = useState(revealId)
   const [reducedMotion, setReducedMotion] = useState(initiallyPrefersReducedMotion)
 
@@ -139,6 +140,7 @@ export function PipePreview({ nextStar, showNext, revealId, onSwap }: PipePrevie
       {showNext && (
         <button
           className="pipe-preview__swap"
+          disabled={disabled}
           type="button"
           aria-label={`交换当前星星与待命星星：${getStarName(nextStar)}`}
           aria-description={glyph.name}
@@ -146,7 +148,14 @@ export function PipePreview({ nextStar, showNext, revealId, onSwap }: PipePrevie
             setSettledRevealId(revealId)
             onSwap()
           }}
-        />
+        >
+          <span
+            aria-hidden="true"
+            key={revealId}
+            style={style}
+            className={`pipe-preview__hit${revealing ? ' pipe-preview__ball--revealing' : ''}`}
+          />
+        </button>
       )}
     </div>
   )
