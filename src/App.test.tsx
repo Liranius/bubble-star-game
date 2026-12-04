@@ -54,6 +54,7 @@ vi.mock('./components/GameCanvas', async () => {
         gameMounts.value += 1
       }, [])
       useImperativeHandle(ref, () => ({
+        saveProgress: vi.fn(),
         setGravityTilt,
         resetGravityTilt,
         swapCurrentAndNext,
@@ -215,7 +216,9 @@ describe('App', () => {
     button.focus()
     fireEvent.click(button)
     expect(canvasProps.at(-1)?.paused).toBe(true)
-    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('更新会结束本局并重载游戏。')
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
+      '更新前会自动保存本局，重载后可继续游戏。',
+    )
     fireEvent.click(screen.getByRole('button', { name: '继续游戏' }))
     expect(button).toHaveFocus()
     expect(canvasProps.at(-1)?.paused).toBe(false)

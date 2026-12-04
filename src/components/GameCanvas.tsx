@@ -8,6 +8,7 @@ import type { StarKind } from '../game/starConfig'
 import type { GameItemsState } from '../game/gameItems'
 
 export interface GameCanvasHandle {
+  saveProgress(): void
   swapCurrentAndNext(): boolean
   toggleMergeItem(): boolean
   setGravityTilt(tiltRadians: number, realNow?: number): boolean
@@ -15,6 +16,7 @@ export interface GameCanvasHandle {
 }
 
 export interface GameCanvasProps {
+  savedRun?: BubbleStarGameOptions['savedRun']
   restartKey: number
   muted: boolean
   previewEnabled: boolean
@@ -30,6 +32,7 @@ export interface GameCanvasProps {
 export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCanvas(
   {
     restartKey,
+    savedRun,
     muted,
     previewEnabled,
     paused,
@@ -64,6 +67,7 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function
   useImperativeHandle(
     ref,
     () => ({
+      saveProgress: () => gameRef.current?.saveProgress(),
       swapCurrentAndNext: () => gameRef.current?.swapCurrentAndNext() ?? false,
       toggleMergeItem: () => gameRef.current?.toggleMergeItem() ?? false,
       setGravityTilt: (tiltRadians, realNow) =>
@@ -78,6 +82,7 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function
     if (!canvas) return
 
     const game = new BubbleStarGame(canvas, {
+      savedRun,
       muted,
       previewEnabled,
       onScore: (delta) => callbacksRef.current.onScore(delta),
@@ -99,7 +104,7 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function
     }
     // A restart intentionally replaces the entire imperative game world.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restartKey])
+  }, [restartKey, savedRun])
 
   useEffect(() => {
     gameRef.current?.setMuted(muted)

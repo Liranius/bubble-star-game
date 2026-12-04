@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BubbleStarEngine } from './BubbleStarEngine'
+import { MERGE_ATTRACTION_MS } from './effects'
 import engineSource from './BubbleStarEngine.ts?raw'
 import { magnetProgress } from './gameItems'
 import * as starGeneration from './starGeneration'
@@ -226,6 +227,7 @@ describe('BubbleStarEngine', () => {
     engine.toggleMergeItem(now)
     engine.selectMergeStarAt(80, 500, now)
     engine.selectMergeStarAt(340, 500, now)
+    engine.step(now + MERGE_ATTRACTION_MS)
     for (let i = 0; i < 15; i++) {
       now += 4_000
       scorePair(engine, 3, now)
@@ -238,29 +240,66 @@ describe('BubbleStarEngine', () => {
     engine.destroy()
   })
 
+  const advance = (engine: BubbleStarEngine, from: number, duration: number) => {
+    for (let elapsed = 10; elapsed < duration; elapsed += 10) engine.step(from + elapsed)
+    engine.step(from + duration)
+  }
+
   it('freezes an existing danger countdown across selection, backgrounding and cancellation', () => {
     const { engine, events, matterEngine } = startEngine()
     const now = earnItem(engine)
+    engine.step(now)
     matterEngine.world.bodies.push(
       starBody(901, 200, { color: 'mint', tier: 1 }, { y: 100, bornAt: 0 }),
+      starBody(902, 320, { color: 'mint', tier: 1 }, { y: 500 }),
     )
     engine.step(now)
-    engine.toggleMergeItem(now + 1000)
+    advance(engine, now, 1001)
+    expect(engine.toggleMergeItem(now + 1001)).toBe(true)
     const updates = matter.api.Engine.update.mock.calls.length
     engine.step(now + 3000)
-    expect(engine.setGravityTilt(0.5, now + 3000)).toBe(false)
+    expect(engine.setGravityTilt(0.5, now + 3000)).toBe(true)
     engine.setPaused(true, now + 4000)
     engine.setPaused(false, now + 8000)
     engine.step(now + 11000)
     expect(matter.api.Engine.update).toHaveBeenCalledTimes(updates)
-    expect(engine.getSnapshot(now + 11000).now).toBe(now + 1000)
+    expect(engine.getSnapshot(now + 11000).now).toBe(now + 1001)
     engine.toggleMergeItem(now + 11000)
-    engine.step(now + 11499)
+    advance(engine, now + 11000, 499)
     expect(events.onGameOver).not.toHaveBeenCalled()
-    engine.step(now + 11500)
+    engine.step(now + 11501)
     expect(events.onGameOver).toHaveBeenCalledOnce()
     engine.destroy()
   })
+
+  it.each([1, 3] as const)(
+    'restarts the full danger countdown for other bubbles after a tier %s magnet pair',
+    (tier) => {
+      const { engine, events, matterEngine } = startEngine()
+      const now = earnItem(engine)
+      engine.step(now)
+      const pair = { color: 'coral', tier } as const
+      matterEngine.world.bodies.push(
+        starBody(901, 200, { color: 'mint', tier: 1 }, { y: 100 }),
+        starBody(902, 80, pair, { y: 500 }),
+        starBody(903, 340, pair, { y: 500 }),
+      )
+      engine.step(now)
+      advance(engine, now, 1_490)
+      engine.toggleMergeItem(now + 1_490)
+      engine.selectMergeStarAt(80, 500, now + 2_000)
+      const selected = now + 8_000
+      expect(engine.selectMergeStarAt(340, 500, selected)).toBe(true)
+      const resumed = selected + MERGE_ATTRACTION_MS
+      advance(engine, selected, MERGE_ATTRACTION_MS)
+      expect(events.onGameOver).not.toHaveBeenCalled()
+      advance(engine, resumed, 1_499)
+      expect(events.onGameOver).not.toHaveBeenCalled()
+      engine.step(resumed + 1_501)
+      expect(events.onGameOver).toHaveBeenCalledOnce()
+      engine.destroy()
+    },
+  )
 
   it('preserves the combo window and starts merge effects on the resumed clock', () => {
     const { engine, matterEngine, events } = startEngine()
@@ -271,14 +310,21 @@ describe('BubbleStarEngine', () => {
       starBody(801, 80, star, { y: 500 }),
       starBody(802, 340, star, { y: 500 }),
     )
-    engine.toggleMergeItem(now + 500)
+    engine.toggleMergeItem(now + 2_900)
     engine.selectMergeStarAt(80, 500, now + 6_000)
     engine.step(now + 12_000)
     engine.selectMergeStarAt(340, 500, now + 15_000)
+    const flying = engine.getSnapshot(now + 15_100)
+    expect(flying.now).toBe(now + 2_900)
+    expect(flying.mergeAttractions?.[0].bornAt).toBe(now + 15_000)
+    expect(flying.items.mergeInFlight).toBe(true)
+    expect(events.onScore).toHaveBeenLastCalledWith(80)
+    engine.step(now + 15_000 + MERGE_ATTRACTION_MS)
     expect(events.onScore).toHaveBeenLastCalledWith(20)
-    const resumed = engine.getSnapshot(now + 15_100)
-    expect(resumed.now).toBe(now + 600)
-    expect(resumed.mergeAttractions?.[0].bornAt).toBe(now + 500)
+    const resumed = engine.getSnapshot(now + 15_000 + MERGE_ATTRACTION_MS)
+    expect(resumed.now).toBe(now + 2_900)
+    expect(resumed.rings.at(-1)?.bornAt).toBe(resumed.now)
+    expect(resumed.mergeAttractions).toBeUndefined()
     expect(resumed.items.mergeActive).toBe(false)
     engine.destroy()
   })
@@ -300,6 +346,7 @@ describe('BubbleStarEngine', () => {
         selectedStarId: first.id,
       })
       expect(engine.selectMergeStarAt(second.position.x, 500, now)).toBe(true)
+      engine.step(now + MERGE_ATTRACTION_MS)
       expect(matterEngine.world.bodies).toContain(first)
       expect(matterEngine.world.bodies).not.toContain(second)
       expect(first.plugin.game.star).toEqual({ color: 'coral', tier: 2 })
@@ -326,6 +373,7 @@ describe('BubbleStarEngine', () => {
     engine.toggleMergeItem(now)
     engine.selectMergeStarAt(80, 500, now)
     engine.selectMergeStarAt(340, 500, now)
+    engine.step(now + MERGE_ATTRACTION_MS)
     expect(matterEngine.world.bodies).not.toContain(second)
     if (tier === 3) {
       expect(matterEngine.world.bodies).not.toContain(first)
@@ -347,8 +395,11 @@ describe('BubbleStarEngine', () => {
     const first = starBody(801, 80, { color: 'coral', tier: 1 }, { y: 500 })
     const wrongColor = starBody(802, 340, { color: 'gold', tier: 1 }, { y: 500 })
     const wrongTier = starBody(803, 200, { color: 'coral', tier: 2 }, { y: 500 })
-    matterEngine.world.bodies.push(first, wrongColor, wrongTier)
+    const partner = starBody(804, 80, first.plugin.game.star, { y: 600 })
+    matterEngine.world.bodies.push(first, wrongColor, wrongTier, partner)
     engine.toggleMergeItem(now)
+    expect(engine.selectMergeStarAt(340, 500, now)).toBe(false)
+    expect(engine.getSnapshot(now).stars.find((s) => s.id === wrongColor.id)?.canMerge).toBe(false)
     expect(falling.landed).toBe(false)
     expect(engine.selectMergeStarAt(falling.x, falling.y, now)).toBe(false)
     expect(engine.selectMergeStarAt(20, 300, now)).toBe(false)
@@ -407,6 +458,8 @@ describe('BubbleStarEngine', () => {
     expect(engine.getSnapshot(now).items.mergeCount).toBe(1)
     engine.setPaused(false, now)
     expect(engine.selectMergeStarAt(340, 500, now)).toBe(true)
+    now += MERGE_ATTRACTION_MS
+    engine.step(now)
     expect(engine.getSnapshot(now).rewardFlights).toEqual([{ x: 80, y: 500, bornAt: now }])
     // 990 + 10 points awards another item as the previous one is spent.
     expect(engine.getSnapshot(now).items).toEqual({
@@ -698,6 +751,7 @@ describe('BubbleStarEngine', () => {
       angle: 0,
       sleeping: false,
       landed: true,
+      canMerge: false,
       star: { color: 'sky', tier: 3 },
       scaleStartedAt: 20_000,
     })
@@ -932,11 +986,12 @@ describe('BubbleStarEngine', () => {
     matterEngine.world.bodies.push(danger)
 
     engine.step(1_000)
-    engine.setPaused(true, 1_100)
+    advance(engine, 1_000, 101)
+    engine.setPaused(true, 1_101)
     engine.step(5_000)
     expect(events.onGameOver).not.toHaveBeenCalled()
     engine.setPaused(false, 5_000)
-    engine.step(6_399)
+    advance(engine, 5_000, 1_399)
     expect(events.onGameOver).not.toHaveBeenCalled()
     engine.step(6_401)
     expect(events.onGameOver).toHaveBeenCalledOnce()
@@ -964,6 +1019,7 @@ describe('BubbleStarEngine', () => {
     expect(matterEngine.gravity.x).toBeGreaterThan(0)
     expect(events.onGameOver).not.toHaveBeenCalled()
 
+    advance(engine, 1_120, 1_499)
     engine.setGravityTilt(Math.PI / 6, 2_621)
     engine.step(2_621)
 

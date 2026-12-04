@@ -1,5 +1,11 @@
 import { getStarTier, type StarKind, type StarTier } from './starConfig'
 
+export const DANGER_THRESHOLD_MS = 1500
+export const DANGER_GRACE_MS = 700
+export const SUPPORT_LOSS_GRACE_MS = 400
+export const DROP_COOLDOWN_MS = 450
+export const COMBO_WINDOW_MS = 3000
+
 export type StarCollisionResult =
   | { action: 'merge'; next: StarKind; score: number }
   | { action: 'clear'; score: number }
@@ -30,23 +36,50 @@ export class CollisionLedger {
   }
 }
 
+export interface SavedDanger {
+  remaining: number
+  settling: number
+}
+
 export class DangerTracker {
-  private startedAt = new Map<number, number>()
+  private crossings = new Map<number, { deadline: number; settleUntil: number }>()
 
   constructor(private readonly thresholdMs: number) {}
 
+  reset(): void {
+    this.crossings.clear()
+  }
+
+  save(id: number, now: number): SavedDanger | null {
+    const crossing = this.crossings.get(id)
+    return crossing
+      ? { remaining: crossing.deadline - now, settling: Math.max(0, crossing.settleUntil - now) }
+      : null
+  }
+
+  restore(id: number, now: number, saved: SavedDanger) {
+    this.crossings.set(id, { deadline: now + saved.remaining, settleUntil: now + saved.settling })
+  }
+
+  allowFall(id: number, now: number, duration: number): void {
+    const crossing = this.crossings.get(id)
+    if (!crossing) return
+    // Repeated clears cannot keep extending the original deadline.
+    crossing.settleUntil = Math.min(now, crossing.deadline) + duration
+  }
+
   update(id: number, isOverLine: boolean, now: number): boolean {
     if (!isOverLine) {
-      this.startedAt.delete(id)
+      this.crossings.delete(id)
       return false
     }
 
-    const startedAt = this.startedAt.get(id)
-    if (startedAt === undefined) {
-      this.startedAt.set(id, now)
+    const crossing = this.crossings.get(id)
+    if (!crossing) {
+      this.crossings.set(id, { deadline: now + this.thresholdMs, settleUntil: 0 })
       return false
     }
 
-    return now - startedAt >= this.thresholdMs
+    return now >= crossing.deadline && now >= crossing.settleUntil
   }
 }

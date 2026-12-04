@@ -2,7 +2,8 @@ import type { KeyValueStorage } from '../platform/keyValueStorage'
 import type { WxApi } from './wxApi'
 
 export const createWxStorage = (
-  wxApi: Pick<WxApi, 'getStorageSync' | 'setStorageSync'>,
+  wxApi: Pick<WxApi, 'getStorageSync' | 'setStorageSync'> &
+    Partial<Pick<WechatMinigame.Wx, 'removeStorageSync'>>,
 ): KeyValueStorage => ({
   getItem(key) {
     const value: unknown = wxApi.getStorageSync(key)
@@ -13,5 +14,9 @@ export const createWxStorage = (
   },
   setItem(key, value) {
     wxApi.setStorageSync(key, value)
+  },
+  removeItem(key) {
+    if (wxApi.removeStorageSync) wxApi.removeStorageSync(key)
+    else wxApi.setStorageSync(key, '')
   },
 })

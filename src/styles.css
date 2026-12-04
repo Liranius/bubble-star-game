@@ -924,6 +924,17 @@ button:focus-visible {
   inset: calc(var(--score-y) / var(--pipe-scale)) 0 auto;
   height: calc(var(--score-h) / var(--pipe-scale));
 }
+[data-layout] .pipe-preview__hit {
+  position: absolute;
+  top: calc(
+    var(--pipe-mouth-bottom) - var(--score-y) / var(--pipe-scale) - var(--preview-ball-offset)
+  );
+  left: 50%;
+  width: var(--preview-ball-size);
+  height: var(--preview-ball-size);
+  transform: translateX(-50%);
+  border-radius: 50%;
+}
 [data-layout] .game-slot {
   position: absolute;
   top: var(--board-y);
@@ -1017,6 +1028,32 @@ button:focus-visible {
   margin: 0;
   font-size: calc(32px * var(--end-scale));
   font-weight: 900;
+}
+
+[data-layout] .resume-dialog h2 {
+  position: absolute;
+  inset: calc(49px * var(--end-scale)) 0 auto;
+  transform: translateY(-50%);
+  margin: 0;
+  font-size: calc(25px * var(--end-scale));
+  font-weight: 900;
+}
+.resume-dialog p {
+  position: absolute;
+  inset: var(--end-score-y) var(--end-padding) auto;
+  margin: 0;
+  line-height: 1.65;
+  font-size: calc(17px * var(--end-scale));
+  font-weight: 700;
+}
+.resume-dialog .dialog-actions {
+  grid-template-columns: 1fr 1fr;
+  gap: calc(10px * var(--end-scale));
+}
+[data-layout] .resume-dialog .dialog-actions button:last-child {
+  color: var(--bubble-star-ink);
+  background: var(--bubble-star-cream);
+  box-shadow: var(--bubble-star-subtle-control-shadow);
 }
 [data-layout] .game-over-dialog dl {
   position: absolute;

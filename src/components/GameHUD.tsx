@@ -56,6 +56,7 @@ export function GameHUD({
       <PipePreview
         nextStar={nextStar}
         showNext={showNext}
+        disabled={items.mergeInFlight}
         revealId={nextRevealId}
         onSwap={onSwap}
       />
@@ -147,7 +148,7 @@ export function MergeItemButton({
       aria-label={`远距合并，剩余 ${items.mergeCount} 个${items.mergeActive ? '，点击取消' : ''}`}
       aria-pressed={items.mergeActive}
       aria-description={`再得 ${remaining} 分获得下一枚磁铁。选择两颗已落地、图案和大小都相同的气泡进行合并`}
-      disabled={items.mergeCount === 0}
+      disabled={items.mergeCount === 0 || items.mergeInFlight}
       onClick={onToggleMergeItem}
     >
       <span className="hud-merge-button__face">

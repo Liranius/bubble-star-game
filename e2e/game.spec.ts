@@ -1,5 +1,32 @@
 import { expect, test } from '@playwright/test'
 
+test('a small-screen player can resume after a reload or confirm a fresh game', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.addInitScript(() => localStorage.setItem('bubble-star:tutorial-seen:v1', '1'))
+  await page.goto('./')
+  const board = page.getByLabel('气泡星星游戏区域')
+  await board.click()
+  const saved = () => page.evaluate(() => localStorage.getItem('bubble-star:run:v1'))
+  await expect.poll(saved).not.toBeNull()
+  await page.reload()
+  const resume = page.getByRole('dialog', { name: '发现未完成的对局' })
+  await expect(resume).toBeVisible()
+  await resume.getByRole('button', { name: '重新开始' }).click()
+  await page.getByRole('button', { name: '取消' }).click()
+  await resume.getByRole('button', { name: '继续游戏' }).click()
+  await expect(resume).toHaveCount(0)
+  await expect(board).toBeVisible()
+  await page.reload()
+  await resume.getByRole('button', { name: '重新开始' }).click()
+  await page.getByRole('button', { name: '确认重开' }).click()
+  await expect.poll(saved).toBeNull()
+  await page.reload()
+  await expect(board).toBeVisible()
+  await expect(resume).toHaveCount(0)
+})
+
 test('a new player can start the game and return to the board after a refresh', async ({
   page,
 }) => {

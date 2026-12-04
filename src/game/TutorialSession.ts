@@ -58,7 +58,7 @@ function stepFor(
     return moved || stars.length < tiltPositions.length ? 'rolled' : 'tilt'
   }
   if (canUseMagnet(previous) || previous === 'combining') {
-    if (items.mergeCount === 0) return 'combining'
+    if (items.mergeInFlight || items.mergeCount === 0) return 'combining'
     if (!items.mergeActive) return 'item'
     return items.selectedStarId === null ? 'select' : 'pair'
   }
@@ -110,7 +110,13 @@ export class TutorialSession {
   private refresh(now: number) {
     let snapshot = this.engine.getSnapshot(now)
     let step = stepFor(snapshot, this.frame.step)
-    if (step === 'combining' && snapshot.now - (snapshot.stars[0]?.scaleStartedAt ?? 0) >= 1000) {
+    const impactAt = snapshot.stars[0]?.scaleStartedAt
+    if (
+      step === 'combining' &&
+      !snapshot.items.mergeInFlight &&
+      impactAt !== undefined &&
+      snapshot.now - impactAt >= 1000
+    ) {
       this.engine.destroy()
       this.engine = this.createBoard(now, tiltPositions)
       snapshot = this.engine.getSnapshot(now)

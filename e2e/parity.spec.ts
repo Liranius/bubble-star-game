@@ -20,6 +20,7 @@ async function expectBounds(locator: Locator, expected: Rect) {
 test('matches the mini game board, controls and safe areas after viewport changes', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(
     (keys) => keys.forEach((key) => localStorage.setItem(key, '1')),
     [HAS_STARTED_KEY, TUTORIAL_SEEN_KEY],
@@ -61,6 +62,14 @@ test('matches the mini game board, controls and safe areas after viewport change
       x: layout.settingsButton.x - layout.settingsButton.width - 4,
     })
     await expectBounds(page.locator('.pipe-preview'), layout.pipe)
+    const preview = page.locator('.pipe-preview__ball')
+    expect(
+      await preview.evaluate((ball) => {
+        const rect = ball.getBoundingClientRect()
+        const target = document.elementFromPoint(rect.x + rect.width / 2, rect.bottom - 4)
+        return target?.closest('button')?.classList.contains('pipe-preview__swap')
+      }),
+    ).toBe(true)
   }
 })
 

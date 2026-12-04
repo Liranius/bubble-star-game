@@ -1,4 +1,5 @@
 import { TUTORIAL_FINISH } from '../ui/tutorialBoard'
+import type { getPipeBubble } from '../ui/pipePreview'
 import {
   canTilt,
   canUseMagnet,
@@ -7,7 +8,25 @@ import {
 } from '../game/TutorialSession'
 import { contains, toBoardPoint, type MiniGameLayout, type Point } from './layout'
 
-export type MiniGameScreen = 'home' | 'playing' | 'settings' | 'game-over' | 'tutorial'
+export type MiniGameScreen =
+  | 'home'
+  | 'playing'
+  | 'settings'
+  | 'game-over'
+  | 'tutorial'
+  | 'resume'
+  | 'confirm-restart'
+
+export function resumeButtons({
+  gameOverScoreCard,
+  gameOverHighScoreCard,
+  restartButton,
+}: MiniGameLayout) {
+  return {
+    primary: { ...restartButton, x: gameOverScoreCard.x, width: gameOverScoreCard.width },
+    secondary: { ...restartButton, x: gameOverHighScoreCard.x, width: gameOverHighScoreCard.width },
+  }
+}
 
 export const tutorialSkipRect = ({ utilityBar }: MiniGameLayout) => {
   const width = Math.min(120, utilityBar.width)
@@ -15,6 +34,9 @@ export const tutorialSkipRect = ({ utilityBar }: MiniGameLayout) => {
 }
 
 export type MiniGameHitAction =
+  | { kind: 'resume' }
+  | { kind: 'confirm-restart' }
+  | { kind: 'cancel-restart' }
   | { kind: 'none' }
   | { kind: 'start' }
   | { kind: 'board' }
@@ -41,7 +63,21 @@ export const resolveMiniGameHit = (
   point: Point,
   mergeItemAvailable = false,
   tutorialStep?: TutorialStep,
+  bubble?: ReturnType<typeof getPipeBubble> | null,
 ): MiniGameHitAction => {
+  if (screen === 'resume' || screen === 'confirm-restart') {
+    const { primary, secondary } = resumeButtons(layout)
+    if (contains(primary, point)) return { kind: screen === 'resume' ? 'resume' : 'restart' }
+    if (contains(secondary, point))
+      return { kind: screen === 'resume' ? 'confirm-restart' : 'cancel-restart' }
+    return NONE
+  }
+  const hitsSwap =
+    bubble !== null &&
+    (contains(layout.swapButton, point) ||
+      (bubble &&
+        Math.hypot(point.x - bubble.x, point.y - bubble.restingY - bubble.translateY) <=
+          bubble.radius))
   const practice = screen === 'tutorial' && practicingPreview(tutorialStep)
   if (screen === 'settings' || practice) {
     if (contains(layout.closeButton, point)) return { kind: 'close-settings' }
@@ -58,7 +94,7 @@ export const resolveMiniGameHit = (
     if (contains(tutorialSkipRect(layout), point)) return { kind: 'skip' }
     if (tutorialStep === 'settings' && contains(layout.settingsButton, point))
       return { kind: 'open-settings' }
-    if (tutorialStep === 'swap' && contains(layout.swapButton, point)) return { kind: 'swap' }
+    if (tutorialStep === 'swap' && hitsSwap) return { kind: 'swap' }
     if (tutorialStep === 'reward' && contains(TUTORIAL_FINISH, toBoardPoint(layout, point)))
       return { kind: 'practice-magnet' }
     if (
@@ -83,7 +119,7 @@ export const resolveMiniGameHit = (
 
   if (contains(layout.settingsButton, point)) return { kind: 'open-settings' }
   if (mergeItemAvailable && contains(layout.mergeItemButton, point)) return { kind: 'merge-item' }
-  if (contains(layout.swapButton, point)) return { kind: 'swap' }
+  if (hitsSwap) return { kind: 'swap' }
   if (contains(layout.score, point)) return { kind: 'toggle-score' }
   if (contains(layout.board, point)) return { kind: 'board' }
   return NONE
