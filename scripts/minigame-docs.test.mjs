@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { runInNewContext } from 'node:vm'
 import { CORE_SCHEMA, load, loadAll } from 'js-yaml'
 
 const repositoryRoot = new URL('../', import.meta.url)
@@ -84,6 +85,7 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
       'Set up Node.js',
       'Set up pnpm',
       'Install dependencies',
+      'Check PR commit messages',
       'Audit runtime dependencies',
       'Check format, lint and types',
       'Test source and release tooling',
@@ -95,8 +97,22 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
       'Compile the verified game with the WeChat SDK',
       'Verify deployment infrastructure',
       'Upload verified release',
+      'Require expected steps to have run',
     ],
   )
+  assert.deepEqual(stepByName.get('Check out repository').with, {
+    'fetch-depth': 0,
+    'persist-credentials': false,
+  })
+  const commits = stepByName.get('Check PR commit messages')
+  assert.equal(commits.if, "github.event_name == 'pull_request'")
+  assert.deepEqual(commits.env, {
+    BASE_SHA: '${{ github.event.pull_request.base.sha }}',
+    HEAD_SHA: '${{ github.event.pull_request.head.sha }}',
+  })
+  assert.equal(commits.shell, 'bash')
+  assert.match(commits.run, /git rev-list --reverse --no-merges "\$BASE_SHA\.\.\$HEAD_SHA"/)
+  assert.match(commits.run, /git show --no-patch --format=%B "\$commit" \| pnpm exec commitlint/)
   assert.equal(
     stepByName.get('Audit runtime dependencies').run,
     'pnpm audit --prod --audit-level=high',
@@ -166,6 +182,38 @@ test('normal CI runs the credential-free mini-game gate after Web verification',
     workflowStrings,
     /upload:minigame|upload-minigame|miniprogram-ci|\bci\.upload\b/,
   )
+})
+
+test('CI rejects missing, skipped, failed or cancelled checks for the current event', async () => {
+  const { jobs } = load(await readRepositoryFile('.github/workflows/ci.yml'), {
+    schema: CORE_SCHEMA,
+  })
+  const steps = jobs.checks.steps
+  const gate = steps.at(-1)
+  assert.equal(gate.env.STEPS, '${{ toJSON(steps) }}')
+  const source = gate.run.trim().split('\n').slice(1, -1).join('\n')
+  for (const event of ['pull_request', 'push']) {
+    const optional = event === 'pull_request' ? ['release', 'artifact'] : ['commits']
+    const outcomes = Object.fromEntries(
+      steps
+        .filter(({ id }) => id)
+        .map(({ id }) => [id, { outcome: optional.includes(id) ? 'skipped' : 'success' }]),
+    )
+    const verify = (results) =>
+      runInNewContext(source, {
+        process: { env: { STEPS: JSON.stringify(results), GITHUB_EVENT_NAME: event } },
+      })
+    verify(outcomes)
+    for (const id of Object.keys(outcomes).filter((key) => !optional.includes(key))) {
+      for (const result of [undefined, 'skipped', 'failure', 'cancelled']) {
+        const replacement = result ? { outcome: result } : undefined
+        assert.throws(
+          () => verify({ ...outcomes, [id]: replacement }),
+          new RegExp('succeed: ' + id),
+        )
+      }
+    }
+  }
 })
 
 test('CI-equivalent release-before-mini order keeps mini-game output out of Web artifacts', async () => {

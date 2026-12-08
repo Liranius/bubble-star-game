@@ -20,34 +20,59 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out repository
+        id: checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Node.js
+        id: node
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
           package-manager-cache: false
 
       - name: Set up pnpm
+        id: pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           cache: true
 
       - name: Install dependencies
+        id: install
         run: pnpm install --frozen-lockfile
 
+      - name: Check PR commit messages
+        id: commits
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          commits=$(git rev-list --reverse --no-merges "$BASE_SHA..$HEAD_SHA")
+          test -n "$commits"
+          while IFS= read -r commit; do
+            git show --no-patch --format=%B "$commit" | pnpm exec commitlint --verbose
+          done <<< "$commits"
+
       - name: Audit runtime dependencies
+        id: audit
         run: pnpm audit --prod --audit-level=high
 
       - name: Check format, lint and types
+        id: static
         run: pnpm run check:static
 
       - name: Test source and release tooling
+        id: tests
         run: |
           pnpm test
           pnpm run test:tools
 
       - name: Build and verify web output
+        id: web
         run: |
           pnpm run bundle:web
           pnpm run verify:web-build
@@ -69,6 +94,7 @@ jobs:
           retention-days: 7
 
       - name: Build verified release
+        id: release
         if: >-
           github.event_name == 'push' &&
           github.ref == 'refs/heads/main' &&
@@ -81,11 +107,13 @@ jobs:
           node scripts/verify-release.mjs .artifacts/release "$RELEASE_SHA"
 
       - name: Build and verify mini game output
+        id: mini
         run: |
           pnpm run build:minigame
           pnpm run verify:minigame-build
 
       - name: Compile the verified game with the WeChat SDK
+        id: sdk
         shell: bash
         run: |
           tools_dir="$(mktemp -d "$RUNNER_TEMP/wechat-compiler.XXXXXX")"
@@ -95,6 +123,7 @@ jobs:
           node verify-wechat-compiler.mjs "$GITHUB_WORKSPACE/dist/minigame"
 
       - name: Verify deployment infrastructure
+        id: deploy
         run: |
           pnpm run verify:deploy
           bash -n infra/deploy/deploy.sh
@@ -103,6 +132,7 @@ jobs:
           bash infra/deploy/remote-apply.test.sh
 
       - name: Upload verified release
+        id: artifact
         if: >-
           github.event_name == 'push' &&
           github.ref == 'refs/heads/main' &&
@@ -114,6 +144,18 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           include-hidden-files: true
+
+      - name: Require expected steps to have run
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          node --input-type=module <<'NODE'
+          const steps = JSON.parse(process.env.STEPS)
+          const required = ['checkout', 'node', 'pnpm', 'install', 'audit', 'static', 'tests', 'web', 'smoke', 'mini', 'sdk', 'deploy']
+          required.push(...(process.env.GITHUB_EVENT_NAME === 'pull_request' ? ['commits'] : ['release', 'artifact']))
+          const missing = required.filter(id => steps[id]?.outcome !== 'success')
+          if (missing.length) throw new Error('Required steps did not succeed: ' + missing.join(', '))
+          NODE
 
   verify:
     needs: checks

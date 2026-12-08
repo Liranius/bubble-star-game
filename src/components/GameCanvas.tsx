@@ -103,7 +103,7 @@ export const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function
       game.destroy()
     }
     // A restart intentionally replaces the entire imperative game world.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [restartKey, savedRun])
 
   useEffect(() => {

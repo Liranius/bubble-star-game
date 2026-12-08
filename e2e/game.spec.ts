@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect, test } from '@playwright/test'
 
 test('a small-screen player can resume after a reload or confirm a fresh game', async ({
@@ -47,7 +48,7 @@ test('a new player can start the game and return to the board after a refresh', 
   await page.getByRole('button', { name: /远距合并，剩余 1 个/ }).click()
   await expect(page.getByRole('status')).toContainText('这颗气泡会留在原地')
   const bounds = await practice.boundingBox()
-  if (!bounds) throw Error('Missing tutorial board')
+  assert(bounds, 'Missing tutorial board')
   const selectBubble = (x: number) =>
     practice.click({
       position: { x: (bounds.width * x) / 420, y: (bounds.height * 602) / 640 },
