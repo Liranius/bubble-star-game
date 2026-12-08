@@ -17,11 +17,22 @@ allowBuilds:
   lefthook: false
   less: false
   protobufjs: false
-  sharp@0.33.5: true
 
-# Remove these pins when the SDK and PWA paths resolve patched versions on their own.
+# TODO: Remove each security override once upstream resolves a patched version.
+# Recheck SDK compilation, archive handling, serialization and HTTP caching on changes.
 overrides:
   'form-data@2.3.3': 2.5.6
   'fast-xml-parser@4.2.5': 4.5.7
   '@babel/traverse@7.21.4': 7.29.16
   'cross-spawn@7.0.6': 7.1.2
+  'terser@4.8.0': 4.8.2
+  'minimatch@3.0.4': 3.1.5
+  '@babel/plugin-transform-modules-systemjs@7.22.5': 7.29.17
+  'miniprogram-ci@2.1.31>@babel/runtime': 7.29.7
+  'miniprogram-ci@2.1.31>@babel/helpers': 7.29.7
+  'miniprogram-ci@2.1.31>adm-zip': 0.6.1
+  'miniprogram-ci@2.1.31>tmp': 0.2.7
+  'babel-core@6.26.0>json5': 1.0.2
+  'miniprogram-ci@2.1.31>protobufjs': 7.6.6
+  'cacheable-request@2.1.4>http-cache-semantics': 4.3.0
+  'gulp-util@3.0.8>lodash.template': 4.18.1
