@@ -429,11 +429,11 @@ test('declares the YAML parser directly with locked version and integrity', asyn
   const lock = documents.find((document) => document.importers?.['.']?.devDependencies)
   assert.ok(lock, 'the lockfile must include the project dependencies')
   const parser = lock.importers['.'].devDependencies['js-yaml']
-  assert.equal(packageJson.devDependencies['js-yaml'], '5.2.3')
-  assert.deepEqual(parser, { specifier: '5.2.3', version: '5.2.3' })
+  assert.equal(packageJson.devDependencies['js-yaml'], '5.5.1')
+  assert.deepEqual(parser, { specifier: '5.5.1', version: '5.5.1' })
   assert.equal(
     lock.packages[`js-yaml@${parser.version}`].resolution.integrity,
-    'sha512-n+mUVyUX5bVv7G/G2zyIHOhdxfuU1dY2NOFzTQUWiMUbFss8b57NFlgCCaggU78wSw5KVS9cllzeLyzyR+n5nw==',
+    'sha512-yGfcrUmqLe9gF2XWYmoS05HHltnn8w+OW/F7EYBUXXTnqTRjOcliEcSQ/K4joI5ioKhwkAemxHAnxMNuwT5JLg==',
   )
 })
 
