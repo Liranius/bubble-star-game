@@ -1,6 +1,6 @@
 :root {
   font-synthesis: none;
-  text-rendering: optimizeLegibility;
+  text-rendering: optimizelegibility;
 }
 
 * {
@@ -52,10 +52,12 @@ button:focus-visible {
 
 .page-shell {
   isolation: isolate;
+
   --inset-top: env(safe-area-inset-top, 0px);
   --inset-right: env(safe-area-inset-right, 0px);
   --inset-bottom: env(safe-area-inset-bottom, 0px);
   --inset-left: env(safe-area-inset-left, 0px);
+
   position: relative;
   -webkit-user-select: none;
   user-select: none;
@@ -90,6 +92,7 @@ button:focus-visible {
   --pipe-mouth-top: var(--pipe-visible-stem);
   --pipe-mouth-bottom: calc(var(--pipe-mouth-top) + var(--bubble-star-pipe-mouth-height));
   --hud-height: calc(var(--safe-top) + var(--bubble-star-hud-height));
+
   height: 100vh;
   overflow: hidden;
   padding: 0 16px 16px;
@@ -244,6 +247,7 @@ button:focus-visible {
   from {
     transform: translate(-50%, calc(-1 * var(--preview-ball-size)));
   }
+
   to {
     transform: translate(-50%, 0);
   }
@@ -322,6 +326,7 @@ button:focus-visible {
   .item-reward-overlay {
     display: none;
   }
+
   .tutorial-hud--item .item-reward-overlay,
   .tutorial-hud--settings .item-reward-overlay {
     display: block;
@@ -634,18 +639,15 @@ button:focus-visible {
   gap: 10px;
 }
 
+.tutorial-entry {
+  min-height: var(--settings-row, var(--bubble-star-option-height));
+}
+
 .settings-dialog .tutorial-entry,
 .tutorial-finish {
   color: var(--bubble-star-paper);
   background: var(--bubble-star-primary);
   box-shadow: var(--bubble-star-primary-shadow);
-}
-
-.tutorial-entry {
-  min-height: var(--settings-row, var(--bubble-star-option-height));
-}
-.settings-dialog .tutorial-entry,
-.tutorial-finish {
   border-radius: 18px;
   font-weight: 900;
   font-size: min(20px, calc(0.38 * var(--settings-row, 52px)));
@@ -882,6 +884,7 @@ button:focus-visible {
   margin: 0;
   display: block;
 }
+
 .page-shell[data-layout] .hud-region {
   position: absolute;
   left: var(--safe-left);
@@ -889,41 +892,50 @@ button:focus-visible {
   top: 0;
   height: var(--pipe-bottom);
 }
+
 [data-layout] .hud-score {
   top: var(--score-y);
   width: var(--score-w);
   height: var(--score-h);
 }
+
 [data-layout] .hud-score strong {
   transform: translateY(-2px);
   font-size: min(32px, calc(var(--score-h) * 0.62));
   font-weight: 900;
 }
+
 [data-layout] .tutorial-heading {
   padding-bottom: 4px;
   font-size: min(19px, calc(var(--score-w) / 4.4));
 }
+
 [data-layout] .pipe-preview {
   --pipe-mouth-bottom: calc(var(--pipe-bottom) / var(--pipe-scale));
   --pipe-mouth-top: calc(var(--pipe-mouth-bottom) - var(--bubble-star-pipe-mouth-height));
+
   transform-origin: top center;
   transform: translateX(-50%) scale(var(--pipe-scale));
   height: var(--pipe-mouth-bottom);
   pointer-events: none;
 }
+
 [data-layout] .pipe-preview__mouth {
   box-shadow: 0 0 0 1.5px var(--bubble-star-pipe-dark);
 }
+
 [data-layout] .pipe-preview__stem {
   box-shadow:
     -1.5px 0 var(--bubble-star-pipe-dark),
     1.5px 0 var(--bubble-star-pipe-dark);
 }
+
 [data-layout] .pipe-preview__swap {
   pointer-events: auto;
   inset: calc(var(--score-y) / var(--pipe-scale)) 0 auto;
   height: calc(var(--score-h) / var(--pipe-scale));
 }
+
 [data-layout] .pipe-preview__hit {
   position: absolute;
   top: calc(
@@ -935,6 +947,7 @@ button:focus-visible {
   transform: translateX(-50%);
   border-radius: 50%;
 }
+
 [data-layout] .game-slot {
   position: absolute;
   top: var(--board-y);
@@ -943,6 +956,7 @@ button:focus-visible {
   height: calc(var(--board-w) * 640 / 420);
   margin: 0;
 }
+
 [data-layout] .game-card {
   width: 100%;
   border: none;
@@ -951,6 +965,7 @@ button:focus-visible {
     0 0 0 var(--board-edge) var(--bubble-star-paper),
     0 12px 0 var(--board-edge) var(--bubble-star-raised-shadow);
 }
+
 @media (max-width: 760px) {
   [data-layout] .game-card {
     border-radius: calc(var(--bubble-star-mobile-game-radius) - var(--board-edge));
@@ -959,14 +974,17 @@ button:focus-visible {
       0 7px 0 var(--board-edge) var(--bubble-star-raised-shadow);
   }
 }
+
 [data-layout] .game-utility-bar {
   inset: var(--tool-y) var(--safe-right) auto var(--safe-left);
 }
+
 [data-layout] .game-over-overlay:not(.update-overlay) {
   position: fixed;
   z-index: 10;
   padding: 0;
 }
+
 [data-layout] .game-over-dialog:not(.update-dialog) {
   position: absolute;
   top: var(--safe-center);
@@ -981,46 +999,55 @@ button:focus-visible {
     0 0 0 2.5px var(--bubble-star-warm-yellow),
     0 12px 0 var(--bubble-star-dialog-shadow);
 }
+
 [data-layout] .settings-dialog {
   width: var(--settings-w);
   height: var(--settings-h);
 }
+
 [data-layout] .settings-dialog header {
   position: absolute;
   inset: var(--settings-header-top) var(--settings-padding) auto;
   margin: 0;
   grid-template-columns: 44px 1fr 44px;
 }
+
 [data-layout] .settings-dialog header > svg {
   width: calc(24px * var(--settings-scale));
   height: calc(24px * var(--settings-scale));
   justify-self: start;
 }
+
 [data-layout] .settings-dialog h2 {
   font-size: calc(30px * var(--settings-scale));
   font-weight: 900;
 }
+
 [data-layout] .settings-dialog__close-face {
   width: 100%;
   height: 100%;
   border-radius: calc(12px * var(--settings-scale));
   font-weight: 500;
 }
+
 [data-layout] .settings-dialog__options {
   position: absolute;
   inset: var(--settings-options-top) var(--settings-padding) auto;
   gap: var(--settings-gap);
   grid-auto-rows: var(--settings-row);
 }
+
 [data-layout] .settings-option {
   min-height: 0;
   font-size: min(16px, calc(0.3 * var(--settings-row)));
   padding: 0 12px;
 }
+
 [data-layout] .game-over-dialog:not(.settings-dialog, .update-dialog) {
   width: var(--end-w);
   height: var(--end-h);
 }
+
 [data-layout] #game-over-title {
   position: absolute;
   inset: calc(54px * var(--end-scale)) 0 auto;
@@ -1038,6 +1065,7 @@ button:focus-visible {
   font-size: calc(25px * var(--end-scale));
   font-weight: 900;
 }
+
 .resume-dialog p {
   position: absolute;
   inset: var(--end-score-y) var(--end-padding) auto;
@@ -1046,15 +1074,18 @@ button:focus-visible {
   font-size: calc(17px * var(--end-scale));
   font-weight: 700;
 }
+
 .resume-dialog .dialog-actions {
   grid-template-columns: 1fr 1fr;
   gap: calc(10px * var(--end-scale));
 }
+
 [data-layout] .resume-dialog .dialog-actions button:last-child {
   color: var(--bubble-star-ink);
   background: var(--bubble-star-cream);
   box-shadow: var(--bubble-star-subtle-control-shadow);
 }
+
 [data-layout] .game-over-dialog dl {
   position: absolute;
   inset: var(--end-score-y) var(--end-padding) auto;
@@ -1062,25 +1093,30 @@ button:focus-visible {
   gap: calc(10px * var(--end-scale));
   margin: 0;
 }
+
 [data-layout] .game-over-dialog dl div {
   display: grid;
   align-content: center;
   gap: calc(4px * var(--end-scale));
   padding: 0;
 }
+
 [data-layout] .game-over-dialog dt {
   font-size: calc(12px * var(--end-scale));
 }
+
 [data-layout] .game-over-dialog dd {
   margin: 0;
   font-size: calc(24px * var(--end-scale));
   font-weight: 900;
   line-height: 1;
 }
+
 [data-layout] .dialog-actions:not(.update-dialog__actions) {
   position: absolute;
   inset: var(--end-restart-y) var(--end-padding) auto;
 }
+
 [data-layout] .dialog-actions:not(.update-dialog__actions) button {
   height: var(--end-restart-h);
   border-radius: 18px;
@@ -1103,18 +1139,22 @@ button:focus-visible {
   text-align: center;
   box-shadow: var(--bubble-star-dialog-shadow-raised);
 }
+
 .share-dialog::backdrop {
   background: var(--bubble-star-modal-overlay);
 }
+
 .share-dialog header {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
+
 .share-dialog h2 {
   color: var(--bubble-star-primary);
   margin: 0;
 }
+
 .share-dialog button,
 .share-dialog a {
   display: grid;
@@ -1128,10 +1168,12 @@ button:focus-visible {
   font-size: 15px;
   font-weight: 800;
 }
+
 .share-dialog header button {
   width: 44px;
   font-size: 22px;
 }
+
 .share-options {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1140,15 +1182,18 @@ button:focus-visible {
   padding: 3px;
   margin: 10px 0 12px;
 }
+
 .share-options button {
   font-size: 14px;
   padding: 0;
 }
+
 .share-options button[aria-pressed='true'] {
   background: var(--bubble-star-paper);
   box-shadow: 0 2px 0 var(--bubble-star-raised-shadow);
   color: var(--bubble-star-primary-dark);
 }
+
 .share-preview img {
   display: block;
   margin: auto;
@@ -1158,27 +1203,32 @@ button:focus-visible {
   -webkit-user-select: auto;
   user-select: auto;
 }
+
 .share-preview--link {
   border: 1px solid var(--bubble-star-subtle-border);
   border-radius: 15px;
   overflow: hidden;
   text-align: left;
 }
+
 .share-preview--link img {
   width: 100%;
   aspect-ratio: 1200 / 630;
   object-fit: cover;
   border-radius: 0;
 }
+
 .share-preview--link div {
   padding: 10px 12px;
 }
+
 .share-preview--link strong {
   display: block;
   text-wrap: balance;
   font-size: clamp(13px, 4vw, 15px);
   font-weight: 900;
 }
+
 .share-preview--link p {
   text-wrap: pretty;
   color: var(--bubble-star-muted-ink);
@@ -1186,12 +1236,14 @@ button:focus-visible {
   font-size: 13px;
   line-height: 1.5;
 }
+
 .share-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 8px;
   margin-top: 14px;
 }
+
 .share-actions > :first-child {
   grid-column: 1 / -1;
   background: var(--bubble-star-primary);
@@ -1199,18 +1251,21 @@ button:focus-visible {
   box-shadow: var(--bubble-star-primary-shadow);
   font-size: 17px;
 }
+
 .share-actions > :nth-child(2):last-child {
   grid-column: 1 / -1;
 }
+
 .share-dialog [role='status'] {
   margin: 12px 0 2px;
   font-size: 14px;
   color: var(--bubble-star-primary-dark);
 }
+
 .share-dialog textarea {
   width: 100%;
-  user-select: text;
   -webkit-user-select: text;
+  user-select: text;
   padding: 8px;
   font-size: 16px;
   color: var(--bubble-star-ink);

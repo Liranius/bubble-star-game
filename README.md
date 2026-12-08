@@ -83,17 +83,18 @@ pnpm run verify:web-build
 
 ## Engineering checks
 
-The project adopts the React + Vite single-package guidance from
-`ai-workflow-research` (v1.14). The Web/PWA and WeChat targets share one
-pnpm lockfile. Run the following commands from the repository root.
+The React + Vite application follows the applicable repository and frontend checks
+from engineering standards v1.18. Web/PWA and WeChat share one pnpm lockfile.
+Run the following commands from the repository root.
 
 | Command                  | Scope                                                                                                                                      |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm run check:static`  | Oxfmt, Oxlint, and strict TypeScript project checks. Includes the app, both Vite configs, mini-game runtime, unit tests, and Playwright.   |
+| `pnpm run check:static`  | Oxfmt, type-aware Oxlint, ESLint, Stylelint and strict TypeScript checks across both targets, tooling and tests.                           |
 | `pnpm run check`         | Static checks, Vitest, every `scripts/*.test.mjs` suite, both production builds, output verification, and deployment configuration checks. |
 | `pnpm run check:ci`      | Runs `check` and exercises the built Web game in Chromium. GitHub Actions also runs the Bash deployment lifecycle suite on Linux.          |
 | `pnpm run test:e2e`      | Builds the Web game and runs the browser smoke test alone.                                                                                 |
-| `pnpm run hooks:install` | Installs Lefthook in the current Git checkout.                                                                                             |
+| `pnpm run hooks:install` | Installs Lefthook pre-commit and commit-msg hooks in the current Git checkout.                                                             |
+| `pnpm run lint:styles`   | Checks CSS. Run `pnpm run lint:styles:fix` to apply supported fixes.                                                                       |
 
 Install the Playwright browser once with `pnpm exec playwright install --only-shell chromium`.
 The test starts its own preview at `http://127.0.0.1:4174/bubble-star-game/`
@@ -105,19 +106,48 @@ Oxfmt follows the existing two-space, single-quote, semicolon-free style.
 `pnpm run format:check` checks game source and CSS, unit and browser tests,
 Node tooling, mini-game JSON, root tool configs, repository Markdown and
 GitHub workflow YAML. Markdown code samples retain their original contents. `pnpm run format`
-rewrites the same files. The pre-commit hook applies Oxlint fixes to matching
-staged code, then formats the staged files and re-stages the fixes. Remaining
+rewrites the same files. Upstream `.agents/skills/bm-*/` files retain their original format.
+The pre-commit hook runs Oxlint, ESLint for React Refresh and Playwright,
+Stylelint for CSS, then Oxfmt on matching staged files and re-stages fixes. Remaining
 lint errors block the commit. Toolchain configuration changes also run
 project-wide read-only format, lint and type checks. Review the staged diff
 after automatic fixes. CI runs format checks on
 the listed paths, Lint and type checks on every PR. Oxlint distinguishes Web, WeChat, Node and
 test environments and reports obsolete disable directives.
 
+Run `pnpm run hooks:install` after checkout. Use Conventional Commits such as
+`fix(game): restore the board after reload`. The commit-msg hook validates the
+message with commitlint. CI checks each non-merge commit from the PR base to
+its head. A skipped required step blocks the final verification.
+
 When upgrading tooling, update the lockfile with the pinned pnpm and run
 `pnpm install --frozen-lockfile` and `pnpm run check:ci` from a clean checkout. Protected `main`
 requires the GitHub Actions `verify` check and rebase merging through a PR.
 Maintenance responsibilities, install-script decisions and lint exceptions
 are recorded in [Engineering governance](docs/engineering-governance.md).
+
+## 项目知识
+
+本地知识使用 Basic Memory 0.24.1。安装 uv 并加入 PATH 后，在仓库根目录运行
+`pnpm knowledge:setup`。它用 uv 准备独立的 Python 3.12 环境，安装指定版本、
+下载索引模型并验证 MCP 和 SessionStart。首次安装需要网络，Python 传递依赖未完全锁定。
+已有环境用 `pnpm knowledge:doctor` 复查。日常启动不会安装或升级，游戏开发与 CI 无需 Python。
+
+项目标识是 `bubble-star-game`。在受信任的项目会话中，Codex 通过 `.codex/config.toml`
+和 `.codex/hooks.json` 加载 MCP、SessionStart 和 PreCompact。新建或变更的项目钩子需要在
+Codex CLI 的 `/hooks` 中逐项审阅并信任，详见[官方说明](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks)。
+以实际工具列表及启动上下文确认加载。若首次看不到工具，按服务器名 `basic-memory` 重新发现。
+手工调用使用 `pnpm knowledge:cli`。可审查的笔记位于 `docs/knowledge/`，
+本机运行时与模型在 `~/.cache/bubble-star-game-memory/`，数据库和绑定按 worktree 路径隔离。
+需要改缓存位置时为所有入口统一设置 `BUBBLE_STAR_MEMORY_CACHE`，不要复制绑定文件。
+
+按[项目维护技能](.agents/skills/project-knowledge/SKILL.md)先查 MCP，检索不足时用
+`pnpm knowledge:find 发布包 --limit 5`。默认只看现行候选，另可指定
+`--scope pending`、`history` 或 `all`。改动后执行 `pnpm knowledge:check --since <起始提交>`，
+季度复核执行 `pnpm knowledge:check --all`。按各组的 `nextOffset` 继续分页。
+扫描不更新复核基点。代码、AGENTS.md 和发布手册仍是依据，笔记只保存必要背景和来源，
+不收录私钥、凭据或原始会话。见[复核记录](docs/engineering-governance.md#复核记录)及
+[第三方说明](THIRD_PARTY_NOTICES.md)。
 
 ## WeChat Mini Game quick start
 

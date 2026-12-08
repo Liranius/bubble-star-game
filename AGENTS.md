@@ -4,6 +4,12 @@ Use the Node version in `.node-version` and pnpm version in `package.json`.
 Install with `pnpm install --frozen-lockfile`. Run `pnpm run check:static` for quick feedback and
 `pnpm run check:ci` for changes affecting the game, build or toolchain.
 Browser setup and formatting scope are in the README under Engineering checks.
+Use Conventional Commits. Install both Git hooks with `pnpm run hooks:install`.
+
+Before development, record HEAD and consult [project knowledge](.agents/skills/project-knowledge/SKILL.md)
+for relevant decisions. At handoff run `pnpm knowledge:check --since <starting-SHA>` and review
+affected sources. Only record durable context. Keep read-only tasks read-only.
+Initialization, retrieval and review boundaries are in the README under 项目知识.
 
 Record deferred fixes near their source with a `TODO:` explaining the impact
 and the condition for removing it. For a tooling exception, update

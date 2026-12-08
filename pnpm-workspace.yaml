@@ -3,6 +3,12 @@ pmOnFail: download
 strictPeerDependencies: true
 saveExact: true
 strictDepBuilds: true
+# TODO: Remove this legacy peer when the SDK replaces @babel/eslint-parser 7.22.10
+# and a strict install plus SDK compilation succeeds with the project's ESLint.
+packageExtensions:
+  'miniprogram-ci@2.1.31':
+    dependencies:
+      eslint: 8.57.1
 allowBuilds:
   '@parcel/watcher@2.6.0': true
   '@swc/core': false

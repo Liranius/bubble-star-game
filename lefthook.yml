@@ -2,20 +2,31 @@ glob_matcher: doublestar
 
 pre-commit:
   piped: true
+  exclude:
+    - '.agents/skills/bm-*/**'
   jobs:
     - name: lint tooling
-      glob: 'scripts/**/*.{js,mjs,cjs,ts}'
+      glob: ['scripts/**/*.{js,mjs,cjs,ts}', '*.config.mjs']
       run: pnpm exec oxlint --fix --deny-warnings {staged_files}
       stage_fixed: true
     - name: lint source and tests
       glob: ['{src,tests,e2e}/**/*.{js,jsx,ts,tsx}', '*.config.ts']
       run: pnpm exec oxlint --fix --type-aware --deny-warnings {staged_files}
       stage_fixed: true
+    - name: lint React and Playwright
+      glob: ['src/**/*.tsx', 'e2e/**/*.ts']
+      run: pnpm exec eslint --fix --max-warnings 0 {staged_files}
+      stage_fixed: true
+    - name: lint styles
+      glob: '{src,tests,e2e}/**/*.css'
+      run: pnpm exec stylelint --fix --max-warnings 0 {staged_files}
+      stage_fixed: true
     - name: format
       glob:
         - '{src,tests,e2e}/**/*.{ts,tsx,js,jsx,css}'
         - 'scripts/**/*.{js,mjs,cjs,ts}'
-        - '*.config.ts'
+        - '*.config.{ts,mjs}'
+        - '.codex/*.json'
         - 'tsconfig*.json'
         - 'minigame/**/*.json'
         - '{package.json,.oxfmtrc.json,.oxlintrc.json,lefthook.yml,pnpm-workspace.yaml}'
@@ -26,5 +37,10 @@ pre-commit:
     - name: check project configuration
       glob:
         - '{.oxfmtrc.json,.oxlintrc.json,.node-version,.gitignore,lefthook.yml}'
-        - '{package.json,pnpm-workspace.yaml,pnpm-lock.yaml,tsconfig*.json,*.config.ts}'
+        - '{package.json,pnpm-workspace.yaml,pnpm-lock.yaml,tsconfig*.json,*.config.ts,*.config.mjs}'
       run: pnpm run check:static
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: pnpm exec commitlint --edit "{1}"

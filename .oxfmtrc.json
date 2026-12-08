@@ -4,7 +4,7 @@
   "singleQuote": true,
   "semi": false,
   "sortPackageJson": false,
-  "ignorePatterns": ["pnpm-lock.yaml"],
+  "ignorePatterns": ["pnpm-lock.yaml", ".agents/skills/bm-*/**"],
   "overrides": [
     {
       "files": ["**/*.md"],
