@@ -6,33 +6,29 @@ strictDepBuilds: true
 # TODO: Remove this legacy peer when the SDK replaces @babel/eslint-parser 7.22.10
 # and a strict install plus SDK compilation succeeds with the project's ESLint.
 packageExtensions:
-  'miniprogram-ci@2.1.31':
+  'miniprogram-ci@2.1.48':
     dependencies:
       eslint: 8.57.1
 allowBuilds:
   '@parcel/watcher@2.6.0': true
   '@swc/core': false
-  core-js: false
   fsevents@2.3.3: true
   lefthook: false
   less: false
   protobufjs: false
 
 # TODO: Remove each security override once upstream resolves a patched version.
-# Recheck SDK compilation, archive handling, serialization and HTTP caching on changes.
+# Recheck SDK compilation, template handling, temporary files and serialization on changes.
 overrides:
   'form-data@2.3.3': 2.5.6
-  'fast-xml-parser@4.2.5': 4.5.7
-  '@babel/traverse@7.21.4': 7.29.16
   'cross-spawn@7.0.6': 7.1.2
-  'terser@4.8.0': 4.8.2
   'minimatch@3.0.4': 3.1.5
   '@babel/plugin-transform-modules-systemjs@7.22.5': 7.29.17
-  'miniprogram-ci@2.1.31>@babel/runtime': 7.29.7
-  'miniprogram-ci@2.1.31>@babel/helpers': 7.29.7
-  'miniprogram-ci@2.1.31>adm-zip': 0.6.1
-  'miniprogram-ci@2.1.31>tmp': 0.2.7
-  'babel-core@6.26.0>json5': 1.0.2
-  'miniprogram-ci@2.1.31>protobufjs': 7.6.6
-  'cacheable-request@2.1.4>http-cache-semantics': 4.3.0
+  'miniprogram-ci@2.1.48>@babel/runtime': 7.29.7
+  'miniprogram-ci@2.1.48>@babel/helpers': 7.29.7
+  'miniprogram-ci@2.1.48>tmp': 0.2.7
+  'miniprogram-ci@2.1.48>protobufjs': 7.6.6
   'gulp-util@3.0.8>lodash.template': 4.18.1
+  'miniprogram-ci@2.1.48>lodash': 4.18.1
+  'miniprogram-ci@2.1.48>terser': 5.51.4
+  'miniprogram-ci@2.1.48>@babel/core': 7.29.7

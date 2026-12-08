@@ -18,6 +18,14 @@ const project = new VerificationGame({
   type: 'miniGame',
 })
 const settings = { es6: true, minify: true }
+// A crashed SDK worker can leave compile() pending without rejecting the promise.
+const timeout = setTimeout(() => {
+  writeSync(
+    2,
+    'WeChat SDK compilation timed out after 120 seconds. Check the SDK install layout.\n',
+  )
+  process.exit(1)
+}, 120_000)
 try {
   const compiler = await getCompiler(project, settings)
   try {
@@ -38,4 +46,6 @@ try {
 } catch (error) {
   writeSync(2, `WeChat SDK compilation failed: ${error.message}\n`)
   process.exit(1)
+} finally {
+  clearTimeout(timeout)
 }
