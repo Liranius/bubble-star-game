@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { access, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -420,6 +421,25 @@ test('test:minigame aggregates every mini-game source and Node tool test', async
     assert.ok(index > previousTest, `${path} must be included once in tool-test order`)
     assert.equal(script.indexOf(path, index + 1), -1, `${path} must not be duplicated`)
     previousTest = index
+  }
+})
+
+test('the WeChat SDK resolves patched Lodash without the legacy compiler and archive chain', async () => {
+  const documents = loadAll(await readRepositoryFile('pnpm-lock.yaml'), { schema: CORE_SCHEMA })
+  const lock = documents.find((document) => document.importers?.['.']?.devDependencies)
+  const sdk = lock.importers['.'].devDependencies['miniprogram-ci']
+  const { dependencies } = lock.snapshots[`miniprogram-ci@${sdk.version}`]
+  const requireFromSdk = createRequire(import.meta.resolve('miniprogram-ci'))
+  const lodash = requireFromSdk('lodash')
+  assert.equal(lodash.VERSION, dependencies.lodash)
+  assert.throws(
+    () => lodash.template('test', { imports: { 'invalid name': 1 } }),
+    /Invalid `imports` option/,
+  )
+  assert.equal(dependencies['babel-core'], undefined)
+  assert.equal(dependencies.download, undefined)
+  for (const name of ['babel-traverse', 'decompress']) {
+    assert.ok(!Object.keys(lock.packages).some((key) => key.startsWith(`${name}@`)), name)
   }
 })
 

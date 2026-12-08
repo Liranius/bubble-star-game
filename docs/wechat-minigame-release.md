@@ -70,7 +70,7 @@ pnpm run verify:minigame-build
 
 ### 测试版
 
-本地测试使用机器人 1，版本号为 `0.1.xx`。上传前核对 `WECHAT_MINIGAME_ROBOT=1` 和 `WECHAT_MINIGAME_VERSION`，按上次测试版递增尾号，例如从 `0.1.10` 到 `0.1.11`。使用本地上传脚本 `pnpm run upload:minigame`，测试版单独计数。
+本地测试使用机器人 1，版本号为 `0.1.xx`。上传前核对 `WECHAT_MINIGAME_ROBOT=1` 和 `WECHAT_MINIGAME_VERSION`，按上次测试版递增尾号，例如从 `0.1.10` 到 `0.1.11`。测试版单独计数。按第 6 节在独立副本完成 hoisted 安装和游客编译校验。上传前用真实 AppID 重新生成并校验配置，确认本次进程中的版本和机器人后运行 `node --env-file-if-exists=.env.local scripts/upload-minigame.mjs dist/minigame`。不要在该副本中运行会恢复默认依赖布局的普通 `pnpm run`。
 
 ### 正式发版候选
 
