@@ -143,8 +143,9 @@ Codex CLI 的 `/hooks` 中逐项审阅并信任，详见[官方说明](https://l
 
 按[项目维护技能](.agents/skills/project-knowledge/SKILL.md)先查 MCP，检索不足时用
 `pnpm knowledge:find 发布包 --limit 5`。默认只看现行候选，另可指定
-`--scope pending`、`history` 或 `all`。改动后执行 `pnpm knowledge:check --since <起始提交>`，
-季度复核执行 `pnpm knowledge:check --all`。按各组的 `nextOffset` 继续分页。
+`--scope pending`、`history` 或 `all`。改动后执行 `pnpm knowledge:check --since <起始提交>`。
+起始提交必须是 HEAD 或其祖先。基点失效时改用已复核的祖先，无法确认时做全库复核并记录历史覆盖限制。
+省略基点只检查工作区。全库及季度复核执行 `pnpm knowledge:check --all`，按各组的 `nextOffset` 继续分页。
 扫描不更新复核基点。代码、AGENTS.md 和发布手册仍是依据，笔记只保存必要背景和来源，
 不收录私钥、凭据或原始会话。见[复核记录](docs/engineering-governance.md#复核记录)及
 [第三方说明](THIRD_PARTY_NOTICES.md)。
