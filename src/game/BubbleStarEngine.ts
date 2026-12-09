@@ -44,6 +44,8 @@ export const BUBBLE_STAR_DANGER_LINE_Y = 112
 const WALL_THICKNESS = 24
 const NO_MATCH_NOTICE_MS = 1_600
 const PHYSICS_STEP_MS = 1000 / 60
+const SUPPORT_CHECK_STEPS = 3
+const CONTACT_TOLERANCE = 1
 const MAX_PHYSICS_SUBSTEPS = 2
 const MAX_ACCUMULATED_PHYSICS_MS = PHYSICS_STEP_MS * MAX_PHYSICS_SUBSTEPS
 const POSITION_ITERATIONS = 8
@@ -141,6 +143,17 @@ const starData = (body: Matter.Body): StarBodyData | null => {
   return data?.kind === 'star' ? data : null
 }
 
+const starRadius = (body: Matter.Body) => getStarTier(starData(body)!.star.tier).radius
+
+const supports = (lower: Matter.Body, upper: Matter.Body, minRiseRatio = 0) => {
+  const dy = lower.position.y - upper.position.y
+  if (dy <= 0) return false
+  const contact = starRadius(lower) + starRadius(upper) + CONTACT_TOLERANCE
+  if (dy < contact * minRiseRatio || dy > contact) return false
+  const dx = upper.position.x - lower.position.x
+  return dx * dx + dy * dy <= contact * contact
+}
+
 const bubblePose = (body: Matter.Body) => ({
   x: body.position.x,
   y: body.position.y,
@@ -200,6 +213,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
   private physicsAccumulatorMs = 0
   private physicsStartedAt = 0
   private physicsSteps = 0
+  private supportCheckPending = false
   private currentNow = 0
   private gameOver = false
   private destroyed = false
@@ -321,6 +335,9 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
         this.physicsSteps += 1
         this.compensateFallingStars()
         Engine.update(engine, PHYSICS_STEP_MS)
+        if (this.supportCheckPending && this.physicsSteps % SUPPORT_CHECK_STEPS === 0) {
+          this.checkSleepingSupport()
+        }
         this.physicsAccumulatorMs -= PHYSICS_STEP_MS
         substeps += 1
         this.checkDanger(this.physicsNow)
@@ -732,6 +749,7 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
       }
       return body
     })
+    this.checkSleepingSupport()
     if (run.magnet) {
       const { first, second, elapsed } = run.magnet
       if (first !== null && second !== null) {
@@ -812,15 +830,44 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     }
     Sleeping.set(body, false)
     World.add(engine.world, body)
+    this.supportCheckPending = true
     return body
   }
 
   private wakeActiveStars(): void {
     if (!this.engine) return
+    this.supportCheckPending = true
     for (const body of Composite.allBodies(this.engine.world)) {
       const data = starData(body)
       if (body.isStatic || !data || data.consumed) continue
       Sleeping.set(body, false)
+    }
+  }
+
+  private checkSleepingSupport(): void {
+    if (!this.engine) return
+    const bodies = Composite.allBodies(this.engine.world)
+    if (!bodies.some((body) => !body.isStatic && body.isSleeping)) {
+      this.supportCheckPending = bodies.some((body) => !body.isStatic)
+      return
+    }
+
+    // A sleeping body loses gravity when its support rolls away. Matter can omit
+    // sleeping pairs, so trace contacts from the floor using the current positions.
+    const stars = bodies.filter((body) => !body.isStatic && starData(body)?.consumed === false)
+    stars.sort((a, b) => b.position.y - a.position.y)
+    const grounded: Matter.Body[] = []
+    this.supportCheckPending = false
+    for (const star of stars) {
+      if (
+        star.position.y + starRadius(star) >= BUBBLE_STAR_DESIGN_HEIGHT - CONTACT_TOLERANCE ||
+        grounded.some((lower) => supports(lower, star))
+      ) {
+        grounded.push(star)
+      } else if (star.isSleeping) {
+        Sleeping.set(star, false)
+      }
+      if (!star.isSleeping) this.supportCheckPending = true
     }
   }
 
@@ -830,16 +877,11 @@ export class BubbleStarEngine implements BubbleStarEnginePort {
     const affected = new Set([first, second])
     const bodies = Composite.allBodies(this.engine.world)
     for (const lower of affected) {
-      const radius = getStarTier(starData(lower)!.star.tier).radius
       for (const upper of bodies) {
         if (affected.has(upper) || upper.position.y >= lower.position.y) continue
         const data = starData(upper)
-        if (!data || data.consumed) continue
-        const dx = upper.position.x - lower.position.x
-        const dy = upper.position.y - lower.position.y
-        const contact = radius + getStarTier(data.star.tier).radius + 1
-        // Nearly horizontal contacts are neighbours, not vertical supports.
-        if (-dy < contact * 0.2 || dx * dx + dy * dy > contact * contact) continue
+        // Shallow contacts can hold a sleeping wedge but don't grant extra danger time.
+        if (!data || data.consumed || !supports(lower, upper, 0.2)) continue
         affected.add(upper)
         this.dangerTracker.allowFall(upper.id, this.physicsNow, SUPPORT_LOSS_GRACE_MS)
       }
