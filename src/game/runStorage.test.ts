@@ -56,6 +56,50 @@ const saved = (): SavedRun => ({
 })
 
 describe('local run recovery', () => {
+  it('leaves a shallow wedge between two grounded bubbles asleep', () => {
+    const store = localStore()
+    const run = saved()
+    run.bubbles = [
+      { ...bubble(210), y: 610, star: { color: 'gold', tier: 1 } },
+      bubble(163),
+      bubble(257),
+    ]
+    writeRun(store, run)
+    const { game } = launch(store, 0)
+    expect(game.getSnapshot(0).stars.every((star) => star.sleeping)).toBe(true)
+    game.destroy()
+  })
+
+  it('wakes a disconnected sleeping stack on load but keeps it still until resume', () => {
+    const store = localStore()
+    const run = saved()
+    run.bubbles = [
+      { ...bubble(24), y: 352, star: { color: 'coral', tier: 1 } },
+      { ...bubble(24), y: 400 },
+      { ...bubble(280), y: 568, star: { color: 'gold', tier: 1 } },
+      bubble(280),
+    ]
+    writeRun(store, run)
+    const { game, onScore } = launch(store, 0)
+    game.setPaused(true, 0)
+    game.step(5000)
+    expect(game.getSnapshot(5000).stars).toMatchObject([
+      { sleeping: false, y: 352 },
+      { sleeping: false, y: 400 },
+      { sleeping: true, y: 568 },
+      { sleeping: true, y: 616 },
+    ])
+    game.setPaused(false, 5000)
+    for (let t = 5010; t <= 9000; t += 10) game.step(t)
+    const stars = game.getSnapshot(9000).stars
+    expect(stars[0].y).toBeGreaterThan(560)
+    expect(stars[1].y).toBeGreaterThan(615)
+    expect(stars.every((star) => star.sleeping)).toBe(true)
+    expect(onScore).not.toHaveBeenCalled()
+    expect(readRun(store)?.bubbles[1].y).toBeGreaterThan(615)
+    game.destroy()
+  })
+
   it('saves the first drop, pipe swap and moving board without a hide event', () => {
     const store = localStore()
     const { game } = launch(store, 0)
@@ -146,10 +190,29 @@ describe('local run recovery', () => {
     next.game.destroy()
   })
 
-  it('counts only remaining simulated danger time and never restores a lost round', () => {
+  it('lets an unsupported bubble drop below the danger line after resume', () => {
     const store = localStore()
     const run = saved()
     Object.assign(run.bubbles[0], { y: 104, danger: { remaining: 250, settling: 0 } })
+    writeRun(store, run)
+    const { game, onGameOver } = launch(store, 5)
+    for (let t = 15; t <= 1005; t += 10) game.step(t)
+    expect(game.getSnapshot(1005).hasDanger).toBe(false)
+    expect(game.getSnapshot(1005).stars[0].y).toBeGreaterThan(136)
+    expect(onGameOver).not.toHaveBeenCalled()
+    game.destroy()
+  })
+
+  it('counts only remaining simulated danger time and never restores a lost round', () => {
+    const store = localStore()
+    const run = saved()
+    // The bubble over the line must actually be supported for the entire countdown.
+    run.bubbles = Array.from({ length: 12 }, (_, i) => ({
+      ...bubble(80),
+      y: 616 - i * 48,
+      star: { color: i % 2 ? 'gold' : 'mint', tier: 1 },
+    }))
+    run.bubbles[11].danger = { remaining: 250, settling: 0 }
     writeRun(store, run)
     const { game, onGameOver } = launch(store, 5)
     game.setPaused(true, 5)

@@ -134,6 +134,51 @@ const tiltedProductionStack = (angle: number) => {
 }
 
 describe('BubbleStarEngine sleeping with real Matter bodies', () => {
+  it.each([82, 160])(
+    'drops a sleeping successor when another drop after %i frames rolls its support away',
+    (delay) => {
+      const scores: number[] = []
+      const game = new BubbleStarEngine({
+        onScore: (delta) => scores.push(delta),
+        onNextStar: () => undefined,
+        onGameOver: () => undefined,
+        onSound: () => undefined,
+      })
+      let frame = 0
+      const now = () => frame * PHYSICS_STEP_MS + 0.0001
+      const advance = (steps: number) => {
+        for (let i = 0; i < steps; i++) {
+          frame++
+          game.step(now())
+        }
+      }
+      const drop = (star: StarKind, x: number) => {
+        Object.assign(game, { currentStar: star })
+        expect(game.dropAt(x, now())).toBe(true)
+      }
+      game.start(now())
+      drop({ color: 'mint', tier: 3 }, 210)
+      advance(100)
+      drop({ color: 'sky', tier: 1 }, 210)
+      advance(100)
+      drop({ color: 'sky', tier: 1 }, 205)
+      // The next drop starts either before the board settles or after it has gone idle.
+      advance(delay)
+      drop({ color: 'coral', tier: 3 }, 107)
+      advance(55)
+      const blue = () => game.getSnapshot(now()).stars.find((s) => s.star.color === 'sky')!
+      expect(blue()).toMatchObject({ sleeping: true, star: { tier: 2 } })
+      expect(blue().y).toBeLessThan(500)
+      advance(90)
+      expect(blue().y).toBeGreaterThan(540)
+      advance(300)
+      expect(blue().sleeping).toBe(true)
+      expect(blue().y).toBeCloseTo(602, 0)
+      expect(scores).toEqual([10])
+      game.destroy()
+    },
+  )
+
   it('wakes an upper sleeping star when a collision removes its supports', () => {
     const bubbleEngine = new BubbleStarEngine({
       onScore: () => undefined,
